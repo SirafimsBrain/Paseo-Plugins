@@ -1,13 +1,63 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.9.8**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
-Verified against **Paseo 0.17.1 (2026-11-21)** — compatible, no API migration
-needed and **no deprecated API in use**; see *Plugin 0.8.7 — the 0.17.x improvements*,
-*Plugin 0.7.7 — Paseo 0.17.1 pass*,
+Current: plugin **0.9.9**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`.
+Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration
+needed and **no deprecated API in use**; see *Plugin 0.9.9 — Paseo 0.18.1 pass* first,
+then *Plugin 0.8.7 — the 0.17.x improvements*, *Plugin 0.7.7 — Paseo 0.17.1 pass*,
 *Plugin 0.7.6 — `agent.open.before` metadata fix*, *Plugin 0.7.5 —
 0.16.0 capabilities adopted* and *Plugin 0.6.5 — Paseo 0.16.0 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.9.9 — Paseo 0.18.1 pass (2026-11-28)
+
+Maintenance patch (0.9.8 → 0.9.9, third digit +1): verification, the SDK pin and one
+stale comment only — **no new functionality, no behaviour change and no deprecated API
+found**. Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0)
+and [0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1); full evidence in
+[`__doc.md`](./__doc.md) §25.
+
+- **`@getpaseo/plugin` `0.17.1 → 0.18.1`: additive only.** New `server.notifications`
+  (`PluginNotifications.send()`), its client counterpart `onNotificationOpen` with
+  `PluginNotificationOpenHandler` / `PluginNotificationOpenEvent` /
+  `PluginNotificationOpenContext`, the `PluginHostNavigationActions` type, two waiting
+  hooks (`terminal.create.before`, `command.run.before`), launch wraps
+  (`PluginLaunchWrap`, plus `wrap` on the `agent.open.before` request and result),
+  `SpawnProcessOptions` / `resolveSpawnInvocation`, usage `provider` / `providers`
+  hints and `PluginWorkspaceSnapshot.parentWorkspace`. Nothing was removed, and every
+  declaration this plugin compiles against is unchanged (`addHook`,
+  `registerSettings`, `server.handle`, `defineSubscription`, `defineAgentTool`,
+  `addScreen` / `addSidebarHeaderItem` / `addSettingsScreen` / `addCommandCenterItem` /
+  `addComposerItem` / `addSlashCommand` / `addAgentPanel`,
+  `usePaseo` / `useRpc` / `useSettings` / `useSubscription` / `useComposer`,
+  `paseo.agents.ref()` — `refresh` / `reload` / `setMetadata`, `SidebarRow`).
+- **`agent.create.before` now receives `workspaceId`** (`string | null`, read-only;
+  the 0.18 result type is the request minus `workspaceId` plus an optional read-only
+  `workspaceId`). The hook spreads the request into its result, so the field rides
+  along unchanged; the host documents `workspaceId` as unchangeable, so the echo is a
+  no-op. No code change was needed — the comment that said the request "carries only
+  `config` and `env` — no labels" now names `metadata` and `workspaceId` as well, so a
+  later reader checking the label-gate deferral finds the current payload.
+- **Deprecated APIs on 0.18.1: none used, and no new mark.** The `@deprecated` set is
+  identical to 0.17.1 (18 marks; only line numbers moved): the `client/react-native`
+  entry, `useRevealedText`, `addSurface` / `addSidebarItem` / `openSurface` /
+  `PluginSidebarContribution`, the panel `context` / `agentId` fields, `SettingsGroup`,
+  `server.on` / `server.before`, and the provider report fields. This plugin references
+  none of them (grep over `index.client.tsx`, `index.server.ts`, `client/`, `server/`,
+  `shared/`).
+- **Floor unchanged (`requirements.paseo >=0.17.0`).** No 0.18 API is adopted, so the
+  floor keeps recording the API promise this plugin actually makes
+  (`appendSystemPrompt`, `focusHost`, `addAgentPanel`). The dev pin moved to `^0.18.1`
+  so the build type-checks against the current declarations; the host still supplies
+  the runtime instance.
+- **Verified:** `npm run typecheck` (`tsc -b`, server / client / tests projects) exit 0
+  and `npm test` **14 suites / 199 tests** pass (2 live-search tests skipped without
+  `BUNNY_LIVE=1`) against SDK 0.18.1. **Live:** this machine runs daemon **0.18.1**, and
+  the installed HEAD revision of the plugin is `running` on it — `[paseo] Plugin ready`,
+  the settings mirror written, and the `agent.open.before` hook fired on five real
+  session opens with no hook, boundary or contribution error. **Not verified:** a fresh
+  install of the 0.9.9 build in an isolated 0.18.1 daemon, a live `agent.create.before`
+  firing after the bump (no agent was created in that window), and the UI surfaces.
 
 ## Plugin 0.9.8 — provider verification patch (2026-11-24)
 

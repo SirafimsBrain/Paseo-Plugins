@@ -1264,3 +1264,63 @@ creates a transcript once a session has a conversation, and a run started with
 `--no-session` never writes one. The adapter therefore reports `detected: true` with
 zero rows for such a store (the directory exists), and `detected: false` only when the
 session root is missing.
+
+## 26. Paseo 0.18.1 — compatibility pass (2026-11-28, plugin 0.8.2)
+
+Maintenance patch (0.8.1 → 0.8.2, third digit +1): verification and the SDK pin. No
+source file changed, no new functionality and no deprecated API. Releases checked:
+[0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0) and
+[0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1).
+
+### 26.1 Method
+
+The `@getpaseo/plugin` tarballs `0.17.1` and `0.18.1` were packed from npm, unpacked and
+compared path by path, the `@deprecated` JSDoc sets were diffed, the plugin's own sources
+were grepped for every deprecated spelling, and the plugin was type-checked and tested
+against the 0.18.1 declarations.
+
+### 26.2 SDK diff 0.17.1 → 0.18.1, as it touches this plugin
+
+| Surface | Kind | Content |
+| ------- | ---- | ------- |
+| `dist/client/contracts.d.ts` | additive | `onNotificationOpen`, `PluginHostNavigationActions` and the notification types; every registration this plugin uses is unchanged |
+| `dist/client/ui.d.ts` | unchanged apart from the inherited marks | `ScrollView`, `useToast`, `SidebarRow`, `SettingsSection` are the same |
+| `dist/server/contracts.d.ts` | additive | `server.notifications` |
+| `dist/server/lifecycle.d.ts` | additive | `terminal.create.before`, `command.run.before`, `PluginLaunchWrap`, `wrap` on `agent.open.before`, `readonly workspaceId` on `agent.create.before` |
+| `dist/server/process.d.ts`, `usage.d.ts`, `contracts.d.ts` | additive | `SpawnProcessOptions`, usage hints, `parentWorkspace` |
+
+Nothing was removed and no declaration this plugin compiles against changed shape:
+`addWorkspacePanel` (registered **without** `context`), `addAgentPanel`,
+`addSettingsScreen`, `addCommandCenterItem` (×4), `addSidebarFooterItem`, `addSlashCommand`,
+`ScrollView` / `useToast` / `SidebarRow` from `client/ui`, `useTabState`,
+`useRpc` / `useSettings`, and the three lifecycle hooks.
+
+### 26.3 What it means for this plugin
+
+| 0.18 change | Impact here |
+| ----------- | ----------- |
+| The three hooks it registers | **Unchanged.** `agent.close.after` (`{ agent }`), `agent.archive.after` (`{ agent, archivedAt }`) and `workspace.archive.after` (`{ workspace }`) keep their payloads, so the listing-cache invalidation and the agent-session filter behave exactly as before. |
+| `readonly workspaceId` on `agent.create.before` | Not applicable — this plugin registers no create hook. |
+| `terminal.create.before` / `command.run.before`, launch wraps | Not adopted; the plugin starts no processes Paseo launches. |
+| `server.notifications` / `onNotificationOpen` | Not adopted. The sidebar status row and the popover are the plugin's reporting surface. |
+| New provider stores in 0.18 | None of the release notes' provider work changes a store layout this plugin scans (`~/.pi/agent`, Cline/OpenCode/Kilo/Qwen/Kimi stores and `acpx`). |
+
+### 26.4 Deprecated API audit
+
+The `@deprecated` set of `@getpaseo/plugin@0.18.1` is identical to 0.17.1, so 0.18 adds
+no deprecation. This plugin migrated the only two marks it ever carried in 0.2.3 (the
+`client/react-native` UI entry → `client/ui`, and the panel `context` field dropped), and
+a grep over `index.client.tsx`, `index.server.ts`, `client/`, `server/` and `shared/`
+still returns no hit for `addSurface`, `addSidebarItem`, `openSurface`, `SettingsGroup`,
+`useRevealedText`, `server.on(`, `server.before(` or `client/react-native`.
+**Nothing to replace.**
+
+### 26.5 Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (`tsc --noEmit`) against SDK 0.18.1 | **exit 0** |
+| `npm test` | **16 suites / 125 tests pass** |
+| Deprecated-API scan over the plugin sources | **no hits** |
+| Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` with `[paseo] Plugin ready` and no hook or contribution error |
+| Not verified | a fresh install of the 0.8.2 build in an isolated 0.18.1 daemon, a hook firing after the bump (no agent was stopped or archived in that window), and the UI |

@@ -1,10 +1,47 @@
 # Compatibility — session-manager
 
-Current: plugin **0.8.1**, `requirements.paseo >=0.15.0`, `@getpaseo/plugin ^0.17.1`.
-Verified against **Paseo 0.17.1 (2026-11-21)** — compatible, no API migration,
-**no deprecated API in use**; see *Plugin 0.6.1 — Paseo 0.17.1 pass* below.
+Current: plugin **0.8.2**, `requirements.paseo >=0.15.0`, `@getpaseo/plugin ^0.18.1`.
+Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration,
+**no deprecated API in use**; see *Plugin 0.8.2 — Paseo 0.18.1 pass* first, then
+*Plugin 0.6.1 — Paseo 0.17.1 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.8.2 — Paseo 0.18.1 pass (2026-11-28)
+
+Maintenance patch (0.8.1 → 0.8.2, third digit +1): verification and the SDK pin only —
+**no source file changed, no new functionality and no deprecated API found**.
+Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0) and
+[0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1); full evidence in
+[`__doc.md`](./__doc.md) §26.
+
+- **`@getpaseo/plugin` `0.17.1 → 0.18.1`: additive only, and none of it reaches this
+  plugin.** New server `notifications`, client `onNotificationOpen`,
+  `PluginHostNavigationActions`, `terminal.create.before` / `command.run.before`,
+  launch wraps, `SpawnProcessOptions` and usage/workspace metadata hints. The client
+  half of the SDK this plugin imports — `client/contracts.d.ts` and `client/ui.d.ts` —
+  gained only new members (`onNotificationOpen`, `PluginHostNavigationActions`), so
+  `addWorkspacePanel` (without `context`), `addAgentPanel`, `addSettingsScreen`, four
+  `addCommandCenterItem` registrations, `addSidebarFooterItem`, `SidebarRow`,
+  `ScrollView`, `useToast` and `useTabState` are untouched by construction.
+- **The three lifecycle hooks this plugin registers are unchanged in 0.18:**
+  `agent.close.after`, `agent.archive.after`, `workspace.archive.after` — same payload
+  (`{ agent }` / `{ agent, archivedAt }` / `{ workspace }`), same cache invalidation.
+  Nothing here uses `agent.create.before`, so its new `workspaceId` field is irrelevant.
+- **Deprecated APIs on 0.18.1: none used, and no new mark.** The `@deprecated` set is
+  identical to 0.17.1: the `client/react-native` entry, `useRevealedText`,
+  `addSurface` / `addSidebarItem` / `openSurface`, panel `context` / `agentId`,
+  `SettingsGroup`, `server.on` / `server.before` and the provider report fields. The
+  plugin migrated the two marks it once carried (0.2.3) and still references none.
+- **Floor unchanged (`requirements.paseo >=0.15.0`)** — no API newer than 0.15.0 is
+  adopted. The dev pin moved to `^0.18.1` for typechecking against current
+  declarations.
+- **Verified:** `npm run typecheck` (`tsc --noEmit`) exit 0 and `npm test`
+  **16 suites / 125 tests** pass against SDK 0.18.1. **Live:** this machine runs daemon
+  **0.18.1**, and the installed HEAD revision is `running` on it (`[paseo] Plugin ready`,
+  no hook or contribution error). **Not verified:** a fresh install of the 0.8.2 build in
+  an isolated 0.18.1 daemon, a hook firing after the bump (no agent was stopped or
+  archived in that window) and the UI.
 
 ## Plugin 0.8.1 — Pi provider (2026-11-27)
 

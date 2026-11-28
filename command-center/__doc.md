@@ -1500,3 +1500,67 @@ on `navigation.supportsFocusHost`, so an older client degrades to plain navigati
 | New `tests/agent-instructions.test.ts` | provenance text: names command and run id, falls back to the id on an old stamp, returns `null` for nothing to say |
 | Extended `tests/server-rpc.test.ts` | the session-open hook appends one instruction for a stamped agent, appends to instructions the host already carries, and adds nothing without a stamp or for `history` |
 | Live daemon | **not run** — no daemon is up on this machine, so plugin `running`, the two new client contributions rendering and the instruction reaching a real agent turn are not claimed. The hook path is covered by tests with the host's result shape; the UI paths were not rendered |
+
+## 25. Paseo 0.18.1 — compatibility pass (2026-11-28, plugin 0.14.5)
+
+Maintenance patch (0.14.4 → 0.14.5, third digit +1): verification and the SDK pins.
+No source file changed, no new functionality and no deprecated API. Releases checked:
+[0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0) and
+[0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1).
+
+### 25.1 Method
+
+Both SDK tarballs (`@getpaseo/plugin`, `@getpaseo/client`, `0.17.1` and `0.18.1`) were
+packed from npm, unpacked and compared path by path, the `@deprecated` JSDoc sets were
+diffed, and the plugin was type-checked and tested against the 0.18.1 declarations. The
+`@getpaseo/protocol` tarballs were read as well, because this plugin spans the low-level
+daemon client (the scheduler bridge) as well as the plugin SDK.
+
+### 25.2 SDK diff 0.17.1 → 0.18.1
+
+| Surface | Kind | Content |
+| ------- | ---- | ------- |
+| `@getpaseo/plugin` server | additive | `server.notifications` (`send()` with `title` / `body` / `key` / `open` / `data`), `terminal.create.before` and `command.run.before` hooks, `PluginLaunchWrap` plus `wrap` on `agent.open.before`, `SpawnProcessOptions` / `resolveSpawnInvocation`, usage `provider` / `providers` hints |
+| `@getpaseo/plugin` client | additive | `onNotificationOpen` and its three types, `PluginHostNavigationActions`, `onNotificationOpen` on `PluginClientContext` |
+| `@getpaseo/plugin` shared | additive | `PluginWorkspaceSnapshot.parentWorkspace`, `readonly workspaceId` on the `agent.create.before` request |
+| `@getpaseo/client` `dist/index.d.ts` | **byte-identical** | the `PaseoApi` surface this plugin calls did not move |
+| `@getpaseo/client` `daemon-client.d.ts` | additive | `sendAgentMessage` / `sendMessage` now resolve `AgentMessageReceipt` (superset of `{ deliveryStatus?: "queued" }`), `registerPushToken(token, preferences?)`, `livenessHeartbeat`, `createNetworkTunnelTicket`, `setTailscaleEnabled`, `DaemonStatusOptions.includeProviders` |
+| `@getpaseo/client` `connection/index.d.ts` | additive | client capability `agent_active_turn_behaviors` |
+| `@getpaseo/protocol` | additive / rename | `ActiveTurnBehaviorSchema` (`interrupt`, `steer`) kept for `send_agent_message`; new `AgentActiveTurnBehaviorSchema` (`interrupt`, `steer`, `queue`) for `SendMessageOptions` — `queue` needs an agent sender |
+
+**The scheduler bridge is untouched:** all nine `schedule*` methods on the daemon client
+(`scheduleCreate`, `scheduleList`, `scheduleInspect`, `scheduleLogs`, `schedulePause`,
+`scheduleResume`, `scheduleDelete`, `scheduleRunOnce`, `scheduleUpdate`) and the nine
+`schedule/*/response` message types are byte-identical between 0.17.1 and 0.18.1.
+
+### 25.3 What it means for this plugin
+
+| 0.18 change | Impact here |
+| ----------- | ----------- |
+| `AgentMessageReceipt` returned by the send calls | Compatible: it is the old object plus optional `activeTurnBehavior` and `guidance`. The plugin reads no send-result field; the executor only awaits the call. |
+| `AgentActiveTurnBehavior` with the new `queue` value | The plugin's `activeTurnBehaviorSchema` is its own `"interrupt" | "steer"` enum, threaded run dialog → `runTargetSchema` → executor → `handle.send`. Both values remain valid protocol values, and an omitted value still means "daemon default" for fan-out targets. No `queue` option was added: a queued human prompt is what `steer` already does for the user's purpose here. |
+| `readonly workspaceId` on `agent.create.before` | Not applicable — this plugin registers `agent.turn.after`, `workspace.create.after`, `agent.archive.after` and `agent.open.before`, and writes its run stamp through `agents.create({ metadata })`, not a create hook. |
+| `terminal.create.before` / `command.run.before`, launch wraps | Not adopted: the plugin creates terminals through the daemon RPC and does not need a launcher wrapper. |
+| `server.notifications` | Not adopted. Runs report through the plugin's own event feed, history and automation hooks. |
+| `registerPushToken` preferences, network tunnel, Tailscale | App-level concerns; the plugin never calls them. |
+
+### 25.4 Deprecated API audit
+
+The `@deprecated` set of `@getpaseo/plugin@0.18.1` is identical to 0.17.1 (18 marks;
+line numbers only), so 0.18 introduces no new deprecation. The marks are the
+`client/react-native` entry, `useRevealedText`, `addSurface` / `addSidebarItem` /
+`openSurface` / `PluginSidebarContribution`, the panel `context` / `agentId` fields,
+`SettingsGroup`, `server.on` / `server.before` (removal after 2027-04-30) and the
+provider report fields. A grep over `index.client.tsx`, `index.server.ts`, `client/`,
+`server/` and `shared/` finds none of them; the `context` values this plugin sends are
+the required discriminants of `addCommandCenterItem`. **Nothing to replace.**
+
+### 25.5 Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (`tsc --noEmit`) against SDK 0.18.1 | **exit 0** |
+| `npm test` | **22 suites / 215 tests pass** |
+| Deprecated-API scan over the plugin sources | **no hits** |
+| Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` with `[paseo] Plugin ready`, its `agent.open.before` hook fired on five real session opens, and no hook, scheduler-bridge or contribution error was logged |
+| Not verified | a fresh install of the 0.14.5 build in an isolated 0.18.1 daemon, a real schedule round trip, a real prompt/shell dispatch after the bump, and the UI |

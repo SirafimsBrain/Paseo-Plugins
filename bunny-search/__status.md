@@ -1,7 +1,7 @@
 # Status — bunny-search
 
-Current: plugin **0.9.8**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
-verified against **Paseo 0.17.1 (2026-11-21)** — **compatible**.
+Current: plugin **0.9.9**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`,
+verified against **Paseo 0.18.1 (2026-11-28)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -39,6 +39,11 @@ succeeds, and pinning `Python path` to the interpreter that has the library
 
 ## Release notes
 
+- **0.9.9** — the Paseo 0.18.1 verification release (third digit +1): the SDK pin
+  moves to `^0.18.1`, the whole 0.17.1 → 0.18.1 declaration diff and the deprecated-set
+  comparison are recorded in [`__compatibility.md`](./__compatibility.md) and
+  [`__doc.md`](./__doc.md) §25, and one stale comment about the `agent.create.before`
+  payload was corrected. No behaviour change, no deprecated API found.
 - **0.9.8** — documentation-only patch (third digit +1): records the 2026-11-24
   provider verification (DuckDuckGo HTML, Tavily and DDGS Python work from this
   machine; DDGS Python intermittently reports the library as missing) in this

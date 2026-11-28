@@ -202,8 +202,9 @@ export default function contribute(server: PluginServerContext) {
     // so the mutation below is guaranteed to be applied to agent creation.
     const state = await settings.read().catch(() => null);
     if (state?.status !== "ready" || !state.values.injectIntoAgents) return request;
-    // `PluginHookRequests["agent.create.before"]` carries only `config` and `env` —
-    // no labels — so a configured label gate cannot be evaluated here. Defer the
+    // `PluginHookRequests["agent.create.before"]` carries `config`, `env`, `metadata`
+    // and (since Paseo 0.18.0) a read-only `workspaceId` — but no labels — so a
+    // configured label gate cannot be evaluated here. Defer the
     // whole creation-time injection to `agent.open.before`, which reads
     // `request.labels` (see server/session-open.ts: `createHookOwnsCreation`).
     if (state.values.labelGateKey.trim().length > 0) {

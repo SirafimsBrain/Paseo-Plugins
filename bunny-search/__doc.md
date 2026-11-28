@@ -1562,3 +1562,69 @@ entirely. 0.9.8 documents this; it does not change the discovery logic.
 (Exa, Kagi, Perplexity), the multi-engine providers on an unblocked egress IP,
 and SearXNG against a reachable instance. Those paths are covered by unit tests
 only.
+
+## 25. Paseo 0.18.1 — compatibility pass (2026-11-28, plugin 0.9.9)
+
+Maintenance patch (0.9.8 → 0.9.9, third digit +1): verification, the SDK pin and one
+stale comment. No new functionality, no behaviour change and no API migration.
+Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0) and
+[0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1).
+
+### 25.1 Method
+
+The `@getpaseo/plugin` tarballs `0.17.1` and `0.18.1` were packed from npm, unpacked
+and compared (`diff -rq` over `dist/`, then `diff -u` per changed declaration file);
+the `@deprecated` JSDoc sets of both versions were extracted and diffed; the plugin was
+then type-checked and tested against the 0.18.1 declarations. Nothing below is
+concluded from release notes alone.
+
+### 25.2 SDK diff 0.17.1 → 0.18.1
+
+| Changed path | Kind | Content |
+| ------------ | ---- | ------- |
+| `dist/server/contracts.d.ts` | additive | `PluginServerContext.notifications: PluginNotifications` |
+| `dist/server/notifications.*` | new | `PluginNotifications.send(input)` → `sent` / `deduplicated` / `rate_limited`, with declarative `open` targets |
+| `dist/client/notifications.*` | new | `PluginNotificationOpenHandler`, `PluginNotificationOpenEvent`, `PluginNotificationOpenContext`; `PluginClientContext.onNotificationOpen` |
+| `dist/client/contracts.d.ts` | additive | the above plus the exported `PluginHostNavigationActions` type (the `navigation` object the client surfaces already receive) |
+| `dist/server/lifecycle.d.ts` | additive | hooks `terminal.create.before` / `command.run.before`, `PluginLaunchWrap`, `wrap` on the `agent.open.before` request, and **`readonly workspaceId`** on the `agent.create.before` request (the result type allows it back as optional) |
+| `dist/server/process.d.ts` | additive | `SpawnProcessOptions` (with `wrap`), `resolveSpawnInvocation`; `shell` docs clarified |
+| `dist/server/usage.d.ts` | additive | `UsageAccount.provider`, `UsageSourceRegistration.providers` |
+| `dist/contracts.d.ts` | additive | `PluginWorkspaceSnapshot.parentWorkspace` |
+| `dist/server/acp*`, `dist/server/provider.*` | additive | ACP tool-call detail (including the `item.metadata.intent` the 0.18.1 notes mention) and provider options plumbing — provider authors only |
+| `package.json` | additive | new export `./internal/windows-command`; `@getpaseo/client` / `@getpaseo/protocol` peer pins follow the release |
+
+Nothing was removed. `dist/client/contracts.d.ts` keeps every member this plugin
+registers, and no client declaration changed shape.
+
+### 25.3 What it means for this plugin
+
+| 0.18 change | Impact here |
+| ----------- | ----------- |
+| `agent.create.before` request gains `readonly workspaceId: string \| null` | **None at runtime.** The hook returns `{ ...request, metadata: … }`, so the field is echoed back unchanged; 0.18 documents `workspaceId` as unchangeable and types the returned field as optional and read-only, so the echo is a no-op. The comment above the label-gate deferral was corrected: the request now carries `config`, `env`, `metadata` and `workspaceId` — still no labels, which is why the gate is deferred to `agent.open.before`. |
+| New `terminal.create.before` / `command.run.before`, launch wraps | Not adopted. This plugin starts no terminals and needs no launcher wrapper; `spawnProcess` usage in `server/probe.ts` keeps working unchanged (the new `wrap` option is optional). |
+| `server.notifications` / `onNotificationOpen` | Not adopted — the plugin's user-facing feedback is the status stream, the sidebar dot and the toast in its own screens. A notification for a failed provisioning decision is a possible future feature, not a compatibility need. |
+| `PluginWorkspaceSnapshot.parentWorkspace`, usage hints | Not used; the plugin reads no workspace snapshot fields beyond the ones it already selected. |
+
+### 25.4 Deprecated API audit
+
+The `@deprecated` set of `@getpaseo/plugin@0.18.1` is **identical** to 0.17.1 — 18
+marks, differing only in line numbers — so 0.18 adds no deprecation of its own:
+the `@getpaseo/plugin/client/react-native` entry (and `useRevealedText`),
+`addSurface` / `addSidebarItem` / `openSurface` / `PluginSidebarContribution`, the
+panel `context` and `agentId` fields, `SettingsGroup`, `server.on` / `server.before`
+(removal after 2027-04-30) and the provider report fields. A grep over
+`index.client.tsx`, `index.server.ts`, `client/`, `server/` and `shared/` for every one
+of those spellings returns no hits, and the plugin's own deprecated-API test
+(`tests/*`) stays green. **Nothing to replace in this release** — the migration this
+repository needed happened in 0.5.3 (`server.before` → `server.addHook`) and 0.4.2
+(`addSurface` family → `addScreen` family).
+
+### 25.5 Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (`tsc -b`, three projects) against `@getpaseo/plugin@0.18.1` | **exit 0** |
+| `npm test` (`pretest` rebuilds `dist/mcp-server.js`) | **14 suites / 199 tests pass**, 1 suite / 2 tests skipped (live search without `BUNNY_LIVE=1`) |
+| Deprecated-API scan over the plugin sources | **no hits** |
+| Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` (`[paseo] Plugin ready`, settings mirror written) and `agent.open.before` fired on five real session opens with no hook, boundary or contribution error |
+| Not verified | a fresh install of the 0.9.9 build in an isolated 0.18.1 daemon, a live `agent.create.before` firing after the bump, and the UI surfaces |

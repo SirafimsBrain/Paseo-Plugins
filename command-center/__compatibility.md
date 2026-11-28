@@ -1,11 +1,67 @@
 # Compatibility — command-center
 
-Current: plugin **0.14.4**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`, `@getpaseo/client ^0.17.1`.
-Verified against **Paseo 0.17.1 (2026-11-21)** — compatible, no API migration and
-**no deprecated API in use**; see *Plugin 0.14.4 — the 0.17.x improvements* and
-*Plugin 0.13.4 — Paseo 0.17.1 pass* below.
+Current: plugin **0.14.5**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`, `@getpaseo/client ^0.18.1`.
+Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration and
+**no deprecated API in use**; see *Plugin 0.14.5 — Paseo 0.18.1 pass* first, then
+*Plugin 0.14.4 — the 0.17.x improvements* and *Plugin 0.13.4 — Paseo 0.17.1 pass*
+below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.14.5 — Paseo 0.18.1 pass (2026-11-28)
+
+Maintenance patch (0.14.4 → 0.14.5, third digit +1): verification and the SDK pins
+only — **no source file changed, no new functionality and no deprecated API found**.
+Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0) and
+[0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1); full evidence in
+[`__doc.md`](./__doc.md) §25.
+
+- **`@getpaseo/plugin` `0.17.1 → 0.18.1`: additive only.** New `server.notifications`,
+  the client `onNotificationOpen` handler and its types, `PluginHostNavigationActions`,
+  `terminal.create.before` / `command.run.before`, launch wraps (`PluginLaunchWrap`,
+  `wrap` on `agent.open.before`), `SpawnProcessOptions` / `resolveSpawnInvocation`,
+  usage `provider` / `providers` hints and `parentWorkspace` on the workspace snapshot.
+  Every declaration this plugin compiles against is unchanged: `addHook`,
+  `registerSettings`, `server.handle`, `defineSubscription`, `defineAgentTool`,
+  `defineAttachmentSource`, `addScreen` / `addSidebarHeaderItem` / `addSettingsScreen` /
+  `addCommandCenterItem` / `addComposerItem` / `addAttachmentSource` /
+  `addSlashCommand` / `addAgentPanel` / `addWorkspaceRowBadgeItem`,
+  `useRpc` / `useSubscription` / `useSettings`, `paseo.agents.ref()`.
+- **`@getpaseo/client` `0.17.1 → 0.18.1`:** `dist/index.d.ts` (the high-level SDK) is
+  **byte-identical**, so nothing in the `PaseoApi` surface this plugin calls moved.
+  `daemon-client.d.ts` changed, additively where it matters: `sendAgentMessage` /
+  `sendMessage` now resolve `AgentMessageReceipt` (a superset of the previous
+  `{ deliveryStatus?: "queued" }`), `registerPushToken` takes optional notification
+  preferences, and `livenessHeartbeat`, `createNetworkTunnelTicket`,
+  `setTailscaleEnabled` and `DaemonStatusOptions.includeProviders` are new. **All nine
+  `schedule*` methods the scheduler bridge calls are byte-identical**
+  (`scheduleCreate` … `scheduleUpdate`, plus the nine `schedule/*/response` message
+  types), so the bridge needs no change.
+- **Turn behaviour is compatible.** The protocol renamed `ActiveTurnBehavior` to
+  `AgentActiveTurnBehavior` and added a third value, `"queue"` (an agent sender may
+  queue; a human sender cannot). The plugin's own enum is `"interrupt" | "steer"`,
+  both still valid, and runs keep sending their chip explicitly (`undefined` still means
+  "daemon default" for fan-out targets).
+- **Hooks used here are unchanged in 0.18:** `agent.turn.after`
+  (`{ agent, turnId, outcome }`), `workspace.create.after`, `agent.archive.after` and
+  `agent.open.before`. This plugin registers **no** `agent.create.before`, so the new
+  `workspaceId` request field does not reach it.
+- **Deprecated APIs on 0.18.1: none used, and no new mark.** The `@deprecated` set is
+  identical to 0.17.1 (the `client/react-native` entry, `addSurface` /
+  `addSidebarItem` / `openSurface`, panel `context` / `agentId`, `SettingsGroup`,
+  `server.on` / `server.before`, provider report fields). The plugin's
+  `context: "workspace"` / `context: "agent"` fields are the **required** discriminants
+  of `addCommandCenterItem`, not the deprecated panel `context`, and
+  `PluginSurfaceProps` is not deprecated.
+- **Floor unchanged (`requirements.paseo >=0.17.0`)** — no 0.18-only API is adopted.
+  Both pins moved to `^0.18.1` so the entries compile against the current SDKs.
+- **Verified:** `npm run typecheck` (`tsc --noEmit`) exit 0 and `npm test`
+  **22 suites / 215 tests** pass against SDK 0.18.1. **Live:** this machine runs daemon
+  **0.18.1**, and the installed HEAD revision is `running` on it with
+  `[paseo] Plugin ready` and its `agent.open.before` hook firing on five real session
+  opens, with no hook, scheduler-bridge or contribution error. **Not verified:** a fresh
+  install of the 0.14.5 build in an isolated 0.18.1 daemon, a real schedule round trip
+  and a real prompt/shell dispatch after the bump, and the UI.
 
 ## Plugin 0.14.4 — the 0.17.x improvements (2026-11-22)
 
