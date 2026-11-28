@@ -1614,8 +1614,9 @@ the `@getpaseo/plugin/client/react-native` entry (and `useRevealedText`),
 panel `context` and `agentId` fields, `SettingsGroup`, `server.on` / `server.before`
 (removal after 2027-04-30) and the provider report fields. A grep over
 `index.client.tsx`, `index.server.ts`, `client/`, `server/` and `shared/` for every one
-of those spellings returns no hits, and the plugin's own deprecated-API test
-(`tests/*`) stays green. **Nothing to replace in this release** — the migration this
+of those spellings returns no hits, and `tests/agent-hooks.test.ts` asserts the migrated
+`addHook` hook names, so a regression to the legacy spellings would fail the suite.
+**Nothing to replace in this release** — the migration this
 repository needed happened in 0.5.3 (`server.before` → `server.addHook`) and 0.4.2
 (`addSurface` family → `addScreen` family).
 
