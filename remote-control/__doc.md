@@ -1770,3 +1770,78 @@ session rows first become useful in the panel.
 Worktree manager, `appendSystemPrompt` and provider `installation` metadata: this plugin
 opens terminals and external windows, never agents, does not manage worktrees, and finds
 its own RDP/VNC/ssh binaries in `server/probe.ts`.
+
+## Paseo 0.18.1 — compatibility pass (2026-11-28, plugin 1.2.1)
+
+Maintenance patch (1.2.0 → 1.2.1, third digit +1): verification, the development pin and
+documentation. No source file changed, no behaviour changed and no deprecated API was
+found. Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0)
+and [0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1).
+
+### Method
+
+The `@getpaseo/plugin` tarballs `0.17.1` and `0.18.1` were packed from npm, unpacked and
+compared (`diff -rq` over `dist/`, then `diff -u` per changed declaration file); the
+`@deprecated` JSDoc sets of both versions were extracted and diffed; the plugin's own
+sources were grepped for every deprecated spelling; and both projects were type-checked
+and the suite run against the 0.18.1 declarations. The `@getpaseo/client` declarations
+were checked as well, because this plugin calls the daemon client directly
+(`paseo.terminals.*`, `navigation.openTerminal` / `openWorkspace`).
+
+### SDK diff 0.17.1 → 0.18.1
+
+| Surface | Kind | Content |
+| ------- | ---- | ------- |
+| `dist/server/contracts.d.ts` | additive | `PluginServerContext.notifications: PluginNotifications` (`send()` with `title` / `body` / `key` / `open` / `data`) |
+| `dist/server/lifecycle.d.ts` | additive | waiting hooks `terminal.create.before` and `command.run.before`; `PluginLaunchWrap` and `wrap` on the `agent.open.before` request; `readonly workspaceId` on the `agent.create.before` request |
+| `dist/server/process.d.ts` | additive | `SpawnProcessOptions` (with `wrap`), `resolveSpawnInvocation`; `execCommand`'s `shell` docs clarified |
+| `dist/client/contracts.d.ts` | additive | `onNotificationOpen` on `PluginClientContext`, and the exported `PluginHostNavigationActions` type (the `navigation` object the client surfaces already receive) |
+| `dist/client/notifications.*` | new | `PluginNotificationOpenHandler`, `PluginNotificationOpenEvent`, `PluginNotificationOpenContext` |
+| `dist/server/usage.d.ts`, `dist/contracts.d.ts` | additive | usage `provider` / `providers` hints; `PluginWorkspaceSnapshot.parentWorkspace` |
+| `dist/server/acp*`, `dist/server/provider.*` | additive | ACP tool-call detail and provider option plumbing — provider authors only |
+| `@getpaseo/client` `dist/index.d.ts` | **byte-identical** | every `paseo.*` declaration this plugin calls kept its signature |
+| `@getpaseo/client` `daemon-client.d.ts` | additive | `sendAgentMessage` / `sendMessage` resolve `AgentMessageReceipt`; `registerPushToken(token, preferences?)`; `livenessHeartbeat`; `createNetworkTunnelTicket`; `setTailscaleEnabled`; `DaemonStatusOptions.includeProviders` |
+| `@getpaseo/protocol` | additive | `AgentActiveTurnBehaviorSchema` (`interrupt`, `steer`, `queue`) next to the kept `ActiveTurnBehaviorSchema`; notification-preferences module |
+
+Nothing was removed. This plugin takes `@getpaseo/client`, `@getpaseo/protocol` and
+`@getpaseo/relay` **transitively** from `@getpaseo/plugin`, whose dependency on them is an
+exact version — which is why the single pin bump moves all four packages to 0.18.1 in
+`package-lock.json`.
+
+### What it means for this plugin
+
+| 0.18 change | Impact here |
+| ----------- | ----------- |
+| No lifecycle hook is registered by this plugin | The new waiting hooks, `wrap` and the `agent.create.before` `workspaceId` cannot reach it. The server entry registers eleven `server.handle(...)` RPCs and nothing else. |
+| The `server.on(` occurrences in the tree | They are the plugin's own `node:http` listeners in `server/http-server.ts` (`error`, `clientError`), not the deprecated SDK registration — unchanged and unrelated to plugins. |
+| Client contributions | All non-deprecated in 0.18.1 and unchanged: `addWorkspacePanel` ×2 (without `context`), `addAgentPanel`, `addSidebarHeaderItem`, `addSidebarView`, `addWorkspaceRowBadgeItem`, `addComposerItem`, `addNewWorkspaceItem`, `addScreen`, three `addCommandCenterItem` registrations, `addSlashCommand`. |
+| Terminal calls | `paseo.terminals.create`, `terminals.ref(id).capture({ stripAnsi: true })` and `.kill()` are declared identically. **New in 0.18:** another plugin may register `terminal.create.before` and wrap or refuse a terminal, so these SSH tabs take part in that hook like any other terminal. Nothing in remote-control registers it. |
+| `server.notifications`, `onNotificationOpen` | Not adopted. The plugin's feedback is its panels, the sidebar row, the Sessions view and the console UI. |
+| `AgentMessageReceipt`, push-token preferences, network tunnel, Tailscale | App-level concerns; the plugin calls none of them. |
+
+### Deprecated API audit
+
+The `@deprecated` set of `@getpaseo/plugin@0.18.1` is identical to 0.17.1 — 18 marks,
+differing only in line numbers — so 0.18 introduces no deprecation. The marks are the
+`@getpaseo/plugin/client/react-native` entry (and `useRevealedText`), `addSurface` /
+`addSidebarItem` / `openSurface` / `PluginSidebarContribution`, the panel `context` and
+`agentId` fields, `SettingsGroup`, `server.on` / `server.before` (removal after
+2027-04-30) and the provider report fields. Grep over `index.client.tsx`,
+`index.server.ts`, `client/`, `server/`, `shared/` and `console/` finds none of them.
+**Nothing to replace in this release.**
+
+### Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (plugin project and `console/tsconfig.json`) against SDK 0.18.1 | **exit 0** |
+| `npm test` (`pretest` rebuilds both bundles through `scripts/bundle.mjs`) | **21 suites / 232 tests pass** |
+| Deprecated-API scan over the plugin sources | **no hits** |
+| Live daemon | **0.18.1** on this machine; the installed HEAD build (version 1.2.0) is `running` — `[remote-control] plugin ready (version 1.2.0)`, `[paseo] Plugin ready`, console listening on its loopback port — with no hook or contribution error. The 1.2.1 build itself was not reinstalled there |
+| Not verified | a fresh install of the 1.2.1 build in an isolated 0.18.1 daemon, an end-to-end SSH/RDP/VNC launch after the bump, and the console and panel UI |
+
+### Version, pin and floor
+
+Patch bump because nothing is new: the development pin is now `^0.18.1`,
+`requirements.paseo` stays `>=0.16.0` (nothing 0.17-only or 0.18-only is adopted), and
+the change is tagged `remote-control@1.2.1`.

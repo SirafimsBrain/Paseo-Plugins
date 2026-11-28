@@ -1,6 +1,7 @@
 # Compatibility — remote-control
 
-Current: plugin **1.2.0**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.17.1`.
+Current: plugin **1.2.1**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.18.1`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.18.1).
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
 
@@ -9,6 +10,63 @@ This file holds the extended compatibility information that no longer lives in t
 | [remote-control](./README.md) | **0.15.0 (2026-11-03)** ⁵ | `@getpaseo/plugin` (dev pin, deliberately older than the runtime; `requirements.paseo >=0.11.0`) | **0.15.0: compatible as-is — no deprecated API is used anywhere in this plugin, so nothing was migrated and the version stays 0.24.11** (documentation-only pass: no bump, no tag; floor and pin stay where they are, because the host supplies the SDK and no 0.15.0 API is needed). It was checked against the **SDK version the plugin pins for development**, which trails the runtime, so the diff spans two minor versions: `@getpaseo/plugin`'s `dist/client/` is **byte-identical** across them, and `@getpaseo/client`'s `terminals/` declarations did not move either — the seven RPCs, both `addWorkspacePanel` registrations, `addScreen`, the Command Center item and the console's HTTP surface are untouched by construction. The deprecations the other plugins had to migrate do not reach it: it registers **no lifecycle hooks** (only `server.handle(...)` ×7, so `server.before` / `server.on` are simply absent) and uses no deprecated client registration or option. The one **breaking type change** in the range — `TerminalStreamEvent`'s `snapshot`/`restore` replaced by `replay` — does not reach it either, because the plugin creates and kills terminals but never subscribes to their output. Evidence: typecheck (both projects) + vitest **14 suites / 137 tests** against SDK 0.15.0, zero deprecated markers in both compiled bundles (negative control included), and `running` in an **isolated 0.15.0 daemon** with `[remote-control] plugin ready (version 0.24.11)`, all seven RPC methods and an end-to-end console check (`/` 200 HTML, `/health` reporting 0.24.11, `/api/*` 200 with the token and **401 without it**). **0.15.0 also works in its favour:** its SSH tabs are `paseo.terminals.create` terminals, so they now survive daemon restarts and restore up to 10 000 scrollback lines on reconnect. Recommendations recorded, not implemented: a read-only terminal mirror through `terminals.ref(id).capture()`, a "restart host and keep terminals" action on the new `keepTerminals` option, dropping two now-unnecessary `as any` casts, and registering or deleting the orphaned sidebar item — [evidence](./__doc.md#paseo-0150--compatibility-pass-2026-11-03). The plugin has since shipped **1.0.0** (the release that froze the scope: fixes only from here on) (H3 `~/.ssh/config` + public-key deployment, the G1–G3 console tails, the ghostty Apply fix, a read-only terminal *peek* and the sidebar row from the recorded recommendations, then stages E1–E3: FreeRDP 3 discovery with the `REMOTE_CONTROL_RDP_BIN` override and `wlfreerdp3`, exit codes for closed RDP/VNC windows, and RD Gateway with its password piped on stdin) — new functionality, not compatibility changes, so the 0.15.0 verdict stands. |
 
 ## Details moved from this plugin's README.md
+
+## Plugin 1.2.1 — Paseo 0.18.1 pass (2026-11-28)
+
+Patch release (1.2.0 → 1.2.1, third digit +1): verification, the dev pin and
+documentation only — **no source file changed, no new functionality and no deprecated
+API found**. Releases checked: [0.18.0](https://github.com/getpaseo/paseo/releases/tag/v0.18.0)
+and [0.18.1](https://github.com/getpaseo/paseo/releases/tag/v0.18.1); full evidence in
+[`__doc.md`](./__doc.md) “Paseo 0.18.1 — compatibility pass”.
+
+- **`@getpaseo/plugin` `0.17.1 → 0.18.1`: additive only.** New `server.notifications`,
+  the client `onNotificationOpen` handler with its three types,
+  `PluginHostNavigationActions`, the waiting hooks `terminal.create.before` /
+  `command.run.before`, launch wraps (`PluginLaunchWrap` and `wrap` on
+  `agent.open.before`), `SpawnProcessOptions` / `resolveSpawnInvocation`, usage
+  `provider` / `providers` hints, `PluginWorkspaceSnapshot.parentWorkspace`, and a
+  read-only `workspaceId` on the `agent.create.before` request. Nothing was removed.
+- **`@getpaseo/client`, `@getpaseo/protocol`, `@getpaseo/relay` follow the plugin SDK**
+  — this plugin takes them transitively from `@getpaseo/plugin`, whose dependency is an
+  exact version, so the pin bump moves all four to 0.18.1 in the lockfile. The high-level
+  `@getpaseo/client` declarations are **byte-identical**, so the calls this plugin makes
+  kept their signatures: `paseo.terminals.create`, `terminals.ref(id).capture({ stripAnsi: true })`
+  and `.kill()`, plus `navigation.openTerminal` / `navigation.openWorkspace` on the
+  destination rows. `daemon-client.d.ts` changed additively (`AgentMessageReceipt`,
+  `registerPushToken` preferences, `livenessHeartbeat`, network tunnel, Tailscale) and
+  none of it is used here.
+- **No lifecycle hook is registered, so none of the hook changes reach the plugin.** Its
+  server entry registers eleven `server.handle(...)` RPCs and nothing else; the only
+  `server.on(` occurrences in the tree are its own `node:http` listeners in
+  `server/http-server.ts` (`error`, `clientError`), not the deprecated SDK registration.
+- **The client surface it registers is unchanged in 0.18:** `addWorkspacePanel` ×2
+  (without the deprecated `context`), `addAgentPanel`, `addSidebarHeaderItem`,
+  `addSidebarView`, `addWorkspaceRowBadgeItem`, `addComposerItem`,
+  `addNewWorkspaceItem`, `addScreen`, three `addCommandCenterItem` registrations and
+  `addSlashCommand`. All of them are non-deprecated in 0.18.1.
+- **One new host capability worth knowing:** 0.18 lets *other* plugins register
+  `terminal.create.before`, which may wrap or refuse a terminal. The SSH tabs this plugin
+  opens go through `paseo.terminals.create` and therefore take part in that hook like any
+  other terminal; remote-control itself registers no such hook and needs no change.
+- **Deprecated APIs on 0.18.1: none used, and no new mark.** The `@deprecated` set is
+  identical to 0.17.1 (18 marks; line numbers only): the `client/react-native` entry,
+  `useRevealedText`, `addSurface` / `addSidebarItem` / `openSurface` /
+  `PluginSidebarContribution`, the panel `context` / `agentId` fields, `SettingsGroup`,
+  `server.on` / `server.before` and the provider report fields. A grep over
+  `index.client.tsx`, `index.server.ts`, `client/`, `server/`, `shared/` and `console/`
+  finds none of them.
+- **Floor unchanged (`requirements.paseo >=0.16.0`)** — no 0.18 API is adopted; the
+  APIs this plugin relies on (subscriptions, binary RPC payloads, sidebar views,
+  composer items, New-workspace items, workspace metadata, `addAgentPanel`) all arrive
+  in 0.16.0 or earlier. The dev pin moved to `^0.18.1` so both projects type-check
+  against current declarations.
+- **Verified:** `npm run typecheck` (plugin and `console/` projects) exit 0 and
+  `npm test` **21 suites / 232 tests** pass against SDK 0.18.1. **Live:** this machine
+  runs daemon **0.18.1** and the installed HEAD build (1.2.0) is `running` on it —
+  `[remote-control] plugin ready (version 1.2.0)`, console listening, no hook or
+  contribution error. **Not verified:** a fresh install of the 1.2.1 build in an isolated
+  0.18.1 daemon, an end-to-end SSH/RDP/VNC launch after the bump, and the console and
+  panel UI.
 
 ## Plugin 1.2.0 — the 0.17.1 recommendations implemented (2026-11-22)
 
