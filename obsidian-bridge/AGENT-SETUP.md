@@ -39,7 +39,9 @@ Replace `/path/to/node` with `command -v node` and `/path/to/install` with this 
 ```
 
 Claude Code (`~/.claude.json` or project `.mcp.json`), Codex (`~/.codex/config.toml`, `[mcp_servers.obsidian-bridge]`),
-OpenCode, Cline and Kimi Code all accept this stdio shape; only the file that holds it differs. A client that only
+OpenCode, Cline, Kimi Code and Pi (`~/.pi/agent/mcp.json`, or `$PI_CODING_AGENT_DIR/mcp.json`) all accept this stdio
+shape; only the file that holds it differs. For Pi, `pi mcp add obsidian-bridge -- /path/to/node /path/to/install/dist/mcp-server.js`
+writes the same entry; Pi's skill directory is `~/.pi/agent/skills`. A client that only
 supports remote servers needs a stdio-to-HTTP bridge, which this project does not ship.
 
 Verify the connection: `initialize` must answer `serverInfo.name = "obsidian-bridge"`, and `tools/list` must return 41
@@ -184,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/ob
 
 # Pin another release explicitly
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
-  | bash -s -- --version 0.27.25
+  | bash -s -- --version 0.28.25
 
 # Remove the installation and the skills it recorded
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \

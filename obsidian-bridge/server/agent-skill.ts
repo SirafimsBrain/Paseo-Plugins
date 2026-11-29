@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { paseoHome } from "./paths";
 import { configuredPluginPath } from "./mcp-launch";
+import { piAgentDir } from "./pi-mcp";
 
 /**
  * Installs the plugin's agent skills.
@@ -49,9 +50,44 @@ export const SKILL_NAMES: readonly string[] = SKILL_DEFINITIONS.map((skill) => s
 
 const SKILL_FILE = "SKILL.md";
 
+/**
+ * Setting that gates one skills root (0.28.25).
+ *
+ * Every agent has its own switch, so a user who wants the skill in Codex but
+ * not in Claude Code (or who keeps `~/.claude` for another tool) does not have
+ * to choose between "all" and "none". `installAgentSkill` stays the master
+ * switch: off means no skills root is touched at all.
+ */
+export type SkillSettingKey =
+  | "installSkillShared"
+  | "installSkillOpencode"
+  | "installSkillCline"
+  | "installSkillKilo"
+  | "installSkillKimi"
+  | "installSkillQwen"
+  | "installSkillCodex"
+  | "installSkillClaude"
+  | "installSkillPi";
+
+/** Stable identity of one skills root, independent of its label or path. */
+export type SkillRootId =
+  | "shared"
+  | "opencode-config"
+  | "opencode-home"
+  | "cline"
+  | "kilo"
+  | "kimi"
+  | "qwen"
+  | "codex"
+  | "claude"
+  | "pi";
+
 export interface SkillRoot {
+  id: SkillRootId;
   label: string;
   dir: string;
+  /** Per-agent switch that gates this root. */
+  setting: SkillSettingKey;
 }
 
 export interface SkillTargetStatus {
@@ -67,9 +103,9 @@ export interface SkillTargetStatus {
 }
 
 /** Per-root, per-skill state of the installed copies, for the settings screen. */
-export function skillStatuses(): SkillTargetStatus[] {
+export function skillStatuses(roots: readonly SkillRoot[] = skillRoots()): SkillTargetStatus[] {
   const rows: SkillTargetStatus[] = [];
-  for (const root of skillRoots()) {
+  for (const root of roots) {
     const detected = isDirectory(root.dir);
     for (const skill of SKILL_DEFINITIONS) {
       const source = resolveSkillSource(skill.name);
@@ -124,16 +160,89 @@ function kimiCodeHome(): string {
 export function skillRoots(): SkillRoot[] {
   const home = os.homedir();
   return [
-    { label: "Shared (~/.agents)", dir: path.join(home, ".agents", "skills") },
-    { label: "OpenCode", dir: path.join(home, ".config", "opencode", "skills") },
-    { label: "OpenCode", dir: path.join(home, ".opencode", "skills") },
-    { label: "Cline", dir: path.join(home, ".cline", "skills") },
-    { label: "Kilo", dir: path.join(home, ".kilo", "skills") },
-    { label: "Kimi Code CLI", dir: path.join(kimiCodeHome(), "skills") },
-    { label: "Qwen Code", dir: path.join(home, ".qwen", "skills") },
-    { label: "Codex CLI", dir: path.join(home, ".codex", "skills") },
-    { label: "Claude Code", dir: path.join(home, ".claude", "skills") },
+    {
+      id: "shared",
+      label: "Shared (~/.agents)",
+      dir: path.join(home, ".agents", "skills"),
+      setting: "installSkillShared",
+    },
+    {
+      id: "opencode-config",
+      label: "OpenCode",
+      dir: path.join(home, ".config", "opencode", "skills"),
+      setting: "installSkillOpencode",
+    },
+    {
+      id: "opencode-home",
+      label: "OpenCode",
+      dir: path.join(home, ".opencode", "skills"),
+      setting: "installSkillOpencode",
+    },
+    {
+      id: "cline",
+      label: "Cline",
+      dir: path.join(home, ".cline", "skills"),
+      setting: "installSkillCline",
+    },
+    {
+      id: "kilo",
+      label: "Kilo",
+      dir: path.join(home, ".kilo", "skills"),
+      setting: "installSkillKilo",
+    },
+    {
+      id: "kimi",
+      label: "Kimi Code CLI",
+      dir: path.join(kimiCodeHome(), "skills"),
+      setting: "installSkillKimi",
+    },
+    {
+      id: "qwen",
+      label: "Qwen Code",
+      dir: path.join(home, ".qwen", "skills"),
+      setting: "installSkillQwen",
+    },
+    {
+      id: "codex",
+      label: "Codex CLI",
+      dir: path.join(home, ".codex", "skills"),
+      setting: "installSkillCodex",
+    },
+    {
+      id: "claude",
+      label: "Claude Code",
+      dir: path.join(home, ".claude", "skills"),
+      setting: "installSkillClaude",
+    },
+    {
+      id: "pi",
+      label: "Pi",
+      dir: path.join(piAgentDir(), "skills"),
+      setting: "installSkillPi",
+    },
   ];
+}
+
+/**
+ * Roots whose per-agent switch is on, and those whose switch is off.
+ *
+ * The settings screen and the loader call these with one predicate over the
+ * stored values, so a root can never be installed while its own switch is off,
+ * and a root whose switch is off is emptied by the same code that installs the
+ * others.
+ */
+export function enabledSkillRoots(
+  enabled: (key: SkillSettingKey) => boolean,
+  roots: readonly SkillRoot[] = skillRoots(),
+): SkillRoot[] {
+  return roots.filter((root) => enabled(root.setting));
+}
+
+export function disabledSkillRoots(
+  enabled: (key: SkillSettingKey) => boolean,
+  roots: readonly SkillRoot[] = skillRoots(),
+): SkillRoot[] {
+  return roots.filter((root) => !enabled(root.setting));
 }
 
 function isDirectory(candidate: string): boolean {
@@ -176,12 +285,12 @@ export function resolveSkillSources(): SkillSource[] {
   }));
 }
 
-export function agentSkillStatus(): SkillStatus {
+export function agentSkillStatus(roots: readonly SkillRoot[] = skillRoots()): SkillStatus {
   const sources = resolveSkillSources();
   const detected: string[] = [];
   const installed: string[] = [];
   const stale: string[] = [];
-  for (const root of skillRoots()) {
+  for (const root of roots) {
     if (!isDirectory(root.dir)) continue;
     detected.push(root.dir);
     for (const skill of SKILL_DEFINITIONS) {
@@ -223,7 +332,7 @@ export interface SkillVerifyResult {
  * on a configured machine and is checked first; a root that does not exist is
  * skipped, never created.
  */
-export function verifyAgentSkill(): SkillVerifyResult {
+export function verifyAgentSkill(roots: readonly SkillRoot[] = skillRoots()): SkillVerifyResult {
   const checked: string[] = [];
   const repaired: string[] = [];
   const errors: string[] = [];
@@ -244,7 +353,7 @@ export function verifyAgentSkill(): SkillVerifyResult {
     }
   }
 
-  for (const root of skillRoots()) {
+  for (const root of roots) {
     if (!isDirectory(root.dir)) continue;
     checked.push(root.dir);
     for (const skill of SKILL_DEFINITIONS) {
@@ -272,7 +381,9 @@ export function verifyAgentSkill(): SkillVerifyResult {
 }
 
 /** Writes every skill wherever it is missing or stale (see `verifyAgentSkill`). */
-export function installAgentSkill(): { ok: boolean; targets: string[]; error?: string } {
+export function installAgentSkill(
+  roots: readonly SkillRoot[] = skillRoots(),
+): { ok: boolean; targets: string[]; error?: string } {
   const missing = SKILL_DEFINITIONS.filter((skill) => resolveSkillSource(skill.name) === null);
   if (missing.length > 0) {
     return {
@@ -281,7 +392,7 @@ export function installAgentSkill(): { ok: boolean; targets: string[]; error?: s
       error: `${missing.map((skill) => `skills/${skill.name}/SKILL.md`).join(", ")} missing from the checkout`,
     };
   }
-  const result = verifyAgentSkill();
+  const result = verifyAgentSkill(roots);
   if (result.errors.length > 0) {
     return { ok: false, targets: result.repaired, error: result.errors.join("; ") };
   }
@@ -306,11 +417,13 @@ function installedByPlugin(dir: string): boolean {
  * directory name, but it still recognises the file it wrote. A skill without
  * the marker and with another name is never touched.
  */
-export function removeAgentSkill(): { removed: string[]; errors: string[] } {
+export function removeAgentSkill(
+  roots: readonly SkillRoot[] = skillRoots(),
+): { removed: string[]; errors: string[] } {
   const removed: string[] = [];
   const errors: string[] = [];
   const ownNames = new Set(SKILL_NAMES);
-  for (const root of skillRoots()) {
+  for (const root of roots) {
     if (!isDirectory(root.dir)) continue;
     let entries: string[];
     try {

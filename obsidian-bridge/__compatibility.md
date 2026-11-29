@@ -2,6 +2,38 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.28.25 — per-agent registration settings, and Pi (2026-11-29)
+
+Feature release (0.27.25 → 0.28.25). No tool, input or prompt changes; the integration switches become per-agent and
+Pi joins the served agents.
+
+| Agent | Registration switch | Config file | Skill switch | Skills root |
+| --- | --- | --- | --- | --- |
+| OpenCode | `registerOpencodeMcp` | `~/.config/opencode/opencode.json` / `~/.opencode/opencode.json` | `installSkillOpencode` | `~/.config/opencode/skills`, `~/.opencode/skills` |
+| Kilo | `registerKiloMcp` (new) | `~/.config/kilo/kilo.jsonc` | `installSkillKilo` | `~/.kilo/skills` |
+| Cline | `registerClineMcp` | `~/.cline/data/settings/cline_mcp_settings.json` | `installSkillCline` | `~/.cline/skills` |
+| Pi | `registerPiMcp` (new) | `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`) | `installSkillPi` (new) | `<agent-dir>/skills` |
+| Shared | — | — | `installSkillShared` | `~/.agents/skills` |
+| Kimi Code CLI | — | — | `installSkillKimi` | `$KIMI_CODE_HOME/skills` |
+| Qwen Code | — | — | `installSkillQwen` | `~/.qwen/skills` |
+| Codex CLI | — | — | `installSkillCodex` | `~/.codex/skills` |
+| Claude Code | — | — | `installSkillClaude` | `~/.claude/skills` |
+
+`installAgentSkill` remains the master switch for all skill roots; every agent switch is subordinate to it. A switch
+turned off removes only that agent's entry or copies, and the five-minute currency check verifies the enabled roots only.
+
+Compatibility notes:
+
+- Schema version stays 4 — every new key has a default, so existing documents validate without a migration.
+- Behaviour change: the old grouped `registerOpencodeMcp` switch also removed the Kilo entry. A user who turned it off
+to stay out of Kilo now sees the new `registerKiloMcp` on and must turn it off once.
+- An existing `installAgentSkill: false` keeps every root off through the master switch.
+- Linux first: the paths above were verified on Linux. macOS and Windows are development-in-perspective; the code
+  resolves them through `os.homedir()`/XDG and `PI_CODING_AGENT_DIR`, but no run on those platforms was performed.
+
+Evidence: `npm run typecheck` exit 0; `npx vitest run tests/pi-mcp.test.ts tests/agent-skill.test.ts
+tests/settings-migration.test.ts` green (28 tests).
+
 ## Plugin 0.27.25 — native Obsidian Canvas (2026-11-25)
 
 Feature release (0.26.25 → 0.27.25). Ten `canvas_*` tools are added and the fifth Agent Skill

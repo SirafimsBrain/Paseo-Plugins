@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as process from "node:process";
 import { clineMcpStatus } from "./cline-mcp";
+import { piMcpStatus } from "./pi-mcp";
 import { mcpServerCommand } from "./mcp-launch";
 import { isPluginOwnedLaunch } from "./owned-entry";
 
@@ -303,7 +304,9 @@ export function agentConfigCoversProvider(provider: string): { covered: boolean;
         ? kiloMcpStatus()
         : base === "cline"
           ? clineMcpStatus()
-          : null;
+          : base === "pi"
+            ? piMcpStatus()
+            : null;
   if (!status) return { covered: false, path: null };
   return { covered: status.installed && status.upToDate === true, path: status.path };
 }

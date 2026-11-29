@@ -7,6 +7,8 @@ import {
   SKILL_NAME,
   SKILL_NAMES,
   agentSkillStatus,
+  disabledSkillRoots,
+  enabledSkillRoots,
   installAgentSkill,
   removeAgentSkill,
   resolveSkillSource,
@@ -14,6 +16,7 @@ import {
   skillRoots,
   skillStatuses,
   verifyAgentSkill,
+  type SkillSettingKey,
 } from "../server/agent-skill";
 
 /**
@@ -209,5 +212,37 @@ describe("agent skill", () => {
     expect(rows.map((row) => row.skill).sort()).toEqual([...SKILL_NAMES].sort());
     expect(rows.every((row) => row.purpose.length > 0)).toBe(true);
     expect(resolveSkillSources().every((entry) => entry.path !== null)).toBe(true);
+  });
+
+  it("covers Pi's agent skills directory, honouring PI_CODING_AGENT_DIR", () => {
+    const pi = skillRoots().find((root) => root.id === "pi");
+    expect(pi?.dir).toBe(path.join(home, ".pi", "agent", "skills"));
+    expect(pi?.setting).toBe("installSkillPi");
+    process.env.PI_CODING_AGENT_DIR = path.join(home, "pi-elsewhere");
+    expect(skillRoots().find((root) => root.id === "pi")?.dir).toBe(
+      path.join(home, "pi-elsewhere", "skills"),
+    );
+    delete process.env.PI_CODING_AGENT_DIR;
+  });
+
+  it("installs and removes one root at a time, leaving the others alone", () => {
+    const [shared] = roots();
+    const pi = skillRoots().find((root) => root.id === "pi");
+    expect(pi).toBeDefined();
+    makeRoot(shared);
+    makeRoot(pi!.dir);
+    installAgentSkill();
+    expect(fs.existsSync(path.join(shared, SKILL_NAME))).toBe(true);
+    expect(fs.existsSync(path.join(pi!.dir, SKILL_NAME))).toBe(true);
+
+    const enabled = (key: SkillSettingKey) => key !== "installSkillPi";
+    expect(enabledSkillRoots(enabled).map((root) => root.id)).not.toContain("pi");
+    expect(disabledSkillRoots(enabled).map((root) => root.id)).toEqual(["pi"]);
+
+    const removed = removeAgentSkill(disabledSkillRoots(enabled));
+    expect(removed.errors).toEqual([]);
+    expect(removed.removed).toContain(path.join(pi!.dir, SKILL_NAME));
+    expect(fs.existsSync(path.join(pi!.dir, SKILL_NAME))).toBe(false);
+    expect(fs.existsSync(path.join(shared, SKILL_NAME))).toBe(true);
   });
 });

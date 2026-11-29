@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.27.25**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.28.25**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,13 @@ Compatible.
 
 ## Release notes
 
+- **0.28.25** — **Per-agent registration settings, and Pi.** Each agent now has its own registration switch
+  (`registerOpencodeMcp`, `registerKiloMcp`, `registerClineMcp`, `registerPiMcp`) instead of one switch covering
+  OpenCode and Kilo together, and each skills root has its own switch under the `installAgentSkill` master. Pi
+  (`~/.pi/agent`, or `$PI_CODING_AGENT_DIR`) is served for both: the MCP entry goes into `<agent-dir>/mcp.json` and the
+  skills into `<agent-dir>/skills`. Turning a switch off removes that agent's entry or copies only. Schema version stays
+  4: every new key has a default. Known caveat: a user who turned the old shared OpenCode/Kilo switch off has to turn
+  `registerKiloMcp` off once.
 - **0.27.25** — **Obsidian Canvas.** Ten native `canvas_*` tools draw and edit `.canvas` files
   (JSON Canvas 1.0): list, read, create, add a text/file/link/group node, connect two ids
   with a labelled edge, update a node, remove nodes and edges, lay out as grid/roadmap/hub,

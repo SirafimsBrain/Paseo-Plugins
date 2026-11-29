@@ -47,6 +47,30 @@ describe("settings migration", () => {
     expect(parsed.registerOpencodeMcp).toBe(true);
     expect(parsed.registerClineMcp).toBe(true);
     expect(parsed.installAgentSkill).toBe(true);
+    // Added in 0.28.25: one registration switch per agent and one switch per
+    // skills root; an older document gets the defaults.
+    expect(parsed.registerKiloMcp).toBe(true);
+    expect(parsed.registerPiMcp).toBe(true);
+    for (const key of [
+      "installSkillShared",
+      "installSkillOpencode",
+      "installSkillCline",
+      "installSkillKilo",
+      "installSkillKimi",
+      "installSkillQwen",
+      "installSkillCodex",
+      "installSkillClaude",
+      "installSkillPi",
+    ] as const) {
+      expect(parsed[key], key).toBe(true);
+    }
+  });
+
+  it("keeps a document that turned skills off off", () => {
+    const parsed = obsidianBridgeSettings.schema.parse(
+      migrate({ ...version2, installAgentSkill: false }, 4),
+    );
+    expect(parsed.installAgentSkill).toBe(false);
   });
 
   it("drops keys the current schema no longer knows", () => {

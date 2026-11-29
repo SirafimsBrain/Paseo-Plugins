@@ -5,6 +5,7 @@ import { removeAgentSkill } from "./agent-skill";
 import { pruneClineMcp } from "./cline-mcp";
 import { INJECTED_SERVER_NAME } from "./mcp-launch";
 import { pruneKiloMcp, pruneOpencodeMcp } from "./opencode-mcp";
+import { prunePiMcp } from "./pi-mcp";
 import { isPluginOwnedLaunch } from "./owned-entry";
 
 /**
@@ -148,7 +149,7 @@ export function removeAgentIntegration(): AgentIntegrationRemoval {
   const removed: string[] = [];
   const errors: string[] = [];
 
-  for (const outcome of [pruneOpencodeMcp(), pruneKiloMcp(), pruneClineMcp()]) {
+  for (const outcome of [pruneOpencodeMcp(), pruneKiloMcp(), pruneClineMcp(), prunePiMcp()]) {
     removed.push(...outcome.removed);
     if (outcome.error !== null) errors.push(outcome.error);
   }

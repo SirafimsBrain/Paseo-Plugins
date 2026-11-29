@@ -77,8 +77,9 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 - **An agent skill, shipped with the plugin.** `skills/obsidian-bridge/SKILL.md` teaches the read → cite workflow,
   where a write is allowed, the exact-fragment edit rule and the Obsidian Markdown vocabulary an agent actually needs.
   The plugin installs it into every skills directory that exists (`~/.agents/skills` first, then OpenCode, Cline, Kilo,
-  Kimi, Qwen, Codex, Claude Code), verifies the copies on load, after a settings change and every five minutes, repairs
-  anything that drifted, and removes them when the switch is off. The settings screen shows the state of every agent
+  Kimi, Qwen, Codex, Claude Code, Pi), verifies the copies on load, after a settings change and every five minutes, and
+  repairs anything that drifted. Installation is controlled per agent (0.28.25): one master switch plus a switch for
+  each skills root, so turning one off removes the plugin's copies from that root only. The settings screen shows the state of every agent
   config entry and skill copy, so "is it installed correctly?" is a visible answer rather than a guess, and one
   *Remove agent integration* action deletes all of it again — config entries, skill directories and the saved MCP server
   of existing agents — recognising what an older name left behind by the launch path and the file marker. The official Obsidian skills (Obsidian Flavored Markdown, Bases, JSON Canvas, Obsidian CLI) are a separate,
@@ -94,11 +95,13 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 - **Inert injection.** The MCP server is saved into a new agent on `agent.create.before` and re-contributed on
   `agent.open.before` — no probing, no scanning, no latency in the path that opens an agent. Providers without MCP support
   get the same operations as native agent tools.
-- **OpenCode, Kilo and Cline config registration.** Paseo 0.15.x refuses custom MCP servers on an OpenCode agent that shares the
-  local OpenCode service, and OpenCode does not surface attached tools, so the plugin also writes an `obsidian-bridge`
-  entry into the agents' own `opencode.json`/`kilo.jsonc` MCP config, and Cline never spawns a stdio server from the
-  session payload, so its entry goes into `~/.cline/data/settings/cline_mcp_settings.json` (separate switch, on by
-  default). The entries survive the idle-runtime release and plugin updates, and are removed when a switch is turned off.
+- **OpenCode, Kilo, Cline and Pi config registration.** Paseo 0.15.x refuses custom MCP servers on an OpenCode agent
+  that shares the local OpenCode service, and OpenCode does not surface attached tools, so the plugin also writes an
+  `obsidian-bridge` entry into the agents' own `opencode.json`/`kilo.jsonc` MCP config; Cline never spawns a stdio
+  server from the session payload, so its entry goes into `~/.cline/data/settings/cline_mcp_settings.json`; Pi reads
+  user-level servers from `~/.pi/agent/mcp.json`. Each agent has its own switch (0.28.25), so registering one config
+  does not write into another. The entries survive the idle-runtime release and plugin updates, and are removed when
+  that agent's switch is turned off.
 - **Optional Obsidian enrichment.** With the Local REST API plugin, Obsidian's own fuzzy search joins retrieval, its
   metadata cache becomes the authoritative link source, vault events supplement the file watcher, and the panel can open
   a note in the app. Off or unavailable leaves everything else unchanged.
@@ -282,7 +285,7 @@ The installer prints the ready-to-paste `mcpServers` block, copies only the `obs
 (or 23.4+). `--dry-run`, `--ref`, `--version`, `--dir`, `--force`, `--skills-dir` and `--uninstall` are listed in
 `--help`.
 
-**The script installs the release it belongs to (0.27.25).** A copy fetched from a tag URL carries that tag's version and
+**The script installs the release it belongs to (0.28.25).** A copy fetched from a tag URL carries that tag's version and
 builds it, so the bundle, `version` and `ref` in `install.json` all describe the installer that was read — not whatever
 `main` happens to be now. The `main` URL installs the latest release; `--version <x.y.z>` moves between releases, and
 `--ref <branch>` builds a branch. An explicit `--version`/`--ref` wins over checkout autodetection, and `--source`

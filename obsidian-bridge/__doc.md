@@ -324,11 +324,15 @@ when the MCP server cannot be contributed. The prefix cannot collide with Paseo 
 
 A third, non-hook path covers providers Paseo cannot inject into: `server/opencode-mcp.ts` writes
 `mcp.obsidian-bridge = {type: "local", command: [node, dist/mcp-server.js], enabled: true, timeout: 20000}` into
-`~/.config/opencode/opencode.json` (and the Kilo equivalent, only when its config directory exists), preserving every
-other key and refusing to rewrite a file that is not plain JSON. The entry is refreshed on load and on every settings
-change, and removed when `registerOpencodeMcp` is off (not on plugin shutdown — an update would otherwise take the
-namespace away from a live OpenCode session). `agentConfigCoversProvider` then makes both
-hooks stand down for that provider: a launch-only or saved duplicate is refused by Paseo's shared-service check.
+`~/.config/opencode/opencode.json` (and the Kilo equivalent), preserving every other key and refusing to rewrite a file
+that is not plain JSON. `server/cline-mcp.ts` writes Cline's `transport` shape into
+`~/.cline/data/settings/cline_mcp_settings.json`, and `server/pi-mcp.ts` writes the standard flat `mcpServers` entry into
+`<agent-dir>/mcp.json` — `~/.pi/agent/mcp.json` unless `PI_CODING_AGENT_DIR` moves the agent directory. Only a config
+directory that already exists is written. Each agent has its own switch since 0.28.25 (`registerOpencodeMcp`,
+`registerKiloMcp`, `registerClineMcp`, `registerPiMcp`): a switch off removes that agent's entry only, and no entry is
+removed on plugin shutdown, because an update would otherwise take the namespace away from a live session.
+`agentConfigCoversProvider` then makes both hooks stand down for that provider (`opencode`, `kilo`, `cline`, `pi`): a
+launch-only or saved duplicate is refused by Paseo's shared-service check.
 
 - `server.addHook("agent.create.before")` — writes the stdio server into the new agent's **saved** `config.mcpServers`
   (`alwaysLoad: true`), gated by `injectIntoAgents`. This is the only hook whose change Paseo persists with the agent, and
@@ -389,9 +393,20 @@ stays idle without a path; the hook itself only reads settings and the agent rec
 | `obsidianApiUrl` | `https://127.0.0.1:27124` | Local REST API base URL. Self-signed TLS is accepted for loopback hosts only. |
 | `obsidianApiKey` | `""` | Bearer token for that API. Mirrored in a `0600` settings file; never logged. |
 | `injectIntoAgents` | `true` | Contribute MCP server or attached tools. |
-| `installAgentSkill` | `true` | Install the four shipped skills (`obsidian-bridge`, `obsidian-planning-create`, `obsidian-planning-execute`, `obsidian-planning-review`) into every agent skills directory that exists; verify and repair them on load, on a settings change and every five minutes; remove them when off. |
+| `installAgentSkill` | `true` | Master switch for the five shipped skills (`obsidian-bridge`, `obsidian-canvas`, `obsidian-planning-create`, `obsidian-planning-execute`, `obsidian-planning-review`). Off = no skills directory is touched and installed copies are removed. On = the per-agent `installSkill*` switches decide the roots. |
+| `installSkillShared` | `true` | Install the skills into `~/.agents/skills` (0.28.25). |
+| `installSkillOpencode` | `true` | Install into `~/.config/opencode/skills` and `~/.opencode/skills` (0.28.25). |
+| `installSkillCline` | `true` | Install into `~/.cline/skills` (0.28.25). |
+| `installSkillKilo` | `true` | Install into `~/.kilo/skills` (0.28.25). |
+| `installSkillKimi` | `true` | Install into `$KIMI_CODE_HOME/skills` (default `~/.kimi-code/skills`, 0.28.25). |
+| `installSkillQwen` | `true` | Install into `~/.qwen/skills` (0.28.25). |
+| `installSkillCodex` | `true` | Install into `~/.codex/skills` (0.28.25). |
+| `installSkillClaude` | `true` | Install into `~/.claude/skills` (0.28.25). |
+| `installSkillPi` | `true` | Install into `<agent-dir>/skills`, i.e. `~/.pi/agent/skills` unless `PI_CODING_AGENT_DIR` moves it (0.28.25). |
 | `registerClineMcp` | `true` | Register the MCP server in `~/.cline/data/settings/cline_mcp_settings.json` (Cline ignores a stdio server from the session payload). |
-| `registerOpencodeMcp` | `true` | Write an `obsidian-bridge` entry into the OpenCode and Kilo config files (only for a config directory that exists); keep it across plugin restarts and remove it when the switch is off. |
+| `registerOpencodeMcp` | `true` | Write an `obsidian-bridge` entry into OpenCode's config file (only for a config directory that exists); keep it across plugin restarts and remove it when the switch is off. Separate from Kilo since 0.28.25. |
+| `registerKiloMcp` | `true` | Write the entry into Kilo's config file (`~/.config/kilo/kilo.jsonc`), independently of OpenCode (0.28.25). |
+| `registerPiMcp` | `true` | Write the entry into Pi's user-level `mcp.json` (`~/.pi/agent/mcp.json` or `$PI_CODING_AGENT_DIR/mcp.json`, 0.28.25). |
 
 `README.md`'s "First run" is the only configuration entry point: a Paseo settings screen, no side-channel HTTP server.
 That choice is deliberate (20 keys, all simple), and it matches `bunny-search`/`memory-flash`. The settings schema
@@ -497,7 +512,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2313,8 +2328,8 @@ namespace leaves behind.
 `obsidian-bridge.remove-agent-integration` RPC and as *Remove agent integration* in the Installation card (two presses;
 the first arms the action, the second performs it). One call removes:
 
-- the plugin's entries from `~/.config/opencode/opencode.json` (or `.jsonc`), the Kilo config and
-  `~/.cline/data/settings/cline_mcp_settings.json`;
+- the plugin's entries from `~/.config/opencode/opencode.json` (or `.jsonc`), the Kilo config,
+  `~/.cline/data/settings/cline_mcp_settings.json` and Pi's `mcp.json`;
 - the four shipped skill directories from every skills root that exists;
 - the saved `obsidian-bridge` MCP server from the agent records Paseo persists under
   `$PASEO_HOME/agents/<workspace>/<agentId>.json`.
@@ -2327,8 +2342,8 @@ Skills get the same treatment through the marker every shipped `SKILL.md` alread
 is untouched. Both writers keep their previous guarantees: every other key and server is preserved, the write is atomic
 (temp file + rename, mode preserved), and a config file that does not parse is reported rather than rewritten.
 
-The screen turns `injectIntoAgents`, `registerOpencodeMcp`, `registerClineMcp` and `installAgentSkill` off in the same
-step as the RPC call. Without that the loader, the settings listener and the five-minute currency check would install
+The screen turns `injectIntoAgents`, the four per-agent registration switches and the nine per-agent skill switches off
+in the same step as the RPC call. Without that the loader, the settings listener and the five-minute currency check would install
 the same entries again within minutes, and the button would look broken. Turning a switch back on is the way to
 reinstall that part.
 
@@ -2449,6 +2464,42 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 `toFtsQuery(..., "AND")` and `searchChunks` operators directly. `tests/installer.test.ts` — a recorded root survives an
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
+
+### 0.28.25 — per-agent registration settings, and Pi
+
+The integration switches were organised by *mechanism*, not by agent: one switch registered OpenCode and Kilo
+together, and one skill switch wrote into every skills root at once. A user who wanted the entry in OpenCode but not in
+Kilo, or the skill for Codex but not for Claude Code, had no way to say so.
+
+**Registration is per agent.** `registerOpencodeMcp` keeps its key and now means OpenCode only; Kilo gets
+`registerKiloMcp`, Cline keeps `registerClineMcp`, and Pi gets `registerPiMcp`. `index.server.ts` runs one
+`syncConfigTarget` per agent, so turning a switch off unregisters that agent and leaves the others alone — before,
+turning the shared switch off unregistered both OpenCode and Kilo.
+
+**Skills are per root.** `server/agent-skill.ts` gives every `SkillRoot` an `id` and a `setting` (`installSkillShared`,
+`installSkillOpencode`, `installSkillCline`, `installSkillKilo`, `installSkillKimi`, `installSkillQwen`,
+`installSkillCodex`, `installSkillClaude`, `installSkillPi`). `installAgentSkill` stays the master switch. The loader,
+the settings listener and the five-minute check all go through `enabledSkillRoots`/`disabledSkillRoots`: an enabled
+root is verified and repaired, a disabled root is emptied of the plugin's copies only (the name/marker test that
+removal already used, so another plugin's skill is never touched). Removal from one root does not disturb the others.
+
+**Pi is served.** Pi reads user-level MCP servers from `<agent-dir>/mcp.json` and skills from `<agent-dir>/skills`,
+where `<agent-dir>` is `~/.pi/agent` unless `PI_CODING_AGENT_DIR` overrides it — one directory deeper than the `~/.pi`
+a guess would suggest, which is why the path is built from the agent directory instead of hard-coded. `server/pi-mcp.ts`
+writes the standard flat `mcpServers` entry (`command`/`args`), preserves every other server and unrelated key, writes
+atomically with the file mode preserved, refuses to rewrite a file it cannot parse, and prunes an entry by name or by
+launch path (so a rename still leaves nothing behind). `agentConfigCoversProvider` recognises the `pi` provider, so the
+hooks stand down the same way they do for OpenCode/Kilo/Cline.
+
+Compatibility notes: the schema version stays 4 — every new key has a default, so a stored document still validates and
+no migration is needed. One behaviour change worth stating: a user who turned the shared switch off to keep Kilo clean
+now sees `registerKiloMcp` on, and has to turn it off once. An existing `installAgentSkill: false` keeps every skill
+root off through the master switch.
+
+Tests: `tests/pi-mcp.test.ts` (entry shape, other servers preserved, outdated detection, unregister by name, prune by
+launch path, refusal when Pi is absent, unparseable file left untouched, `PI_CODING_AGENT_DIR` resolution);
+`tests/agent-skill.test.ts` (Pi root and its override, one-root install/remove leaving the others alone);
+`tests/settings-migration.test.ts` (the new defaults on an older document).
 
 ### 0.27.25 — native Obsidian Canvas
 

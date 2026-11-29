@@ -25,6 +25,31 @@ import { obsidianBridgeSettings } from "../shared/settings";
 import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
 
 /**
+ * Every switch the *Remove agent integration* action turns off (0.28.25).
+ *
+ * The per-agent switches were introduced so one agent could be served without
+ * the others; removal has to clear all of them, otherwise the next loader pass
+ * would write the entries straight back.
+ */
+const INTEGRATION_SWITCHES = {
+  injectIntoAgents: false,
+  registerOpencodeMcp: false,
+  registerKiloMcp: false,
+  registerClineMcp: false,
+  registerPiMcp: false,
+  installAgentSkill: false,
+  installSkillShared: false,
+  installSkillOpencode: false,
+  installSkillCline: false,
+  installSkillKilo: false,
+  installSkillKimi: false,
+  installSkillQwen: false,
+  installSkillCodex: false,
+  installSkillClaude: false,
+  installSkillPi: false,
+} as const;
+
+/**
  * Plugin settings screen (Paseo Settings → Plugins → Obsidian Bridge).
  *
  * Every setting of this plugin lives here — there is no side-channel HTTP
@@ -211,12 +236,7 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
     try {
       const result = await removeIntegrationRpc({});
       setIntegration(result.status);
-      patch({
-        injectIntoAgents: false,
-        registerOpencodeMcp: false,
-        registerClineMcp: false,
-        installAgentSkill: false,
-      });
+      patch({ ...INTEGRATION_SWITCHES });
       setRemovalMessage(
         result.ok
           ? `Removed ${result.removed.length} item(s). The integration switches are now off.`
@@ -562,22 +582,88 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
             onChangeText={(text: string) => patch({ agentInstructions: text })}
           />
           <SettingsSwitch
-            label="Register in the OpenCode and Kilo config files"
-            hint="Writes an `obsidian-bridge` entry into the agents' own MCP config, so OpenCode and Kilo sessions get the tools even where Paseo cannot inject a server. Removed again when this switch is off or the plugin stops."
+            label="Register in OpenCode"
+            hint="Writes an `obsidian-bridge` entry into OpenCode's own MCP config (`~/.config/opencode/opencode.json` or `~/.opencode/opencode.json`) — only where the directory exists — so OpenCode sessions get the tools even where Paseo cannot inject a server. Removed when this switch is off."
             value={values.registerOpencodeMcp}
             onValueChange={(enabled: boolean) => patch({ registerOpencodeMcp: enabled })}
           />
           <SettingsSwitch
-            label="Install the obsidian-bridge skill for agents"
-            hint="Writes the plugin's SKILL.md into the skills directories the installed agents use (~/.config/opencode/skills, ~/.opencode/skills, ~/.agents/skills, ~/.claude/skills) — only where such a directory already exists. Removed again when this switch is off."
+            label="Register in Kilo"
+            hint="Writes the entry into Kilo's own config (`~/.config/kilo/kilo.jsonc`), independently of the OpenCode switch. Removed when this switch is off."
+            value={values.registerKiloMcp}
+            onValueChange={(enabled: boolean) => patch({ registerKiloMcp: enabled })}
+          />
+          <SettingsSwitch
+            label="Register in Cline"
+            hint="Cline never spawns a stdio server from the session payload; it reads its own `~/.cline/data/settings/cline_mcp_settings.json`. This writes the obsidian-bridge entry there and keeps it current."
+            value={values.registerClineMcp}
+            onValueChange={(enabled: boolean) => patch({ registerClineMcp: enabled })}
+          />
+          <SettingsSwitch
+            label="Register in Pi"
+            hint="Writes the entry into Pi's user-level MCP file, `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`). Other servers in that file are preserved."
+            value={values.registerPiMcp}
+            onValueChange={(enabled: boolean) => patch({ registerPiMcp: enabled })}
+          />
+          <SettingsSwitch
+            label="Install agent skills"
+            hint="Master switch for the five shipped SKILL.md skills. Off removes every installed copy; on lets the per-agent switches below decide. Only skills directories that already exist are written."
             value={values.installAgentSkill}
             onValueChange={(enabled: boolean) => patch({ installAgentSkill: enabled })}
           />
           <SettingsSwitch
-            label="Register in Cline"
-            hint="Cline never spawns a stdio server from the session payload; it reads its own ~/.cline/data/settings/cline_mcp_settings.json. This writes the obsidian-bridge entry there and keeps it current."
-            value={values.registerClineMcp}
-            onValueChange={(enabled: boolean) => patch({ registerClineMcp: enabled })}
+            label="Skill · Shared (~/.agents)"
+            hint="Installs the plugin's skills into `~/.agents/skills`, the shared convention. Off removes them from that root only."
+            value={values.installSkillShared}
+            onValueChange={(enabled: boolean) => patch({ installSkillShared: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · OpenCode"
+            hint="Installs into `~/.config/opencode/skills` and `~/.opencode/skills`."
+            value={values.installSkillOpencode}
+            onValueChange={(enabled: boolean) => patch({ installSkillOpencode: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Cline"
+            hint="Installs into `~/.cline/skills`."
+            value={values.installSkillCline}
+            onValueChange={(enabled: boolean) => patch({ installSkillCline: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Kilo"
+            hint="Installs into `~/.kilo/skills`."
+            value={values.installSkillKilo}
+            onValueChange={(enabled: boolean) => patch({ installSkillKilo: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Kimi Code CLI"
+            hint="Installs into `$KIMI_CODE_HOME/skills` (default `~/.kimi-code/skills`)."
+            value={values.installSkillKimi}
+            onValueChange={(enabled: boolean) => patch({ installSkillKimi: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Qwen Code"
+            hint="Installs into `~/.qwen/skills`."
+            value={values.installSkillQwen}
+            onValueChange={(enabled: boolean) => patch({ installSkillQwen: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Codex CLI"
+            hint="Installs into `~/.codex/skills`."
+            value={values.installSkillCodex}
+            onValueChange={(enabled: boolean) => patch({ installSkillCodex: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Claude Code"
+            hint="Installs into `~/.claude/skills`."
+            value={values.installSkillClaude}
+            onValueChange={(enabled: boolean) => patch({ installSkillClaude: enabled })}
+          />
+          <SettingsSwitch
+            label="Skill · Pi"
+            hint="Installs into `~/.pi/agent/skills` (or `$PI_CODING_AGENT_DIR/skills`)."
+            value={values.installSkillPi}
+            onValueChange={(enabled: boolean) => patch({ installSkillPi: enabled })}
           />
           <SettingsInput
             label="Document extensions"
@@ -627,7 +713,7 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
           />
           <SettingsAction
             label="Remove agent integration"
-            hint="Deletes what this plugin wrote into the agents' configuration: the OpenCode, Kilo and Cline MCP entries, the installed skill directories, and the MCP server saved in the agents it created. Turns the four integration switches off so nothing is written back; turn one on to install that part again. Press twice to confirm."
+            hint="Deletes what this plugin wrote into the agents' configuration: the OpenCode, Kilo, Cline and Pi MCP entries, the installed skill directories, and the MCP server saved in the agents it created. Turns every integration and per-agent switch off so nothing is written back; turn one on to install that part again. Press twice to confirm."
             actionLabel={
               removingIntegration
                 ? "Removing…"
