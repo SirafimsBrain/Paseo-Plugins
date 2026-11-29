@@ -26,7 +26,15 @@ export const obsidianBridgeSettings = defineSettings({
   // `registerOpencodeMcp` (0.5.5) kept the version: a stored document without
   // it validates to the schema default, while bumping the version turned every
   // existing document invalid.
-  version: 4,
+  //
+  // 5 (0.29.25): the declarative integration switches are gone. Registration
+  // and skill installation are now explicit actions on the settings screen
+  // (one row per agent, with Register/Remove/Update), so no schema value
+  // decides what is written into an agent's configuration. The bump exists
+  // because the keys were *removed*: the migration hook drops them, and a
+  // version-4 document would otherwise keep values the screen can no longer
+  // show.
+  version: 5,
   /**
    * Convert a document written by an older install to the current schema.
    *
@@ -170,60 +178,6 @@ export const obsidianBridgeSettings = defineSettings({
      * file: only this plugin process appends it.
      */
     agentInstructions: z.string().trim().max(2000).default(DEFAULT_AGENT_INSTRUCTIONS),
-    /**
-     * Register the MCP server in OpenCode's own config file
-     * (`mcp.obsidian-bridge` in `opencode.json`/`opencode.jsonc`). Paseo 0.15.x
-     * refuses custom MCP servers on an OpenCode agent that shares the local
-     * OpenCode service, and attached tools do not reach OpenCode, so this is
-     * the path that actually delivers the Obsidian tools to those agents. The
-     * entry survives a plugin restart (an update would otherwise yank the
-     * namespace from a live session) and is removed when this switch is turned
-     * off. Off = no OpenCode config file is touched.
-     */
-    registerOpencodeMcp: z.boolean().default(true),
-    /**
-     * Master switch for the shipped agent skills (`skills/<name>/SKILL.md`).
-     * Off = no skills directory is touched at all; on = the per-agent
-     * `installSkill*` switches below decide which roots are written. Kept as a
-     * separate key so an installation that turned skills off in an older
-     * version keeps them off.
-     */
-    installAgentSkill: z.boolean().default(true),
-    /**
-     * Register the MCP server in Cline's own settings file. Cline ignores a
-     * stdio server from the session payload, so this is the only way its agents
-     * see the Obsidian tools. Off = the file is not touched.
-     */
-    registerClineMcp: z.boolean().default(true),
-    /**
-     * Register the MCP server in Kilo's own config file (`kilo.jsonc`/
-     * `kilo.json`). Split from `registerOpencodeMcp` in 0.28.25: the two agents
-     * used to share one switch, so a user who wanted the entry in one config
-     * had to accept it in the other. Off = no Kilo config file is touched.
-     */
-    registerKiloMcp: z.boolean().default(true),
-    /**
-     * Register the MCP server in Pi's user-level MCP file,
-     * `<agent-dir>/mcp.json` (`~/.pi/agent/mcp.json` unless
-     * `PI_CODING_AGENT_DIR` moves the agent directory). Pi reads the standard
-     * `mcpServers` shape, so the entry is the same launch the other config
-     * files carry. Off = the file is not touched.
-     */
-    registerPiMcp: z.boolean().default(true),
-    /**
-     * Per-agent skill installation (0.28.25). Each switch gates one skills root
-     * and is subordinate to `installAgentSkill`; turning one off removes the
-     * plugin's skills from that root only.
-     */
-    installSkillShared: z.boolean().default(true),
-    installSkillOpencode: z.boolean().default(true),
-    installSkillCline: z.boolean().default(true),
-    installSkillKilo: z.boolean().default(true),
-    installSkillKimi: z.boolean().default(true),
-    installSkillQwen: z.boolean().default(true),
-    installSkillCodex: z.boolean().default(true),
-    installSkillClaude: z.boolean().default(true),
-    installSkillPi: z.boolean().default(true),
   }),
 });
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   SettingsAction,
   SettingsCard,
@@ -12,12 +12,15 @@ import {
 import {
   agentIntegrationStatus,
   checkPlanDirectory,
+  configureAgentMcp,
+  configureAgentSkill,
   reindexVault,
   removeAgentIntegration,
   testEnrichment,
   vaultStatus,
   verifyVault,
   type AgentIntegrationStatus,
+  type AgentMcpId,
   type PlanDirectoryState,
   type VerifyVaultResult,
 } from "../shared/contracts";
@@ -25,29 +28,15 @@ import { obsidianBridgeSettings } from "../shared/settings";
 import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
 
 /**
- * Every switch the *Remove agent integration* action turns off (0.28.25).
- *
- * The per-agent switches were introduced so one agent could be served without
- * the others; removal has to clear all of them, otherwise the next loader pass
- * would write the entries straight back.
+ * Status line of one MCP row, phrased the same way the memory-flash screen
+ * phrases its per-agent registration rows.
  */
-const INTEGRATION_SWITCHES = {
-  injectIntoAgents: false,
-  registerOpencodeMcp: false,
-  registerKiloMcp: false,
-  registerClineMcp: false,
-  registerPiMcp: false,
-  installAgentSkill: false,
-  installSkillShared: false,
-  installSkillOpencode: false,
-  installSkillCline: false,
-  installSkillKilo: false,
-  installSkillKimi: false,
-  installSkillQwen: false,
-  installSkillCodex: false,
-  installSkillClaude: false,
-  installSkillPi: false,
-} as const;
+function configRowStatus(row: AgentIntegrationStatus["configs"][number]): string {
+  if (row.error) return `error — ${row.error}`;
+  if (!row.detected) return "not detected on this host";
+  if (row.installed) return row.upToDate ? "registered · current" : "registered · outdated — press Update";
+  return "config detected · not registered";
+}
 
 /**
  * Plugin settings screen (Paseo Settings → Plugins → Obsidian Bridge).
@@ -74,6 +63,8 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
   const testRpc = useRpc(testEnrichment);
   const integrationRpc = useRpc(agentIntegrationStatus);
   const removeIntegrationRpc = useRpc(removeAgentIntegration);
+  const configureMcpRpc = useRpc(configureAgentMcp);
+  const configureSkillRpc = useRpc(configureAgentSkill);
   const planRpc = useRpc(checkPlanDirectory);
 
   const [integration, setIntegration] = useState<AgentIntegrationStatus | null>(null);
@@ -96,6 +87,68 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
   useEffect(() => {
     void refreshIntegration();
   }, [refreshIntegration]);
+
+  /**
+   * Per-row registration actions (0.29.25).
+   *
+   * The screen no longer stores "should this agent have the server" as a
+   * setting: pressing a row's button is the whole command. Each answer carries
+   * the fresh integration state, so the row and its status line update without
+   * a second request.
+   */
+  const [busyRow, setBusyRow] = useState<string | null>(null);
+  const [mcpMessage, setMcpMessage] = useState<string | null>(null);
+  const [skillMessage, setSkillMessage] = useState<string | null>(null);
+
+  const configureMcp = async (agent: AgentMcpId, action: "register" | "remove") => {
+    setBusyRow(`mcp:${agent}`);
+    setMcpMessage(null);
+    try {
+      const result = await configureMcpRpc({ agent, action });
+      setIntegration(result.status);
+      const label = result.status.configs.find((row) => row.id === agent)?.label ?? agent;
+      setMcpMessage(
+        result.ok
+          ? action === "register"
+            ? `obsidian-bridge registered in ${label}'s MCP config.`
+            : `obsidian-bridge removed from ${label}'s MCP config.`
+          : (result.error ?? "The config file could not be changed."),
+      );
+    } catch (cause) {
+      setMcpMessage(
+        `The config file could not be changed: ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`,
+      );
+    } finally {
+      setBusyRow(null);
+    }
+  };
+
+  const configureSkill = async (root: string, action: "install" | "remove") => {
+    setBusyRow(`skill:${root}`);
+    setSkillMessage(null);
+    try {
+      const result = await configureSkillRpc({ root, action });
+      setIntegration(result.status);
+      const changed = result.changed.length;
+      setSkillMessage(
+        result.ok
+          ? action === "install"
+            ? `Skill files written or refreshed: ${changed}${changed === 0 ? " (already current)" : ""}.`
+            : `Removed ${changed} skill director${changed === 1 ? "y" : "ies"}.`
+          : (result.error ?? "The skills directory could not be changed."),
+      );
+    } catch (cause) {
+      setSkillMessage(
+        `The skills directory could not be changed: ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`,
+      );
+    } finally {
+      setBusyRow(null);
+    }
+  };
 
   const [check, setCheck] = useState<VerifyVaultResult | null>(null);
   const [enrichmentCheck, setEnrichmentCheck] = useState<string | null>(null);
@@ -221,9 +274,9 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
 
   /**
    * Removes every artifact the plugin wrote into agent configuration, in two
-   * presses: the first arms the action, the second performs it. The switches
-   * are turned off in the same step — otherwise the loader, the settings
-   * listener and the five-minute check would install the same entries again.
+   * presses: the first arms the action, the second performs it. Nothing is
+   * written back afterwards: installing is a row action, never a background
+   * pass, so the same entries stay gone until a row is pressed again.
    */
   const removeIntegration = async () => {
     if (!confirmingRemoval) {
@@ -236,10 +289,9 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
     try {
       const result = await removeIntegrationRpc({});
       setIntegration(result.status);
-      patch({ ...INTEGRATION_SWITCHES });
       setRemovalMessage(
         result.ok
-          ? `Removed ${result.removed.length} item(s). The integration switches are now off.`
+          ? `Removed ${result.removed.length} item(s).`
           : `Removed ${result.removed.length} item(s); ${result.errors.length} could not be removed: ${result.errors.join("; ")}`,
       );
     } catch (cause) {
@@ -565,6 +617,122 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
 
       <SettingsCard>
         <SettingsSection
+          title="Agent MCP registration"
+          info="Writes the obsidian-bridge entry into an agent's own MCP config file. OpenCode refuses a custom server delivered through the session when it shares the local service, and Cline and Pi only read servers from their own files, so this is the path that actually delivers the vault tools there. Every other server in the file is preserved, and a file that is not plain JSON is reported instead of rewritten. Registration is an explicit action: nothing is written until you press a row's button, and nothing is restored after you remove it."
+        >
+          {integration === null ? (
+            <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }}>
+              Reading the agent config files…
+            </Text>
+          ) : null}
+          {integration?.configs.map((row) => {
+            const busy = busyRow === `mcp:${row.id}`;
+            return (
+              <View key={row.id} style={styles.row}>
+                <View style={styles.rowInfo}>
+                  <Text style={{ color: fg, fontSize: font(12), ...uiFontStyle }}>{row.label}</Text>
+                  <Text style={{ color: fgMuted, fontSize: font(10), ...uiFontStyle }} numberOfLines={2}>
+                    {row.path}
+                    {"\n"}
+                    {configRowStatus(row)}
+                  </Text>
+                </View>
+                <View style={styles.rowActions}>
+                  <Pressable
+                    onPress={() => void configureMcp(row.id, "register")}
+                    disabled={busy}
+                    style={[styles.rowButton, { borderColor: accent, opacity: busy ? 0.5 : 1 }]}
+                  >
+                    <Text style={{ color: accent, fontSize: font(11), ...uiFontStyle }}>
+                      {row.installed ? (row.upToDate ? "Update" : "Re-register") : "Register"}
+                    </Text>
+                  </Pressable>
+                  {row.installed ? (
+                    <Pressable
+                      onPress={() => void configureMcp(row.id, "remove")}
+                      disabled={busy}
+                      style={[styles.rowButton, { borderColor: danger, opacity: busy ? 0.5 : 1 }]}
+                    >
+                      <Text style={{ color: danger, fontSize: font(11), ...uiFontStyle }}>Remove</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+          {mcpMessage ? (
+            <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }} numberOfLines={4}>
+              {mcpMessage}
+            </Text>
+          ) : null}
+        </SettingsSection>
+      </SettingsCard>
+
+      <SettingsCard>
+        <SettingsSection
+          title="Agent skills"
+          info="The five shipped SKILL.md skills (vault, canvas and the three planning skills), copied into the skills directories the installed agents already read. Only a directory that exists is written, and an unchanged copy is left alone. Each row is an explicit action: Install writes every missing or stale file, Update repairs a drifted copy, Remove deletes the plugin's skills from that root only."
+        >
+          {integration === null ? (
+            <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }}>Checking…</Text>
+          ) : null}
+          {integration?.skills
+            .filter((row) => row.detected)
+            .map((row) => {
+              const busy = busyRow === `skill:${row.id}`;
+              return (
+                <View key={row.id} style={styles.row}>
+                  <View style={styles.rowInfo}>
+                    <Text style={{ color: fg, fontSize: font(12), ...uiFontStyle }}>{row.label}</Text>
+                    <Text style={{ color: fgMuted, fontSize: font(10), ...uiFontStyle }} numberOfLines={2}>
+                      {row.root}
+                      {"\n"}
+                      {row.installed === 0
+                        ? `not installed · ${row.total} skills available`
+                        : row.upToDate
+                          ? `installed · current · ${row.installed}/${row.total}`
+                          : `installed · outdated · ${row.installed}/${row.total} — press Update`}
+                    </Text>
+                  </View>
+                  <View style={styles.rowActions}>
+                    <Pressable
+                      onPress={() => void configureSkill(row.id, "install")}
+                      disabled={busy}
+                      style={[styles.rowButton, { borderColor: accent, opacity: busy ? 0.5 : 1 }]}
+                    >
+                      <Text style={{ color: accent, fontSize: font(11), ...uiFontStyle }}>
+                        {row.installed === 0 ? "Install" : "Update"}
+                      </Text>
+                    </Pressable>
+                    {row.installed > 0 ? (
+                      <Pressable
+                        onPress={() => void configureSkill(row.id, "remove")}
+                        disabled={busy}
+                        style={[styles.rowButton, { borderColor: danger, opacity: busy ? 0.5 : 1 }]}
+                      >
+                        <Text style={{ color: danger, fontSize: font(11), ...uiFontStyle }}>Remove</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          {integration && integration.skills.every((row) => !row.detected) ? (
+            <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }}>
+              No agent skills directory found on this machine. Install an agent, or create one of the
+              directories above, and press Check again.
+            </Text>
+          ) : null}
+          {skillMessage ? (
+            <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }} numberOfLines={4}>
+              {skillMessage}
+            </Text>
+          ) : null}
+        </SettingsSection>
+      </SettingsCard>
+
+      <SettingsCard>
+        <SettingsSection
           title="Integration"
           info="Agents receive read-only vault tools. They are available so an agent can answer an explicit request; nothing here makes an agent consult the vault on its own."
         >
@@ -580,90 +748,6 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
             initialValue={values.agentInstructions}
             placeholder="Search the vault before answering from memory…"
             onChangeText={(text: string) => patch({ agentInstructions: text })}
-          />
-          <SettingsSwitch
-            label="Register in OpenCode"
-            hint="Writes an `obsidian-bridge` entry into OpenCode's own MCP config (`~/.config/opencode/opencode.json` or `~/.opencode/opencode.json`) — only where the directory exists — so OpenCode sessions get the tools even where Paseo cannot inject a server. Removed when this switch is off."
-            value={values.registerOpencodeMcp}
-            onValueChange={(enabled: boolean) => patch({ registerOpencodeMcp: enabled })}
-          />
-          <SettingsSwitch
-            label="Register in Kilo"
-            hint="Writes the entry into Kilo's own config (`~/.config/kilo/kilo.jsonc`), independently of the OpenCode switch. Removed when this switch is off."
-            value={values.registerKiloMcp}
-            onValueChange={(enabled: boolean) => patch({ registerKiloMcp: enabled })}
-          />
-          <SettingsSwitch
-            label="Register in Cline"
-            hint="Cline never spawns a stdio server from the session payload; it reads its own `~/.cline/data/settings/cline_mcp_settings.json`. This writes the obsidian-bridge entry there and keeps it current."
-            value={values.registerClineMcp}
-            onValueChange={(enabled: boolean) => patch({ registerClineMcp: enabled })}
-          />
-          <SettingsSwitch
-            label="Register in Pi"
-            hint="Writes the entry into Pi's user-level MCP file, `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`). Other servers in that file are preserved."
-            value={values.registerPiMcp}
-            onValueChange={(enabled: boolean) => patch({ registerPiMcp: enabled })}
-          />
-          <SettingsSwitch
-            label="Install agent skills"
-            hint="Master switch for the five shipped SKILL.md skills. Off removes every installed copy; on lets the per-agent switches below decide. Only skills directories that already exist are written."
-            value={values.installAgentSkill}
-            onValueChange={(enabled: boolean) => patch({ installAgentSkill: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Shared (~/.agents)"
-            hint="Installs the plugin's skills into `~/.agents/skills`, the shared convention. Off removes them from that root only."
-            value={values.installSkillShared}
-            onValueChange={(enabled: boolean) => patch({ installSkillShared: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · OpenCode"
-            hint="Installs into `~/.config/opencode/skills` and `~/.opencode/skills`."
-            value={values.installSkillOpencode}
-            onValueChange={(enabled: boolean) => patch({ installSkillOpencode: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Cline"
-            hint="Installs into `~/.cline/skills`."
-            value={values.installSkillCline}
-            onValueChange={(enabled: boolean) => patch({ installSkillCline: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Kilo"
-            hint="Installs into `~/.kilo/skills`."
-            value={values.installSkillKilo}
-            onValueChange={(enabled: boolean) => patch({ installSkillKilo: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Kimi Code CLI"
-            hint="Installs into `$KIMI_CODE_HOME/skills` (default `~/.kimi-code/skills`)."
-            value={values.installSkillKimi}
-            onValueChange={(enabled: boolean) => patch({ installSkillKimi: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Qwen Code"
-            hint="Installs into `~/.qwen/skills`."
-            value={values.installSkillQwen}
-            onValueChange={(enabled: boolean) => patch({ installSkillQwen: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Codex CLI"
-            hint="Installs into `~/.codex/skills`."
-            value={values.installSkillCodex}
-            onValueChange={(enabled: boolean) => patch({ installSkillCodex: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Claude Code"
-            hint="Installs into `~/.claude/skills`."
-            value={values.installSkillClaude}
-            onValueChange={(enabled: boolean) => patch({ installSkillClaude: enabled })}
-          />
-          <SettingsSwitch
-            label="Skill · Pi"
-            hint="Installs into `~/.pi/agent/skills` (or `$PI_CODING_AGENT_DIR/skills`)."
-            value={values.installSkillPi}
-            onValueChange={(enabled: boolean) => patch({ installSkillPi: enabled })}
           />
           <SettingsInput
             label="Document extensions"
@@ -698,7 +782,7 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
       <SettingsCard>
         <SettingsSection
           title="Installation"
-          info="Where this plugin registered itself. The state is checked on load, after every settings change and on a timer; a stale skill copy is rewritten automatically, and a config entry pointing at an old install is reported as outdated."
+          info="Where this plugin registered itself. The state is read on load and after every action above; an entry or skill copy pointing at an old install is reported as outdated and updated by its own row's button."
         >
           <SettingsAction
             label="Agent integration"
@@ -713,7 +797,7 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
           />
           <SettingsAction
             label="Remove agent integration"
-            hint="Deletes what this plugin wrote into the agents' configuration: the OpenCode, Kilo, Cline and Pi MCP entries, the installed skill directories, and the MCP server saved in the agents it created. Turns every integration and per-agent switch off so nothing is written back; turn one on to install that part again. Press twice to confirm."
+            hint="Deletes everything this plugin wrote into the agents' configuration at once: the OpenCode, Kilo, Cline and Pi MCP entries, the installed skill directories, and the MCP server saved in the agents it created. Nothing is written back afterwards — use the rows above to register or install again. Press twice to confirm."
             actionLabel={
               removingIntegration
                 ? "Removing…"
@@ -744,7 +828,7 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
                         : row.installed
                           ? row.upToDate
                             ? "registered, current"
-                            : "registered, outdated — save a setting to refresh"
+                            : "registered, outdated — press Update"
                           : "detected, not registered"
                   } · ${row.path}`}
                 </Text>
@@ -759,12 +843,12 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
                     style={{ color: row.installed && row.upToDate ? success : fgMuted, fontSize: font(10), ...uiFontStyle }}
                     numberOfLines={2}
                   >{`Skill · ${row.label}: ${
-                    row.installed
-                      ? row.upToDate
-                        ? "installed, current"
-                        : "installed, outdated — repaired on the next check"
-                      : "missing — installed on the next check"
-                  } · ${row.path}`}</Text>
+                    row.installed === 0
+                      ? "not installed"
+                      : row.upToDate
+                        ? `installed, current · ${row.installed}/${row.total}`
+                        : `installed, outdated · ${row.installed}/${row.total} — press Update`
+                  } · ${row.root}`}</Text>
                 ))
             : null}
           {integration && integration.skills.every((row) => !row.detected) ? (
@@ -780,4 +864,14 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
 
 const styles = StyleSheet.create({
   container: { padding: 12, gap: 8 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(128,128,128,0.25)",
+  },
+  rowInfo: { flex: 1, paddingRight: 8 },
+  rowActions: { flexDirection: "row", gap: 8 },
+  rowButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
 });

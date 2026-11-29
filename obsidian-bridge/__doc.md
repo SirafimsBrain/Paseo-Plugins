@@ -328,9 +328,10 @@ A third, non-hook path covers providers Paseo cannot inject into: `server/openco
 that is not plain JSON. `server/cline-mcp.ts` writes Cline's `transport` shape into
 `~/.cline/data/settings/cline_mcp_settings.json`, and `server/pi-mcp.ts` writes the standard flat `mcpServers` entry into
 `<agent-dir>/mcp.json` — `~/.pi/agent/mcp.json` unless `PI_CODING_AGENT_DIR` moves the agent directory. Only a config
-directory that already exists is written. Each agent has its own switch since 0.28.25 (`registerOpencodeMcp`,
-`registerKiloMcp`, `registerClineMcp`, `registerPiMcp`): a switch off removes that agent's entry only, and no entry is
-removed on plugin shutdown, because an update would otherwise take the namespace away from a live session.
+directory that already exists is written, and only when the user presses that agent's *Register* button (0.29.25).
+`server/agent-mcp.ts` maps a row id (`opencode`, `kilo`, `cline`, `pi`) to its status reader and writer; the
+`obsidian-bridge.configure-agent-mcp` RPC performs one register or remove and answers the new state. No entry is removed
+on plugin shutdown, because an update would otherwise take the namespace away from a live session.
 `agentConfigCoversProvider` then makes both hooks stand down for that provider (`opencode`, `kilo`, `cline`, `pi`): a
 launch-only or saved duplicate is refused by Paseo's shared-service check.
 
@@ -364,7 +365,7 @@ stays idle without a path; the hook itself only reads settings and the agent rec
 
 ## 7. Settings
 
-`shared/settings.ts` (`defineSettings`, host scope, version 4):
+`shared/settings.ts` (`defineSettings`, host scope, version 5):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -393,28 +394,31 @@ stays idle without a path; the hook itself only reads settings and the agent rec
 | `obsidianApiUrl` | `https://127.0.0.1:27124` | Local REST API base URL. Self-signed TLS is accepted for loopback hosts only. |
 | `obsidianApiKey` | `""` | Bearer token for that API. Mirrored in a `0600` settings file; never logged. |
 | `injectIntoAgents` | `true` | Contribute MCP server or attached tools. |
-| `installAgentSkill` | `true` | Master switch for the five shipped skills (`obsidian-bridge`, `obsidian-canvas`, `obsidian-planning-create`, `obsidian-planning-execute`, `obsidian-planning-review`). Off = no skills directory is touched and installed copies are removed. On = the per-agent `installSkill*` switches decide the roots. |
-| `installSkillShared` | `true` | Install the skills into `~/.agents/skills` (0.28.25). |
-| `installSkillOpencode` | `true` | Install into `~/.config/opencode/skills` and `~/.opencode/skills` (0.28.25). |
-| `installSkillCline` | `true` | Install into `~/.cline/skills` (0.28.25). |
-| `installSkillKilo` | `true` | Install into `~/.kilo/skills` (0.28.25). |
-| `installSkillKimi` | `true` | Install into `$KIMI_CODE_HOME/skills` (default `~/.kimi-code/skills`, 0.28.25). |
-| `installSkillQwen` | `true` | Install into `~/.qwen/skills` (0.28.25). |
-| `installSkillCodex` | `true` | Install into `~/.codex/skills` (0.28.25). |
-| `installSkillClaude` | `true` | Install into `~/.claude/skills` (0.28.25). |
-| `installSkillPi` | `true` | Install into `<agent-dir>/skills`, i.e. `~/.pi/agent/skills` unless `PI_CODING_AGENT_DIR` moves it (0.28.25). |
-| `registerClineMcp` | `true` | Register the MCP server in `~/.cline/data/settings/cline_mcp_settings.json` (Cline ignores a stdio server from the session payload). |
-| `registerOpencodeMcp` | `true` | Write an `obsidian-bridge` entry into OpenCode's config file (only for a config directory that exists); keep it across plugin restarts and remove it when the switch is off. Separate from Kilo since 0.28.25. |
-| `registerKiloMcp` | `true` | Write the entry into Kilo's config file (`~/.config/kilo/kilo.jsonc`), independently of OpenCode (0.28.25). |
-| `registerPiMcp` | `true` | Write the entry into Pi's user-level `mcp.json` (`~/.pi/agent/mcp.json` or `$PI_CODING_AGENT_DIR/mcp.json`, 0.28.25). |
+
+Agent registration and skill installation are **not** settings (0.29.25). They were declarative switches until then —
+a stored value decided what each agent's config file and skills directory contained, and a sync loop kept it true on
+load, on every settings change and every five minutes. That made removal impossible to keep: the next pass wrote the
+entry back. Both are now explicit actions, and the schema no longer carries a key for either:
+
+| Card | Row | Actions | RPC |
+| --- | --- | --- | --- |
+| Agent MCP registration | one per agent (`opencode`, `kilo`, `cline`, `pi`) | Register / Re-register, Remove | `obsidian-bridge.configure-agent-mcp` |
+| Agent skills | one per skills root that exists | Install / Update, Remove | `obsidian-bridge.configure-agent-skill` |
+
+Each answer carries the complete `obsidian-bridge.agent-integration` snapshot, so a pressed row refreshes without a
+second request. `Install` writes missing or stale copies and leaves current ones alone; `Update` is the same call on a
+root whose copy has drifted; `Remove` deletes the plugin's copies from that root only, using the name/marker test of
+`removeAgentSkill`. A root that does not exist is refused rather than created, and no code path installs anything the
+user did not press.
 
 `README.md`'s "First run" is the only configuration entry point: a Paseo settings screen, no side-channel HTTP server.
 That choice is deliberate (20 keys, all simple), and it matches `bunny-search`/`memory-flash`. The settings schema
-version is 4: role directories and `maxWriteChars` came in 0.2.0 (`readOnly` defaults to `false` since the write tools
-exist), 0.3.0 added the four semantic keys, and 0.4.0 added the three enrichment keys. 0.11.11 added `planRoot`:
-a key with a default, so a stored document still validates and the schema version stays 4. If the setting
-count grows past what a form can hold (per-vault registries, credentials, index diagnostics), a loopback panel like
-`remote-control`'s console becomes the better home — the RPC layer already isolates that decision.
+version is 5: role directories and `maxWriteChars` came in 0.2.0 (`readOnly` defaults to `false` since the write tools
+exist), 0.3.0 added the four semantic keys, 0.4.0 added the three enrichment keys, and 0.11.11 added `planRoot`. The
+version stayed 4 for those, because they only added keys with defaults. 0.29.25 bumped it because it *removed* the
+declarative integration keys: the migration hook keeps the stored values and the schema drops the unknown keys. If the
+setting count grows past what a form can hold (per-vault registries, credentials, index diagnostics), a loopback panel
+like `remote-control`'s console becomes the better home — the RPC layer already isolates that decision.
 
 The vault path is validated by the `obsidian-bridge.verify-vault` RPC before it is saved: exists, is a directory, carries
 `.obsidian`, and a bounded walk (5000 files) reports how many Markdown files were found plus a sample. A path with zero
@@ -512,7 +516,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2342,10 +2346,10 @@ Skills get the same treatment through the marker every shipped `SKILL.md` alread
 is untouched. Both writers keep their previous guarantees: every other key and server is preserved, the write is atomic
 (temp file + rename, mode preserved), and a config file that does not parse is reported rather than rewritten.
 
-The screen turns `injectIntoAgents`, the four per-agent registration switches and the nine per-agent skill switches off
-in the same step as the RPC call. Without that the loader, the settings listener and the five-minute currency check would install
-the same entries again within minutes, and the button would look broken. Turning a switch back on is the way to
-reinstall that part.
+Until 0.28.25 the screen also turned `injectIntoAgents`, the four per-agent registration switches and the nine
+per-agent skill switches off in the same step: the loader, the settings listener and the five-minute currency check
+would otherwise have installed the same entries again within minutes. Since 0.29.25 nothing installs itself, so the
+button is a plain one-call removal and the rows above it are the way to reinstall a part.
 
 ### 0.26.23 — what the live planning run found
 
@@ -2415,7 +2419,7 @@ keeps the tools it started with until it is reopened.
 No MCP tool, input, setting or schema version changed (the settings schema stays 4). Tests:
 `tests/agent-integration-remove.test.ts` — removal from all three config files, a renamed server key and a renamed skill
 directory both found, foreign entries preserved, the second call is a no-op, and an unparseable agent record is left
-alone; `tests/agent-skill.test.ts` keeps the switch-off path honest.
+alone; `tests/agent-skill.test.ts` keeps the removal path honest (it covered the switch-off path until 0.29.25).
 
 ### 0.26.25 — every word first, a semantic pass that runs, an update that keeps its skills root
 
@@ -2464,6 +2468,41 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 `toFtsQuery(..., "AND")` and `searchChunks` operators directly. `tests/installer.test.ts` — a recorded root survives an
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
+
+### 0.29.25 — registration as an action, not a setting
+
+The per-agent switches of 0.28.25 fixed the grouping problem but kept the deeper one: registration was *declarative*,
+so a stored value and a background pass owned the agents' config files. Turning a switch off removed an entry, and the
+next loader run or five-minute check could put it back; the only way to express "do not write here" was to keep a
+setting off forever. `memory-flash` has never worked that way — its settings screen lists one row per agent and per
+skills root, and each row has its own Register/Remove/Install/Update button — and the same shape is the honest one for
+a plugin that writes into files it does not own.
+
+**Registration is an action.** `server/agent-mcp.ts` maps four row ids to the existing writers
+(`opencode-mcp.ts`, `cline-mcp.ts`, `pi-mcp.ts`). The `obsidian-bridge.configure-agent-mcp` RPC runs exactly one of
+`register` or `remove` for the row the user pressed and returns the new integration snapshot. The sync loop, the
+loader-time pass, the settings-listener pass and the five-minute timer are gone; a removal stays removed.
+
+**Skills are an action too.** `SkillRoot` keeps its stable `id` but loses the gating `setting`. `skillRootStatuses()`
+reports one summary row per root (detected, installed count, total, `upToDate`), and `installSkillRoot` /
+`removeSkillRoot` act on the root the user picked, behind `obsidian-bridge.configure-agent-skill`. `Install` and
+`Update` are the same idempotent write (`verifyAgentSkill` rewrites only stale copies), so the button label follows the
+state instead of a different code path.
+
+**Schema 5.** The thirteen declarative keys are removed (`registerOpencodeMcp`, `registerKiloMcp`, `registerClineMcp`,
+`registerPiMcp`, `installAgentSkill`, the nine `installSkill*`). The migration hook keeps every remaining value and the
+schema strips the unknown keys, so a stored version-4 document opens normally and loses only the switches the screen no
+longer shows. `injectIntoAgents` is untouched: it still decides whether a session receives the MCP server or the
+attached tools.
+
+**What this costs.** A fresh installation no longer writes itself into OpenCode/Kilo/Cline/Pi or any skills root; the
+user presses the rows they want. The Installation card and the two new cards explain that, and *Remove agent
+integration* still deletes everything at once — including the saved MCP server of agents this plugin created.
+
+Tests: `tests/agent-mcp.test.ts` (the registry, one agent registered or removed without touching the others, a missing
+agent refused, an unknown id refused); `tests/agent-skill.test.ts` (one-root install/remove, the per-root summary,
+Pi's root and its override); `tests/settings-migration.test.ts` (a version-4 document keeps its values and loses the
+removed keys).
 
 ### 0.28.25 — per-agent registration settings, and Pi
 

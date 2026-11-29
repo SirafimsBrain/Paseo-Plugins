@@ -142,8 +142,9 @@ export function removeSavedMcpEntries(
  * Removes the plugin's integration from every agent-facing surface.
  *
  * Order matters only for the report: config files first, then skills, then the
- * saved per-agent entries. The caller flips the integration switches off, so
- * the loader and the five-minute check do not write it all back.
+ * saved per-agent entries. Since 0.29.25 nothing writes the integration back —
+ * registration and installation are the settings screen's row actions — so the
+ * caller has no switch to turn off afterwards.
  */
 export function removeAgentIntegration(): AgentIntegrationRemoval {
   const removed: string[] = [];

@@ -44,33 +44,35 @@ describe("settings migration", () => {
     expect(parsed.semanticSearch).toBe(true);
     expect(parsed.embeddingModel).toBe("Xenova/multilingual-e5-small");
     expect(parsed.obsidianApiEnabled).toBe(false);
-    expect(parsed.registerOpencodeMcp).toBe(true);
-    expect(parsed.registerClineMcp).toBe(true);
-    expect(parsed.installAgentSkill).toBe(true);
-    // Added in 0.28.25: one registration switch per agent and one switch per
-    // skills root; an older document gets the defaults.
-    expect(parsed.registerKiloMcp).toBe(true);
-    expect(parsed.registerPiMcp).toBe(true);
-    for (const key of [
-      "installSkillShared",
-      "installSkillOpencode",
-      "installSkillCline",
-      "installSkillKilo",
-      "installSkillKimi",
-      "installSkillQwen",
-      "installSkillCodex",
-      "installSkillClaude",
-      "installSkillPi",
-    ] as const) {
-      expect(parsed[key], key).toBe(true);
-    }
   });
 
-  it("keeps a document that turned skills off off", () => {
-    const parsed = obsidianBridgeSettings.schema.parse(
-      migrate({ ...version2, installAgentSkill: false }, 4),
-    );
-    expect(parsed.installAgentSkill).toBe(false);
+  it("drops the integration switches a version 4 document carried", () => {
+    // 0.29.25 removed the declarative registration switches: the settings
+    // screen registers per agent with a button, so no stored value decides
+    // what is written into an agent's configuration.
+    const version4 = {
+      ...version2,
+      installAgentSkill: false,
+      installSkillShared: false,
+      installSkillPi: false,
+      registerOpencodeMcp: false,
+      registerKiloMcp: true,
+      registerClineMcp: false,
+      registerPiMcp: true,
+    };
+    const parsed = obsidianBridgeSettings.schema.parse(migrate(version4, 4));
+    expect(parsed.vaultPath).toBe(version2.vaultPath);
+    for (const key of [
+      "installAgentSkill",
+      "installSkillShared",
+      "installSkillPi",
+      "registerOpencodeMcp",
+      "registerKiloMcp",
+      "registerClineMcp",
+      "registerPiMcp",
+    ]) {
+      expect(parsed, key).not.toHaveProperty(key);
+    }
   });
 
   it("drops keys the current schema no longer knows", () => {

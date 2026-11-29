@@ -240,14 +240,24 @@ export const checkPlanDirectory = defineRpc({
   output: planDirectorySchema,
 });
 
+/** Agent whose own MCP config file the plugin can write (0.29.25). */
+export const agentMcpIdSchema = z.enum(["opencode", "kilo", "cline", "pi"]);
+
+export type AgentMcpId = z.infer<typeof agentMcpIdSchema>;
+
 /**
  * Where the plugin registered itself: agent MCP config files and installed
- * skill copies. Backs the settings screen's "installed correctly" view.
+ * skill copies. Backs the settings screen's per-agent rows.
+ *
+ * `configs` is one row per agent with a stable `id`, and `skills` is one row per
+ * skills root with the counts the Install/Update/Remove row needs — the screen
+ * acts on a row, so the row carries the identity the action takes.
  */
 export const agentIntegrationStatusSchema = z.object({
   refreshedAt: z.string(),
   configs: z.array(
     z.object({
+      id: agentMcpIdSchema,
       label: z.string(),
       path: z.string(),
       detected: z.boolean(),
@@ -258,12 +268,17 @@ export const agentIntegrationStatusSchema = z.object({
   ),
   skills: z.array(
     z.object({
+      /** Stable root id, e.g. `shared` or `opencode-config`. */
+      id: z.string(),
       label: z.string(),
       root: z.string(),
-      path: z.string(),
       detected: z.boolean(),
-      installed: z.boolean(),
-      upToDate: z.boolean().nullable(),
+      /** Copies of the plugin's skills present at this root. */
+      installed: z.number().int().nonnegative(),
+      /** Skills the plugin ships. */
+      total: z.number().int().nonnegative(),
+      /** True when every shipped skill is present and current. */
+      upToDate: z.boolean(),
     }),
   ),
   skillSource: z.string().nullable(),
@@ -293,10 +308,51 @@ export const agentIntegrationRemovalSchema = z.object({
 export type AgentIntegrationRemoval = z.infer<typeof agentIntegrationRemovalSchema>;
 
 /**
+ * One explicit registration action for one agent's MCP config file (0.29.25).
+ *
+ * `register` writes (or refreshes) the entry, `remove` deletes it. Nothing runs
+ * on a timer behind the screen: the settings row the user pressed is the only
+ * thing that changes a config file.
+ */
+export const configureAgentMcp = defineRpc({
+  name: "obsidian-bridge.configure-agent-mcp",
+  input: z.object({
+    agent: agentMcpIdSchema,
+    action: z.enum(["register", "remove"]),
+  }),
+  output: z.object({
+    ok: z.boolean(),
+    error: z.string().nullable(),
+    /** Registration state after the action, so the row updates in one round trip. */
+    status: agentIntegrationStatusSchema,
+  }),
+});
+
+/**
+ * One explicit skill action for one skills root (0.29.25): install (which also
+ * repairs stale copies) or remove. The plugin never edits a root the user did
+ * not pick, and never creates a root that does not exist.
+ */
+export const configureAgentSkill = defineRpc({
+  name: "obsidian-bridge.configure-agent-skill",
+  input: z.object({
+    root: z.string().trim().min(1).max(256),
+    action: z.enum(["install", "remove"]),
+  }),
+  output: z.object({
+    ok: z.boolean(),
+    error: z.string().nullable(),
+    /** Files written (install) or deleted (remove). */
+    changed: z.array(z.string()),
+    status: agentIntegrationStatusSchema,
+  }),
+});
+
+/**
  * Removes every entry the plugin wrote into agent configuration: the OpenCode,
- * Kilo and Cline MCP registrations, the installed skill directories, and the
- * saved MCP server of the agents this plugin created. The screen turns the
- * integration switches off at the same time, so nothing is written back.
+ * Kilo, Cline and Pi MCP registrations, the installed skill directories, and
+ * the saved MCP server of the agents this plugin created. Nothing is written
+ * back afterwards, because registration only happens when a row is pressed.
  */
 export const removeAgentIntegration = defineRpc({
   name: "obsidian-bridge.remove-agent-integration",

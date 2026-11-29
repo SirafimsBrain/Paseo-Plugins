@@ -21,8 +21,9 @@ import { piAgentDir } from "./pi-mcp";
  * (`obsidian-planning-execute`) and how to review plan against fact afterwards
  * (`obsidian-planning-review`). All of them live in the repository
  * (`skills/<name>/SKILL.md`), are reviewed with the code, are rewritten only
- * when their content differs, and are removed when the switch is turned off —
- * the same contract the single skill had, applied to a list.
+ * when their content differs, and are removed when the user presses that
+ * root's Remove button — the same contract the single skill had, applied to a
+ * list. Nothing is installed or repaired on a timer (0.29.25).
  */
 
 export interface SkillDefinition {
@@ -50,25 +51,6 @@ export const SKILL_NAMES: readonly string[] = SKILL_DEFINITIONS.map((skill) => s
 
 const SKILL_FILE = "SKILL.md";
 
-/**
- * Setting that gates one skills root (0.28.25).
- *
- * Every agent has its own switch, so a user who wants the skill in Codex but
- * not in Claude Code (or who keeps `~/.claude` for another tool) does not have
- * to choose between "all" and "none". `installAgentSkill` stays the master
- * switch: off means no skills root is touched at all.
- */
-export type SkillSettingKey =
-  | "installSkillShared"
-  | "installSkillOpencode"
-  | "installSkillCline"
-  | "installSkillKilo"
-  | "installSkillKimi"
-  | "installSkillQwen"
-  | "installSkillCodex"
-  | "installSkillClaude"
-  | "installSkillPi";
-
 /** Stable identity of one skills root, independent of its label or path. */
 export type SkillRootId =
   | "shared"
@@ -86,8 +68,6 @@ export interface SkillRoot {
   id: SkillRootId;
   label: string;
   dir: string;
-  /** Per-agent switch that gates this root. */
-  setting: SkillSettingKey;
 }
 
 export interface SkillTargetStatus {
@@ -164,85 +144,101 @@ export function skillRoots(): SkillRoot[] {
       id: "shared",
       label: "Shared (~/.agents)",
       dir: path.join(home, ".agents", "skills"),
-      setting: "installSkillShared",
     },
     {
       id: "opencode-config",
       label: "OpenCode",
       dir: path.join(home, ".config", "opencode", "skills"),
-      setting: "installSkillOpencode",
     },
     {
       id: "opencode-home",
       label: "OpenCode",
       dir: path.join(home, ".opencode", "skills"),
-      setting: "installSkillOpencode",
     },
     {
       id: "cline",
       label: "Cline",
       dir: path.join(home, ".cline", "skills"),
-      setting: "installSkillCline",
     },
     {
       id: "kilo",
       label: "Kilo",
       dir: path.join(home, ".kilo", "skills"),
-      setting: "installSkillKilo",
     },
     {
       id: "kimi",
       label: "Kimi Code CLI",
       dir: path.join(kimiCodeHome(), "skills"),
-      setting: "installSkillKimi",
     },
     {
       id: "qwen",
       label: "Qwen Code",
       dir: path.join(home, ".qwen", "skills"),
-      setting: "installSkillQwen",
     },
     {
       id: "codex",
       label: "Codex CLI",
       dir: path.join(home, ".codex", "skills"),
-      setting: "installSkillCodex",
     },
     {
       id: "claude",
       label: "Claude Code",
       dir: path.join(home, ".claude", "skills"),
-      setting: "installSkillClaude",
     },
     {
       id: "pi",
       label: "Pi",
       dir: path.join(piAgentDir(), "skills"),
-      setting: "installSkillPi",
     },
   ];
 }
 
-/**
- * Roots whose per-agent switch is on, and those whose switch is off.
- *
- * The settings screen and the loader call these with one predicate over the
- * stored values, so a root can never be installed while its own switch is off,
- * and a root whose switch is off is emptied by the same code that installs the
- * others.
- */
-export function enabledSkillRoots(
-  enabled: (key: SkillSettingKey) => boolean,
+/** One skills root by its stable id (the settings screen's row key). */
+export function skillRootById(
+  id: string,
   roots: readonly SkillRoot[] = skillRoots(),
-): SkillRoot[] {
-  return roots.filter((root) => enabled(root.setting));
+): SkillRoot | null {
+  return roots.find((root) => root.id === id) ?? null;
 }
 
-export function disabledSkillRoots(
-  enabled: (key: SkillSettingKey) => boolean,
+/**
+ * Per-root summary behind the settings screen's Install/Update/Remove row
+ * (0.29.25).
+ *
+ * The screen used to switch whole agent families on and off; it now shows one
+ * row per skills root with an explicit action, so the row needs the counts and
+ * a single `upToDate` answer rather than one entry per shipped skill.
+ */
+export interface SkillRootStatus {
+  id: SkillRootId;
+  label: string;
+  root: string;
+  detected: boolean;
+  /** Copies of the plugin's skills present at this root. */
+  installed: number;
+  /** Skills the plugin ships. */
+  total: number;
+  /** True when every shipped skill is present and matches the checkout. */
+  upToDate: boolean;
+}
+
+export function skillRootStatuses(
   roots: readonly SkillRoot[] = skillRoots(),
-): SkillRoot[] {
-  return roots.filter((root) => !enabled(root.setting));
+): SkillRootStatus[] {
+  const rows = skillStatuses(roots);
+  return roots.map((root) => {
+    const own = rows.filter((row) => row.root === root.dir);
+    const installed = own.filter((row) => row.installed);
+    return {
+      id: root.id,
+      label: root.label,
+      root: root.dir,
+      detected: own.some((row) => row.detected),
+      installed: installed.length,
+      total: own.length,
+      upToDate: installed.length === own.length && installed.every((row) => row.upToDate === true),
+    };
+  });
 }
 
 function isDirectory(candidate: string): boolean {
@@ -378,6 +374,29 @@ export function verifyAgentSkill(roots: readonly SkillRoot[] = skillRoots()): Sk
     }
   }
   return { checked, repaired, errors };
+}
+
+/**
+ * Installs (or repairs) the plugin's skills at one root (0.29.25).
+ *
+ * The settings screen calls this from a row's Install/Update button, so the
+ * root is chosen by the user rather than by a stored switch. A root that does
+ * not exist is reported instead of created: the plugin never invents a skills
+ * directory for a runtime the user does not have.
+ */
+export function installSkillRoot(
+  root: SkillRoot,
+): { ok: boolean; targets: string[]; error: string | null } {
+  if (!isDirectory(root.dir)) {
+    return { ok: false, targets: [], error: `${root.dir} does not exist` };
+  }
+  const result = installAgentSkill([root]);
+  return { ok: result.ok, targets: result.targets, error: result.error ?? null };
+}
+
+/** Removes the plugin's skills from one root only. */
+export function removeSkillRoot(root: SkillRoot): { removed: string[]; errors: string[] } {
+  return removeAgentSkill([root]);
 }
 
 /** Writes every skill wherever it is missing or stale (see `verifyAgentSkill`). */

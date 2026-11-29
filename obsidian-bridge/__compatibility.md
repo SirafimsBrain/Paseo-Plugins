@@ -2,6 +2,41 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.29.25 — registration and skills as explicit actions (2026-11-29)
+
+Feature release (0.28.25 → 0.29.25). No tool, input, prompt or agent-instruction change. The integration
+switches are removed: the settings screen now has one row per agent and one row per skills root, each with its own
+Register/Install, Update and Remove buttons — the layout `memory-flash` uses.
+
+| Agent | MCP row id | Config file | Skills row id | Skills root |
+| --- | --- | --- | --- | --- |
+| OpenCode | `opencode` | `~/.config/opencode/opencode.json` / `~/.opencode/opencode.json` | `opencode-config`, `opencode-home` | `~/.config/opencode/skills`, `~/.opencode/skills` |
+| Kilo | `kilo` | `~/.config/kilo/kilo.jsonc` | `kilo` | `~/.kilo/skills` |
+| Cline | `cline` | `~/.cline/data/settings/cline_mcp_settings.json` | `cline` | `~/.cline/skills` |
+| Pi | `pi` | `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`) | `pi` | `<agent-dir>/skills` |
+| Shared | — | — | `shared` | `~/.agents/skills` |
+| Kimi Code CLI | — | — | `kimi` | `$KIMI_CODE_HOME/skills` |
+| Qwen Code | — | — | `qwen` | `~/.qwen/skills` |
+| Codex CLI | — | — | `codex` | `~/.codex/skills` |
+| Claude Code | — | — | `claude` | `~/.claude/skills` |
+
+Compatibility notes:
+
+- Settings schema is now 5. The migration hook keeps every stored value; the schema drops the thirteen removed keys
+  (`registerOpencodeMcp`, `registerKiloMcp`, `registerClineMcp`, `registerPiMcp`, `installAgentSkill`, the nine
+  `installSkill*`). A stored version-4 document opens normally and needs no manual step.
+- Behaviour change: a fresh installation registers nothing on its own. Nothing is written into an agent's config file
+  or skills directory until its row is pressed, and *Remove* stays removed — the loader, the settings listener and the
+  five-minute check no longer install anything.
+- Behaviour change: a drifted entry or skill copy is no longer repaired in the background. Its row reports
+  `outdated` and **Update** writes the current entry or repairs the copies.
+- `injectIntoAgents` and the agent instruction are unchanged, and the `agent.create.before` / `agent.open.before`
+  paths behave as before.
+- Linux first: these paths were verified on Linux. macOS and Windows remain development-in-perspective; the code
+  resolves them through `os.homedir()`/XDG and `PI_CODING_AGENT_DIR`, but no run on those platforms was performed.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 57 files, 488 tests passed.
+
 ## Plugin 0.28.25 — per-agent registration settings, and Pi (2026-11-29)
 
 Feature release (0.27.25 → 0.28.25). No tool, input or prompt changes; the integration switches become per-agent and

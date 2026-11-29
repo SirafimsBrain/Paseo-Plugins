@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.28.25**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.29.25**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,16 @@ Compatible.
 
 ## Release notes
 
+- **0.29.25** — **Registration is an action, not a setting.** The declarative integration switches are gone: the
+  settings screen now has an *Agent MCP registration* card with one row per agent (OpenCode, Kilo, Cline, Pi) and an
+  *Agent skills* card with one row per skills root, each with its own **Register / Re-register** (or
+  **Install / Update**) and **Remove** buttons — the same shape `memory-flash` uses. Registration is explicit, so the
+  loader, the settings listener and the five-minute currency check no longer write anything back; a removed entry or
+  skill copy stays removed. Skills are installed or repaired with `installSkillRoot`, removed with `removeSkillRoot`,
+  and a root that does not exist is refused rather than created. Settings schema is 5: the thirteen declarative keys
+  (`registerOpencodeMcp`, `registerKiloMcp`, `registerClineMcp`, `registerPiMcp`, `installAgentSkill`, the nine
+  `installSkill*`) are dropped by the migration hook, while every other stored value survives. `injectIntoAgents` is
+  unchanged.
 - **0.28.25** — **Per-agent registration settings, and Pi.** Each agent now has its own registration switch
   (`registerOpencodeMcp`, `registerKiloMcp`, `registerClineMcp`, `registerPiMcp`) instead of one switch covering
   OpenCode and Kilo together, and each skills root has its own switch under the `installAgentSkill` master. Pi

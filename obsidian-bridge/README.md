@@ -76,13 +76,14 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
   section, and never rewrites, moves or deletes anything.
 - **An agent skill, shipped with the plugin.** `skills/obsidian-bridge/SKILL.md` teaches the read → cite workflow,
   where a write is allowed, the exact-fragment edit rule and the Obsidian Markdown vocabulary an agent actually needs.
-  The plugin installs it into every skills directory that exists (`~/.agents/skills` first, then OpenCode, Cline, Kilo,
-  Kimi, Qwen, Codex, Claude Code, Pi), verifies the copies on load, after a settings change and every five minutes, and
-  repairs anything that drifted. Installation is controlled per agent (0.28.25): one master switch plus a switch for
-  each skills root, so turning one off removes the plugin's copies from that root only. The settings screen shows the state of every agent
-  config entry and skill copy, so "is it installed correctly?" is a visible answer rather than a guess, and one
-  *Remove agent integration* action deletes all of it again — config entries, skill directories and the saved MCP server
-  of existing agents — recognising what an older name left behind by the launch path and the file marker. The official Obsidian skills (Obsidian Flavored Markdown, Bases, JSON Canvas, Obsidian CLI) are a separate,
+  The settings screen lists every skills root that exists on this machine (`~/.agents/skills` first, then OpenCode,
+  Cline, Kilo, Kimi, Qwen, Codex, Claude Code, Pi) and gives each row its own *Install / Update* and *Remove* buttons
+  (0.29.25). Install writes the missing copies and leaves a current one alone, Update repairs a drifted copy, and Remove
+  deletes the plugin's copies from that root only. Nothing is installed automatically, so a removal is not undone by a
+  later pass. The same screen shows the state of every agent config entry and skill row, so "is it installed correctly?"
+  is a visible answer rather than a guess, and one *Remove agent integration* action deletes all of it again — config
+  entries, skill directories and the saved MCP server of existing agents — recognising what an older name left behind by
+  the launch path and the file marker. The official Obsidian skills (Obsidian Flavored Markdown, Bases, JSON Canvas, Obsidian CLI) are a separate,
   upstream project — [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills); this plugin ships its own
   skill so the workflow can be reviewed and versioned together with the tools it describes.
 - **Exact-fragment edit of any existing note below the configured directory.** `obsidian_edit` takes a path, an `old_text` that must occur exactly
@@ -99,9 +100,9 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
   that shares the local OpenCode service, and OpenCode does not surface attached tools, so the plugin also writes an
   `obsidian-bridge` entry into the agents' own `opencode.json`/`kilo.jsonc` MCP config; Cline never spawns a stdio
   server from the session payload, so its entry goes into `~/.cline/data/settings/cline_mcp_settings.json`; Pi reads
-  user-level servers from `~/.pi/agent/mcp.json`. Each agent has its own switch (0.28.25), so registering one config
-  does not write into another. The entries survive the idle-runtime release and plugin updates, and are removed when
-  that agent's switch is turned off.
+  user-level servers from `~/.pi/agent/mcp.json`. Each agent has its own row with *Register / Update* and *Remove*
+  buttons (0.29.25), so registering one config does not write into another, and removing one leaves the others alone.
+  The entries survive the idle-runtime release and plugin updates; nothing writes them back after a removal.
 - **Optional Obsidian enrichment.** With the Local REST API plugin, Obsidian's own fuzzy search joins retrieval, its
   metadata cache becomes the authoritative link source, vault events supplement the file watcher, and the panel can open
   a note in the app. Off or unavailable leaves everything else unchanged.
@@ -285,7 +286,7 @@ The installer prints the ready-to-paste `mcpServers` block, copies only the `obs
 (or 23.4+). `--dry-run`, `--ref`, `--version`, `--dir`, `--force`, `--skills-dir` and `--uninstall` are listed in
 `--help`.
 
-**The script installs the release it belongs to (0.28.25).** A copy fetched from a tag URL carries that tag's version and
+**The script installs the release it belongs to (0.29.25).** A copy fetched from a tag URL carries that tag's version and
 builds it, so the bundle, `version` and `ref` in `install.json` all describe the installer that was read — not whatever
 `main` happens to be now. The `main` URL installs the latest release; `--version <x.y.z>` moves between releases, and
 `--ref <branch>` builds a branch. An explicit `--version`/`--ref` wins over checkout autodetection, and `--source`
@@ -321,6 +322,9 @@ tools, boundaries, planning, write semantics — is identical.
 4. Save. Saving a valid path starts the first scan — that is the only point at which the plugin touches the disk, and it is
    triggered by you, not by an agent.
 5. Open **Obsidian Bridge** in the sidebar to see the index status, the role map and search the vault.
+6. In the **Agent MCP registration** and **Agent skills** cards, press *Register* or *Install* for each agent you want
+   to serve (0.29.25). Nothing is written into an agent's config or skills directory until you do, so an agent you
+   leave alone is never touched.
 
 If the path is not configured, nothing is indexed and every tool answers with an instruction to configure it.
 
@@ -392,9 +396,9 @@ skills directories that exist: `~/.agents/skills` first, then OpenCode, Cline, K
 | [`obsidian-planning-execute`](./skills/obsidian-planning-execute/SKILL.md) | carrying a plan through the work: status, briefs, growth, links, incidents, moves |
 | [`obsidian-planning-review`](./skills/obsidian-planning-review/SKILL.md) | plan against fact: snapshots, revisions, growth, integrity, restore |
 
-Each lands as `<root>/<skill>/SKILL.md`. Unchanged copies are not rewritten; the switch in the settings screen removes
-all five directories, and *Remove agent integration* removes them together with the MCP registrations. A runtime that
-only scans skills at startup needs a restart to pick them up.
+Each lands as `<root>/<skill>/SKILL.md`. Unchanged copies are not rewritten; a row's *Remove* button deletes all five
+directories at that root, and *Remove agent integration* removes them together with the MCP registrations. A runtime
+that only scans skills at startup needs a restart to pick them up.
 
 The official Obsidian skills are a separate upstream project, kept as the reference for the formats this plugin does not
 cover — [github.com/obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`,

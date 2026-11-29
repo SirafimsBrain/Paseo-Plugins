@@ -3,6 +3,8 @@ import type { VerifyVaultResult } from "./shared/contracts";
 import {
   agentIntegrationStatus,
   checkPlanDirectory,
+  configureAgentMcp,
+  configureAgentSkill,
   notePreviewSchema,
   openInObsidian,
   readNote,
@@ -41,24 +43,13 @@ import {
 } from "./server/injection";
 import {
   agentSkillStatus,
-  disabledSkillRoots,
-  enabledSkillRoots,
-  removeAgentSkill,
-  skillStatuses,
-  verifyAgentSkill,
-  type SkillSettingKey,
+  installSkillRoot,
+  removeSkillRoot,
+  skillRootById,
+  skillRootStatuses,
 } from "./server/agent-skill";
-import { clineMcpStatus, registerClineMcp, unregisterClineMcp } from "./server/cline-mcp";
-import { piMcpStatus, registerPiMcp, unregisterPiMcp } from "./server/pi-mcp";
-import {
-  agentConfigCoversProvider,
-  kiloMcpStatus,
-  opencodeMcpStatus,
-  registerKiloMcp,
-  registerOpencodeMcp,
-  unregisterKiloMcp,
-  unregisterOpencodeMcp,
-} from "./server/opencode-mcp";
+import { agentMcpTarget, agentMcpTargets } from "./server/agent-mcp";
+import { agentConfigCoversProvider } from "./server/opencode-mcp";
 import { openRuntime } from "./server/mcp-tools";
 import { planDirectoryState } from "./server/plan/folder";
 import { searchIndex } from "./server/search";
@@ -131,158 +122,12 @@ export default function contribute(server: PluginServerContext) {
     );
   }
 
-  /**
-   * Keeps the agent config-file registrations in step with the switch.
-   *
-   * Paseo 0.15.x refuses custom MCP servers on an OpenCode agent that uses the
-   * shared local service and does not surface attached tools to OpenCode, so a
-   * server in OpenCode's own config is what actually reaches those agents. It
-   * also survives the idle-runtime release, which a launch-only contribution
-   * does not. Only an agent whose config directory exists is touched, and no
-   * file is created for a program that is not installed.
-   */
-  /**
-   * One agent's own MCP config file, as the sync loop sees it (0.28.25).
-   *
-   * Each agent has its own switch, its own status reader and its own writer,
-   * so registering OpenCode no longer forces an entry into Kilo, and a new
-   * agent (Pi) is one more entry in the list instead of another branch in a
-   * shared function.
-   */
-  interface ConfigRegistration {
-    label: string;
-    /** The per-agent switch, resolved against the stored settings. */
-    wanted: boolean;
-    status(): { detected: boolean; installed: boolean; upToDate: boolean | null; path: string };
-    register(): { ok: boolean; error: string | null };
-    unregister(): { ok: boolean; error: string | null };
-  }
-
-  function syncConfigTarget(target: ConfigRegistration): void {
-    if (!target.wanted) {
-      const removed = target.unregister();
-      if (!removed.ok) {
-        console.warn(`[obsidian-bridge] ${target.label} config not unregistered: ${removed.error}`);
-      } else {
-        console.log(`[obsidian-bridge] ${target.label} config registration removed`);
-      }
-      return;
-    }
-    const status = target.status();
-    if (!status.detected || (status.installed && status.upToDate === true)) return;
-    const result = target.register();
-    if (!result.ok) {
-      console.warn(`[obsidian-bridge] ${target.label} config not updated: ${result.error}`);
-    } else {
-      console.log(`[obsidian-bridge] ${target.label} config carries the server: ${status.path}`);
-    }
-  }
-
-  async function syncConfigRegistration(): Promise<void> {
-    const state = await settings.read().catch(() => null);
-    // Default on, matching the schema: an unreadable store must not silently
-    // take the tools away from agents.
-    const enabled = (key: "registerOpencodeMcp" | "registerKiloMcp" | "registerClineMcp" | "registerPiMcp") =>
-      state?.status === "ready" ? state.values[key] !== false : true;
-    syncConfigTarget({
-      label: "OpenCode",
-      wanted: enabled("registerOpencodeMcp"),
-      status: opencodeMcpStatus,
-      register: registerOpencodeMcp,
-      unregister: unregisterOpencodeMcp,
-    });
-    syncConfigTarget({
-      label: "Kilo",
-      wanted: enabled("registerKiloMcp"),
-      status: kiloMcpStatus,
-      register: registerKiloMcp,
-      unregister: unregisterKiloMcp,
-    });
-    syncConfigTarget({
-      label: "Cline",
-      wanted: enabled("registerClineMcp"),
-      status: clineMcpStatus,
-      register: registerClineMcp,
-      unregister: unregisterClineMcp,
-    });
-    syncConfigTarget({
-      label: "Pi",
-      wanted: enabled("registerPiMcp"),
-      status: piMcpStatus,
-      register: registerPiMcp,
-      unregister: unregisterPiMcp,
-    });
-  }
-
-  /**
-   * Installs (or removes) the plugin's agent skill.
-   *
-   * Paseo has no skill API, so the skill reaches agents as a `SKILL.md` in the
-   * skills directory their runtime already scans. Only directories that exist
-   * are touched, and a copy that already matches the checkout is left alone.
-   */
-  async function syncAgentSkills(): Promise<void> {
-    const state = await settings.read().catch(() => null);
-    const values = state?.status === "ready" ? state.values : null;
-    // The master switch keeps an installation that turned skills off in an
-    // older version off; the per-agent switches decide the roots.
-    const master = values === null ? true : values.installAgentSkill !== false;
-    const enabled = (key: SkillSettingKey) =>
-      master && (values === null ? true : values[key] !== false);
-
-    // A root whose switch is off loses the plugin's copies, and only those:
-    // the marker/name test in `removeAgentSkill` is the same one removal uses.
-    for (const root of disabledSkillRoots(enabled)) {
-      const { removed, errors } = removeAgentSkill([root]);
-      for (const dir of removed) console.log(`[obsidian-bridge] agent skill removed: ${dir}`);
-      for (const error of errors) console.warn(`[obsidian-bridge] agent skill not removed: ${error}`);
-    }
-
-    if (!master) return;
-
-    const active = enabledSkillRoots(enabled);
-    const result = verifyAgentSkill(active);
-    for (const target of result.repaired) console.log(`[obsidian-bridge] agent skill installed: ${target}`);
-    for (const error of result.errors) console.warn(`[obsidian-bridge] agent skill not installed: ${error}`);
-    if (result.checked.length === 0) {
-      console.log("[obsidian-bridge] no enabled agent skills directory found; skill not installed");
-    } else if (result.repaired.length === 0 && result.errors.length === 0) {
-      console.log(
-        `[obsidian-bridge] agent skill verified: ${result.checked.length} director(ies), up to date`,
-      );
-    }
-  }
-
-  void syncConfigRegistration();
-  void syncAgentSkills();
-
-  /**
-   * Currency check for the installed skill: the copies live in directories that
-   * users and other tools also write to, and an agent must not be left running
-   * on stale instructions. Anything that drifted is repaired and logged.
-   */
-  const skillCheckTimer = setInterval(() => {
-    // One pass over the enabled roots only: a copy in a root whose switch is
-    // off is not stale, it is unwanted.
-    void (async () => {
-      const stored = await settings.read().catch(() => null);
-      const values = stored?.status === "ready" ? stored.values : null;
-      const master = values === null ? true : values.installAgentSkill !== false;
-      if (!master) return;
-      const active = enabledSkillRoots((key) => values === null || values[key] !== false);
-      const result = verifyAgentSkill(active);
-      for (const target of result.repaired) {
-        console.log(`[obsidian-bridge] agent skill was stale and was repaired: ${target}`);
-      }
-      for (const error of result.errors) console.warn(`[obsidian-bridge] agent skill check failed: ${error}`);
-    })();
-    // The same check for the config files: a registration can point at a
-    // checkout that a plugin update replaced, and that must heal without the
-    // user opening settings.
-    void syncConfigRegistration();
-  }, 5 * 60_000);
-  skillCheckTimer.unref?.();
-
+  //
+  // 0.29.25: registration is explicit. The settings screen has one row per
+  // agent (MCP entry) and one row per skills root, each with Register/Install,
+  // Re-register/Update and Remove. Nothing installs itself on load or on a
+  // timer: an automatic pass would undo a removal the user just asked for.
+  //
   const indexer = new VaultIndexer(readRuntimeSettings);
   void indexer.start().catch((cause) => {
     console.error(
@@ -294,8 +139,6 @@ export default function contribute(server: PluginServerContext) {
 
   const removeSettingsListener = settings.subscribe(() => {
     void mirrorSettings();
-    void syncConfigRegistration();
-    void syncAgentSkills();
     void indexer.reconfigure();
   });
 
@@ -512,56 +355,76 @@ export default function contribute(server: PluginServerContext) {
   // "Is the plugin actually installed for my agents?" — the settings screen
   // asks this directly instead of leaving the user to inspect config files.
   function integrationStatus() {
-    const opencode = opencodeMcpStatus();
-    const kilo = kiloMcpStatus();
-    const cline = clineMcpStatus();
-    const pi = piMcpStatus();
     return {
       refreshedAt: new Date().toISOString(),
-      configs: [
-        {
-          label: "OpenCode",
-          path: opencode.path,
-          detected: opencode.detected,
-          installed: opencode.installed,
-          upToDate: opencode.upToDate,
-          error: null,
-        },
-        {
-          label: "Kilo",
-          path: kilo.path,
-          detected: kilo.detected,
-          installed: kilo.installed,
-          upToDate: kilo.upToDate,
-          error: null,
-        },
-        {
-          label: "Cline",
-          path: cline.path,
-          detected: cline.detected,
-          installed: cline.installed,
-          upToDate: cline.upToDate,
-          error: cline.error,
-        },
-        {
-          label: "Pi",
-          path: pi.path,
-          detected: pi.detected,
-          installed: pi.installed,
-          upToDate: pi.upToDate,
-          error: pi.error,
-        },
-      ],
-      skills: skillStatuses(),
+      configs: agentMcpTargets().map((target) => ({
+        id: target.id,
+        label: target.label,
+        ...target.status(),
+      })),
+      skills: skillRootStatuses(),
       skillSource: agentSkillStatus().source,
     };
   }
 
   server.handle(agentIntegrationStatus, async () => integrationStatus());
 
-  // The Installation card's removal action (0.26.22). The client turns the
-  // integration switches off first, so the loader, the settings listener and
-  // the five-minute check do not install the same entries again.
+  // One row's button (0.29.25): register or remove this plugin's entry in one
+  // agent's own MCP config file. The answer carries the new state, so the row
+  // refreshes without a second round trip.
+  server.handle(configureAgentMcp, async ({ agent, action }) => {
+    const target = agentMcpTarget(agent);
+    if (!target) {
+      return { ok: false, error: `unknown agent '${agent}'`, status: integrationStatus() };
+    }
+    const result = action === "register" ? target.register() : target.unregister();
+    if (!result.ok) {
+      console.warn(`[obsidian-bridge] ${target.label} config not ${action === "register" ? "updated" : "cleaned"}: ${result.error}`);
+    } else {
+      console.log(
+        `[obsidian-bridge] ${target.label} config ${action === "register" ? "carries the server" : "registration removed"}: ${target.status().path}`,
+      );
+    }
+    return { ok: result.ok, error: result.error, status: integrationStatus() };
+  });
+
+  // One skills row's button: install (which repairs stale copies) or remove the
+  // plugin's skills at that root only.
+  server.handle(configureAgentSkill, async ({ root: rootId, action }) => {
+    const root = skillRootById(rootId);
+    if (!root) {
+      return {
+        ok: false,
+        error: `unknown skills root '${rootId}'`,
+        changed: [],
+        status: integrationStatus(),
+      };
+    }
+    if (action === "remove") {
+      const outcome = removeSkillRoot(root);
+      for (const dir of outcome.removed) console.log(`[obsidian-bridge] agent skill removed: ${dir}`);
+      for (const error of outcome.errors) console.warn(`[obsidian-bridge] agent skill not removed: ${error}`);
+      return {
+        ok: outcome.errors.length === 0,
+        error: outcome.errors.length === 0 ? null : outcome.errors.join("; "),
+        changed: outcome.removed,
+        status: integrationStatus(),
+      };
+    }
+    const outcome = installSkillRoot(root);
+    for (const target of outcome.targets) console.log(`[obsidian-bridge] agent skill installed: ${target}`);
+    if (outcome.error) console.warn(`[obsidian-bridge] agent skill not installed: ${outcome.error}`);
+    return {
+      ok: outcome.ok,
+      error: outcome.error,
+      changed: outcome.targets,
+      status: integrationStatus(),
+    };
+  });
+
+  // The Installation card's removal action (0.26.22): the bulk version of the
+  // per-row Remove buttons, including the MCP server saved into agents this
+  // plugin created.
   server.handle(removeAgentIntegrationRpc, async () => {
     const outcome = removeAgentIntegration();
     for (const line of outcome.removed) {
@@ -824,14 +687,13 @@ export default function contribute(server: PluginServerContext) {
   // -------------------------------------------------------------------------
 
   return () => {
-    clearInterval(skillCheckTimer);
     removeSettingsListener();
     removeCreateHook();
     removeOpenHook();
     // The config entry stays on shutdown. Paseo reloads the plugin on every
     // update, and a live OpenCode session drops a namespace that disappears
     // from its config mid-turn; a stale entry after an uninstall is the smaller
-    // price, and the switch still removes it on request.
+    // price, and the agent's Remove button still deletes it on request.
     void indexer.stop();
   };
 }
