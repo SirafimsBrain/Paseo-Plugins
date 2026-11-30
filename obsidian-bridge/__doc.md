@@ -538,7 +538,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2491,6 +2491,41 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
 
+### 0.29.27 — Canvas path and removal guards, and a task-first skill
+
+Patch release (0.29.26 → 0.29.27). No new tool, no input-schema or settings change. Three findings from the live Canvas
+run (`obsidian-bridge-canvas-live-test-report.md`, D1 and D4) are closed, and the canvas skill was rewritten so an agent
+spends its turns on the user's board instead of on this plugin.
+
+**`canvas_remove` validated nodes but not edges.** Node ids were checked before the write; an edge id that was not in the
+file went straight into `removed_edges`, and the result said "Removed … 1 edge(s)" for a line that never existed. Both
+sets are now resolved against the open canvas first, and one unknown id of either kind refuses the whole call with
+`these ids are not edges of <path>: …` (or `… not nodes …`), leaving the file byte-identical. The description says so.
+
+**A note path is no longer given a second extension.** `normalizeCanvasPath` appended `.canvas` to any name that did not
+end in it, so `canvas_read("Notes/Plan.md")` answered `there is no canvas at 'Notes/Plan.md.canvas'` — a path that cannot
+exist. The rule is now: an extensionless name gets `.canvas`, a name already ending in `.canvas` is kept, and any other
+last extension (letters/digits, 1–8 characters) is refused with the file name and the `.canvas` spelling that would have
+been used. A dot inside a name (`Roadmap v1.2 final`) is not an extension and still gets `.canvas`.
+
+**Absolute paths are refused instead of rewritten.** Stripping the leading slash turned `/tmp/board` into the vault file
+`tmp/board.canvas`: safe, but not what the caller asked for. POSIX absolute paths, Windows drive paths (`C:\…`, `C:/…`),
+UNC paths and `~`/`~/…` now fail with `'…' is an absolute path. Canvas paths are relative to the configured Obsidian
+directory; pass one like 'Boards/Plan'.` Nothing is written. The same normaliser serves create, read, update, remove,
+layout and both Markdown conversions, so one fix covers the surface.
+
+**The skill starts from the request.** `skills/obsidian-canvas/SKILL.md` now opens with *Do the task, not a tour of the
+plugin*: the board's content comes from the prompt (and the note or text it names), the agent must not read this plugin's
+source, README, `__doc.md`, settings or MCP configuration to "understand" Canvas, `canvas_list` is for an unnamed board
+rather than an opening move, and it must not ask what the request already implies. The workflow ends with reporting the
+path and the node/edge counts instead of stopping at an empty `canvas_create`. The tool contract sentence in
+`server/canvas/tools.ts` carries the same instruction. Installed copies stay current only when the skill file matches
+the checkout (0.29.26 rule), so an update refreshes them.
+
+Tests: `tests/canvas.test.ts` — unknown edge id refused with the file unchanged, a mixed node+edge call refused
+atomically, a note path refused without `.md.canvas`, absolute POSIX/Windows/`~`/UNC paths refused with nothing created,
+and a dot inside an extensionless name still accepted.
+
 ### 0.29.26 — no config for an agent that is not installed, and a stated skill-currency rule
 
 **The gap.** `registerConfig` (OpenCode, Kilo) created the agent's config directory with `mkdir -p` before writing, so
@@ -2605,7 +2640,8 @@ learn a second vocabulary.
 numeric `x`/`y`/`width`/`height`, positive size, per-type required fields, sides/ends from the spec's
 enumerations, both edge endpoints present), `parseCanvasText` (a JSON syntax error is reported, not thrown),
 `serializeCanvas` (tab indentation and a trailing newline, so an edit is a one-line diff), path
-normalisation (`…` → `….canvas`, `..`, dot segments, `__history`/`_archive` refused), atomic
+normalisation (`…` → `….canvas`, `..`, dot segments, `__history`/`_archive` refused; since 0.29.27 a foreign
+extension such as `.md` and an absolute path are refused instead of being extended or rewritten), atomic
 `writeCanvasAt` (temp file + rename), `placeNode` (first free slot on a coarse grid), `layoutCanvas`
 (`grid`/`roadmap`/`hub`) and the Markdown pair (`canvasFromMarkdown`, `canvasToMarkdown`).
 
@@ -2631,14 +2667,17 @@ Behaviour worth stating because an agent will hit it:
   so a board never gets two cards on one spot;
 - `canvas_add_edge` refuses an identical `from`/`to`/`label` and returns the existing edge id — a retried
   call cannot double a line;
-- `canvas_remove` cascades a node's edges and lists the ids it removed;
+- `canvas_remove` cascades a node's edges and lists the ids it removed; an unknown node **or edge** id refuses the
+  whole call before anything is written (edge ids were unchecked until 0.29.27);
 - `canvas_read` windows its text summary with `offset`/`limit` and says which slice it showed, since a board
   with a thousand cards must not flood a context window.
 
 **The skill.** `skills/obsidian-canvas/SKILL.md` is installed with `obsidian-bridge` by default
 (`SKILL_CORE` in the installer, `SKILL_DEFINITIONS` in `agent-skill.ts`), so standalone installations get it
 too; the planning skills stay opt-in. It covers the five-call workflow, the node kinds and their default
-sizes, the three layouts, the Markdown round trip and the boundary.
+sizes, the three layouts, the Markdown round trip and the boundary. Since 0.29.27 it opens with *Do the task, not a
+tour of the plugin*: the content comes from the user's prompt, the agent must not read this plugin's source, README,
+`__doc.md` or settings to "understand" Canvas, and `canvas_list` is not an opening move when the user named a path.
 
 **Not in this release.** `.canvas` files are not indexed: `obsidian_search` still returns notes only, and
 the roadmap now names indexing them as the next step. The attached `obsidian_bridge_*` tools (for providers

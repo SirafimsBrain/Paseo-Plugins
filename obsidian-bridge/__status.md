@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.29.26**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.29.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,13 @@ Compatible.
 
 ## Release notes
 
+- **0.29.27** — **Canvas guards after the live run.** `canvas_remove` now refuses an edge id that is not in the file
+  (it used to report it as removed) and refuses the whole call when any node or edge id is unknown, leaving the file
+  untouched. A note path such as `Notes/Plan.md` is refused as "not a canvas file" instead of being extended to a
+  nonexistent `Plan.md.canvas`, and absolute paths (`/tmp/board`, `C:\…`, `~/…`) are refused instead of being silently
+  rewritten into the vault. The `obsidian-canvas` skill now opens with *Do the task, not a tour of the plugin*: build the
+  board the prompt describes, do not read this plugin's source/README/settings to understand Canvas, and do not start
+  with `canvas_list` when the user named a path.
 - **0.29.26** — **No config for an agent that is not installed.** Pressing *Register* on OpenCode or Kilo used to
   create `~/.config/opencode` / `~/.config/kilo` and write an entry for a CLI the host did not have. Both now refuse with
   `<Agent> is not installed (<dir> is missing)`, like Cline and Pi already did, and the settings row renders its button

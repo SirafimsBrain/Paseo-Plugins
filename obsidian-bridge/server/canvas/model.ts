@@ -267,15 +267,31 @@ export function serializeCanvas(canvas: CanvasFile): string {
 
 export type CanvasPathResult = { path: string } | { error: string };
 
-/** Vault-relative `.canvas` path, normalized and refused outside the boundary. */
+/**
+ * Vault-relative `.canvas` path, normalized and refused outside the boundary.
+ *
+ * A path is either extensionless (the extension is added) or already ends in
+ * `.canvas`; any other extension is refused instead of being extended, so
+ * `canvas_read` of `Notes/Plan.md` no longer answers with a made-up
+ * `Notes/Plan.md.canvas` (0.29.27). Absolute paths are refused too: stripping
+ * the leading slash silently turned `/tmp/board` into a vault file `tmp/board`.
+ */
 export function normalizeCanvasPath(raw: string): CanvasPathResult {
-  const cleaned = raw
-    .trim()
-    .replace(/\\/g, "/")
-    .replace(/^\.\//, "")
-    .replace(/^\/+/, "")
-    .replace(/\/{2,}/g, "/");
-  if (cleaned.length === 0) return { error: "path is required." };
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return { error: "path is required." };
+  if (
+    trimmed.startsWith("/") ||
+    /^[A-Za-z]:[\\/]/.test(trimmed) ||
+    /^~([\\/]|$)/.test(trimmed) ||
+    trimmed.startsWith("\\\\")
+  ) {
+    return {
+      error:
+        `'${trimmed}' is an absolute path. Canvas paths are relative to the configured Obsidian ` +
+        "directory; pass one like 'Boards/Plan'.",
+    };
+  }
+  const cleaned = trimmed.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/");
   const segments = cleaned.split("/").filter((segment) => segment.length > 0);
   if (segments.length === 0) return { error: "path is required." };
   if (segments.some((segment) => segment === "..")) {
@@ -287,7 +303,19 @@ export function normalizeCanvasPath(raw: string): CanvasPathResult {
     };
   }
   const fileName = segments[segments.length - 1];
-  if (!fileName.toLowerCase().endsWith(CANVAS_EXTENSION)) segments[segments.length - 1] = `${fileName}${CANVAS_EXTENSION}`;
+  if (!fileName.toLowerCase().endsWith(CANVAS_EXTENSION)) {
+    const foreignExtension = /\.[A-Za-z0-9]{1,8}$/.exec(fileName);
+    if (foreignExtension) {
+      const stem = fileName.slice(0, foreignExtension.index);
+      const suggestion = [...segments.slice(0, -1), `${stem}${CANVAS_EXTENSION}`].join("/");
+      return {
+        error:
+          `'${trimmed}' is not a canvas file: a canvas path ends in '${CANVAS_EXTENSION}'. ` +
+          `Pass '${suggestion}' to mean that name, or a name without an extension.`,
+      };
+    }
+    segments[segments.length - 1] = `${fileName}${CANVAS_EXTENSION}`;
+  }
   const relPath = segments.join("/");
   if (isPlanSystemPath(relPath)) {
     return { error: `'${relPath}' is planning history or the archive; canvases are not written there.` };

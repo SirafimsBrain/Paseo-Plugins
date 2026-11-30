@@ -186,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/ob
 
 # Pin another release explicitly
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
-  | bash -s -- --version 0.29.26
+  | bash -s -- --version 0.29.27
 
 # Remove the installation and the skills it recorded
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \

@@ -62,6 +62,25 @@ describe("canvas format", () => {
     expect("error" in normalizeCanvasPath("   ")).toBe(true);
   });
 
+  it("refuses a foreign extension instead of appending .canvas to it (0.29.27)", () => {
+    const note = normalizeCanvasPath("Notes/Plan.md");
+    expect("error" in note && note.error).toContain("ends in '.canvas'");
+    // The old message invented `Plan.md.canvas`, a file that never exists.
+    expect("error" in note && note.error).not.toContain(".md.canvas");
+    expect("error" in note && note.error).toContain("'Notes/Plan.canvas'");
+
+    // A dot inside a name is not an extension (no digits/letters run to the end).
+    expect(normalizeCanvasPath("Boards/Roadmap v1.2 final")).toEqual({ path: "Boards/Roadmap v1.2 final.canvas" });
+    expect(normalizeCanvasPath("Boards/2026.plan.canvas")).toEqual({ path: "Boards/2026.plan.canvas" });
+  });
+
+  it("refuses absolute paths instead of rewriting them into the vault (0.29.27)", () => {
+    for (const absolute of ["/tmp/board", "C:\\boards\\map", "C:/boards/map", "~/boards/map", "~", "\\\\server\\share\\board"]) {
+      const outcome = normalizeCanvasPath(absolute);
+      expect("error" in outcome && outcome.error).toContain("absolute path");
+    }
+  });
+
   it("keeps fields it does not know when it rewrites the file", () => {
     const parsed = validateCanvas({
       nodes: [{ id: "a", type: "text", text: "x", x: 0, y: 0, width: 10, height: 10, futureField: 42 }],
@@ -202,6 +221,69 @@ describe("canvas tools", () => {
     const exported = await dispatchTool("canvas_to_markdown", { path: "Boards/Outline.canvas" }, settings);
     expect(exported.text).toContain("- Root");
     expect(exported.text).toContain("  - child");
+  });
+
+  it("refuses unknown edge ids and leaves the file untouched (0.29.27)", async () => {
+    const created = workspace();
+    const settings = runtimeSettings(created.vault);
+    await dispatchTool("canvas_create", { path: "Boards/Edges" }, settings);
+    const first = await dispatchTool("canvas_add_node", { path: "Boards/Edges.canvas", text: "a" }, settings);
+    const second = await dispatchTool("canvas_add_node", { path: "Boards/Edges.canvas", text: "b" }, settings);
+    const a = (first.structuredContent as { node: { id: string } }).node.id;
+    const b = (second.structuredContent as { node: { id: string } }).node.id;
+    const edge = await dispatchTool("canvas_add_edge", { path: "Boards/Edges.canvas", from: a, to: b }, settings);
+    const edgeId = (edge.structuredContent as { edge: { id: string } }).edge.id;
+    const file = path.join(created.vault, "Boards/Edges.canvas");
+    const before = fs.readFileSync(file, "utf-8");
+
+    const ghost = await dispatchTool("canvas_remove", { path: "Boards/Edges.canvas", edges: ["deadbeefdeadbeef"] }, settings);
+    expect(ghost.isError).toBe(true);
+    expect(ghost.text).toContain("deadbeefdeadbeef");
+    expect(ghost.text).toContain("not edges");
+    expect(ghost.structuredContent).toMatchObject({ error: expect.stringContaining("deadbeefdeadbeef") });
+    expect(fs.readFileSync(file, "utf-8")).toBe(before);
+
+    // One unknown id refuses the whole call: the known node and edge stay.
+    const mixed = await dispatchTool(
+      "canvas_remove",
+      { path: "Boards/Edges.canvas", nodes: [a], edges: [edgeId, "feedfacefeedface"] },
+      settings,
+    );
+    expect(mixed.isError).toBe(true);
+    expect(mixed.text).toContain("feedfacefeedface");
+    expect(fs.readFileSync(file, "utf-8")).toBe(before);
+
+    const removed = await dispatchTool("canvas_remove", { path: "Boards/Edges.canvas", edges: [edgeId] }, settings);
+    expect(removed.isError).toBeUndefined();
+    expect(removed.structuredContent).toMatchObject({ removed_edges: [edgeId], nodes: 2, edges: 0 });
+    expect((readFile(created, "Boards/Edges.canvas") as { edges: unknown[] }).edges).toEqual([]);
+  });
+
+  it("reports a note path as not a canvas, without inventing a .canvas name (0.29.27)", async () => {
+    const created = workspace({ "Notes/Plan.md": "# Plan\n" });
+    const outcome = await dispatchTool("canvas_read", { path: "Notes/Plan.md" }, runtimeSettings(created.vault));
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toContain("ends in '.canvas'");
+    expect(outcome.text).not.toContain(".md.canvas");
+  });
+
+  it("refuses an absolute canvas path and creates nothing inside the vault (0.29.27)", async () => {
+    const created = workspace();
+    const settings = runtimeSettings(created.vault);
+    const absolute = `/tmp/ob-canvas-absolute-${process.pid}`;
+    const outcome = await dispatchTool("canvas_create", { path: absolute }, settings);
+    expect(outcome.isError).toBe(true);
+    expect(outcome.text).toContain("absolute path");
+    expect(fs.existsSync(path.join(created.vault, "tmp"))).toBe(false);
+    expect(fs.existsSync(`${absolute}.canvas`)).toBe(false);
+
+    const fromMarkdown = await dispatchTool(
+      "canvas_from_markdown",
+      { path: "/tmp/ob-canvas-outline", markdown: "# Root\n" },
+      settings,
+    );
+    expect(fromMarkdown.isError).toBe(true);
+    expect(fromMarkdown.text).toContain("absolute path");
   });
 
   it("refuses to overwrite, to leave the vault, or to write when readOnly is on", async () => {

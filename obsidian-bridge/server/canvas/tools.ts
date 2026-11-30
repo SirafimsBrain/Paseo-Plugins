@@ -48,8 +48,10 @@ import {
 export const CANVAS_CONTRACT_SENTENCE =
   "Reference tool for the user's Obsidian canvases (JSON Canvas 1.0). Use it only when the " +
   "user asks for a canvas, diagram, mind map, board or flow; it is not agent memory and not " +
-  "project planning. Paths are relative to the configured Obsidian directory and end in " +
-  "`.canvas`; a new node without coordinates is placed beside the existing ones.";
+  "project planning. Work from the user's request and the path they named — do not inspect " +
+  "this plugin, its settings or the vault first. Paths are relative to the configured Obsidian " +
+  "directory (absolute paths are refused) and end in `.canvas`; a new node without coordinates " +
+  "is placed beside the existing ones.";
 
 function canvasPlanned(specific: string): string {
   return `${specific.trim()} ${CANVAS_CONTRACT_SENTENCE}`;
@@ -352,7 +354,7 @@ export const CANVAS_TOOLS: McpToolDefinition[] = [
     description: canvasPlanned(
       "Removes the nodes and/or edges you name by id, in one atomic write. Removing a node also " +
         "removes every edge attached to it, and the result lists those ids so nothing is lost " +
-        "silently.",
+        "silently. An id that does not exist is refused before anything is written.",
     ),
     inputSchema: {
       type: "object",
@@ -660,6 +662,14 @@ export async function dispatchCanvasTool(
       const unknownNodes = [...nodeIds].filter((id) => !knownNodes.has(id));
       if (unknownNodes.length > 0) {
         return fail(`these ids are not nodes of ${opened.relPath}: ${unknownNodes.join(", ")}`);
+      }
+      // Edge ids are checked the same way (0.29.27): an unknown id used to be
+      // accepted and reported as removed, which told the agent a line was gone
+      // when it never existed.
+      const knownEdges = new Set(opened.canvas.edges.map((edge) => edge.id));
+      const unknownEdges = [...edgeIds].filter((id) => !knownEdges.has(id));
+      if (unknownEdges.length > 0) {
+        return fail(`these ids are not edges of ${opened.relPath}: ${unknownEdges.join(", ")}`);
       }
       const cascaded = opened.canvas.edges
         .filter((edge) => nodeIds.has(edge.fromNode) || nodeIds.has(edge.toNode))

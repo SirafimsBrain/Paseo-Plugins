@@ -2,6 +2,32 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.29.27 — Canvas path and removal guards (2026-11-30)
+
+Patch release (0.29.26 → 0.29.27). Tool names, input schemas, settings keys and RPC shapes are unchanged; three
+behaviours a live Canvas run exposed are tightened.
+
+- `canvas_remove` validates edge ids as well as node ids. An id that is not in the file is refused with
+  `these ids are not edges of <path>: …`, and a mixed call with one unknown id writes nothing. Before this release the
+  unknown edge id was accepted, echoed in `removed_edges` and reported as removed.
+- `canvas_read` (and every other canvas tool) no longer appends `.canvas` to a file that already has another extension:
+  `Notes/Plan.md` answers `'Notes/Plan.md' is not a canvas file … Pass 'Notes/Plan.canvas' …` instead of citing the
+  impossible `Notes/Plan.md.canvas`. Extensionless names still get `.canvas`; a dot inside a name (`Roadmap v1.2
+  final`) is not treated as an extension.
+- Absolute paths are refused by the shared path normaliser: POSIX (`/tmp/board`), Windows drive (`C:\…`, `C:/…`), UNC
+  and `~`/`~/…` paths fail with `is an absolute path. Canvas paths are relative to the configured Obsidian directory`.
+  Previously the leading slash was stripped, so `/tmp/board` was written as `tmp/board.canvas` inside the vault.
+- The `obsidian-canvas` skill now opens with *Do the task, not a tour of the plugin*: content comes from the user's
+  prompt, the agent must not read plugin sources/README/`__doc.md`/settings to understand Canvas, `canvas_list` is for
+  an unnamed board only, and the workflow ends by reporting the path and node/edge counts. The tool contract sentence
+  repeats the instruction.
+- Linux first: the guards were verified on Linux (Node 24.20.0). macOS and Windows remain development-in-perspective;
+  the Windows/UNC spellings are rejected by string form and no run on those platforms was performed.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 57 files, 496 tests passed. Live re-check through the installed
+0.29.25 MCP bundle is not representative of these edits because the bundle predates them; the cases run in
+`tests/canvas.test.ts` against the patched source.
+
 ## Plugin 0.29.26 — no config for an agent that is not installed (2026-11-30)
 
 Patch release (0.29.25 → 0.29.26). No tool, input, prompt, settings key or RPC shape change.
