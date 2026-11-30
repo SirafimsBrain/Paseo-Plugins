@@ -43,8 +43,9 @@ user asks for a picture — a diagram, mind map, flow, comparison board, archite
 | `canvas_layout` | repositions everything: `grid`, `roadmap` or `hub` |
 
 The rest: `canvas_list` (find a board the user did not name), `canvas_update_node` (fix a card's text,
-colour, position or size), `canvas_remove` (delete ids; attached edges go with a node), and
-`canvas_from_markdown` / `canvas_to_markdown` (outline ⇄ board).
+colour, position or size, and retarget a file/link card with `file`/`subpath`/`url`), `canvas_update_edge`
+(change an edge's label, colour, sides or ends in place), `canvas_remove` (delete ids; attached edges go with a
+node), and `canvas_from_markdown` / `canvas_to_markdown` (outline ⇄ board).
 
 ## Workflow
 
@@ -54,7 +55,8 @@ colour, position or size), `canvas_remove` (delete ids; attached edges go with a
 2. **Create, then grow.** `canvas_create` with the path, then `canvas_add_node` per card. One node per
    call keeps ids and positions honest and reports each result; do not rewrite the JSON by hand.
 3. **Connect by id.** `canvas_add_edge` takes the ids `canvas_add_node` returned. Use `label` for the
-   relationship ("blocks", "depends on", "next"); the label is what makes a board readable.
+   relationship ("blocks", "depends on", "next"); the label is what makes a board readable. Change it later
+   with `canvas_update_edge` instead of removing and re-adding the line — an edit keeps the edge id.
 4. **Place deliberately, or not at all.** Omit `x`/`y` and the node is placed beside the existing ones —
    the right default. Pass coordinates when the shape matters (a row of phases, a grid of options).
    `canvas_layout` restyles the whole board at the end.
@@ -67,8 +69,9 @@ colour, position or size), `canvas_remove` (delete ids; attached edges go with a
 
 - `text` — Markdown body (`text`). The workhorse: a title card, a step, a comparison cell.
 - `file` — a card that opens a vault note or attachment (`file`, optional `subpath: "#heading"`). Point
-  at real notes instead of copying their text onto the board.
-- `link` — a card that opens a URL (`url`).
+  at real notes instead of copying their text onto the board. Retarget it with `canvas_update_node`
+  (`file`/`subpath`); recreating the card would lose its edges.
+- `link` — a card that opens a URL (`url`). Retarget it with `canvas_update_node` (`url`) for the same reason.
 - `group` — a labelled frame (`label`), optionally with a background image.
 
 Sizes default to Obsidian's own (text 250×60, file/link 400×400, group 600×400). Colours are the preset
@@ -99,7 +102,7 @@ summarise a canvas in a message or append the structure to a note with `obsidian
   directory is reachable.
 - `readOnly` blocks every canvas write with the same message as the document tools; `maxWriteChars`
   applies to the serialized file.
-- An unknown node or edge id is refused before anything is written — the file is unchanged, so read the
+- An unknown node or edge id is refused before anything is written (`canvas_update_edge` included) — the file is unchanged, so read the
   board again instead of retrying with another id. A refusal is the answer; do not look for another write
   path.
 - A malformed canvas is reported with the index of the offending node or edge; fix that entry, not the

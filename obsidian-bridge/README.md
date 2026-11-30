@@ -289,7 +289,7 @@ The installer prints the ready-to-paste `mcpServers` block, copies only the `obs
 (or 23.4+). `--dry-run`, `--ref`, `--version`, `--dir`, `--force`, `--skills-dir` and `--uninstall` are listed in
 `--help`.
 
-**The script installs the release it belongs to (0.29.27).** A copy fetched from a tag URL carries that tag's version and
+**The script installs the release it belongs to (0.30.27).** A copy fetched from a tag URL carries that tag's version and
 builds it, so the bundle, `version` and `ref` in `install.json` all describe the installer that was read — not whatever
 `main` happens to be now. The `main` URL installs the latest release; `--version <x.y.z>` moves between releases, and
 `--ref <branch>` builds a branch. An explicit `--version`/`--ref` wins over checkout autodetection, and `--source`
@@ -367,7 +367,8 @@ If the path is not configured, nothing is indexed and every tool answers with an
 | `canvas_create` | A new `.canvas`, optionally with nodes and edges; refuses an existing file without `overwrite`. |
 | `canvas_add_node` | A `text`, `file`, `link` or `group` card; without `x`/`y` it is placed beside the others. |
 | `canvas_add_edge` | Connects two node ids, with an optional label, sides and arrow ends; a duplicate is refused with its id. |
-| `canvas_update_node` | Changes one node's text, label, colour, position or size. |
+| `canvas_update_node` | Changes one node's text, label, colour, position or size, and retargets a file/link card (`file`/`subpath`, `url`) without losing its edges. |
+| `canvas_update_edge` | Changes an edge's label, colour, sides or ends in place, keeping its id and endpoints (0.30.27). |
 | `canvas_remove` | Removes nodes and/or edges; a node takes its edges with it and the result lists them. An unknown node or edge id refuses the call before writing (0.29.27). |
 | `canvas_layout` | Repositions every node as `grid`, `roadmap` or `hub`. |
 | `canvas_from_markdown` | Turns a Markdown outline (or a vault note) into a canvas. |

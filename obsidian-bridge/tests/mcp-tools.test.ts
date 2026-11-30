@@ -61,6 +61,7 @@ describe("tool catalogue", () => {
       "canvas_add_node",
       "canvas_add_edge",
       "canvas_update_node",
+      "canvas_update_edge",
       "canvas_remove",
       "canvas_layout",
       "canvas_from_markdown",

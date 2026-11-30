@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.29.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.30.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,12 @@ Compatible.
 
 ## Release notes
 
+- **0.30.27** — **Canvas edges and card targets are editable.** New `canvas_update_edge` changes an edge's label,
+  colour, sides and ends in place, keeping its id (before this, the only way was remove + add, which produced a new id and
+  broke anything that referred to the old one). `canvas_update_node` accepts `file`, `subpath` and `url`, so a file or
+  link card can be retargeted without deleting it; its id and every attached edge survive. Wrong-kind arguments (a `url`
+  on a file card, a `file` on a text card) are refused, as are an empty `file`/`url` and a `subpath` without `#`. The
+  canvas skill documents both paths.
 - **0.29.27** — **Canvas guards after the live run.** `canvas_remove` now refuses an edge id that is not in the file
   (it used to report it as removed) and refuses the whole call when any node or edge id is unknown, leaving the file
   untouched. A note path such as `Notes/Plan.md` is refused as "not a canvas file" instead of being extended to a

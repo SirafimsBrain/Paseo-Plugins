@@ -2,6 +2,24 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.30.27 — Canvas edge editing and card retargeting (2026-11-30)
+
+Feature release (0.29.27 → 0.30.27). The catalogue grows to 42 tools with `canvas_update_edge`; `canvas_update_node`
+gains three optional inputs. No settings key, RPC shape or existing input changes.
+
+- `canvas_update_edge` edits one existing edge by id: `label`, `color`, `from_side`/`to_side`, `from_end`/`to_end`. Only
+  the fields passed change; an empty string clears an optional one; an unknown id, an empty patch or an invalid side/end
+  is refused before writing. The edge keeps its id and endpoints, so references to it stay valid — remove + add used to
+  produce a new id.
+- `canvas_update_node` now accepts `file` and `subpath` on a file node and `url` on a link node, without deleting and
+  recreating the card: the node id and its edges survive. Wrong-kind arguments are refused with the node's actual type;
+  `file`/`url` cannot be empty; `subpath` must start with `#` and an empty string clears it.
+- The `obsidian-canvas` skill documents both flows (edit the relationship, retarget the card); the task-first opening from
+  0.29.27 is unchanged.
+- Linux first: verified on Linux (Node 24.20.0). macOS and Windows remain development-in-perspective.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 57 files, 498 tests passed.
+
 ## Plugin 0.29.27 — Canvas path and removal guards (2026-11-30)
 
 Patch release (0.29.26 → 0.29.27). Tool names, input schemas, settings keys and RPC shapes are unchanged; three

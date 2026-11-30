@@ -538,7 +538,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2491,6 +2491,35 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
 
+### 0.30.27 — edit edges and retarget cards without losing them
+
+Feature release (0.29.27 → 0.30.27). The Canvas surface gains an eleventh tool and a way to change what a card points
+at; both close the last usability gap from the live Canvas run (report D3). No settings key, RPC shape or existing input
+field changes.
+
+**`canvas_update_edge`.** Changes one edge by id: `label`, `color`, `from_side`/`to_side`, `from_end`/`to_end`. Only the
+fields passed change; an empty string removes an optional one, a patch with none of them is refused with
+`nothing to update`, an unknown id is refused with `… is not an edge of <path>`, and the stored edge is validated with the
+same `validateCanvas` as every other write. Endpoints are deliberately **not** updatable here: an edge is a relationship
+between two ids, and re-pointing it would silently mean "remove this line and draw another" without saying so. The edge
+keeps its id, which mattered because the only previous way to change a label or colour was `canvas_remove` +
+`canvas_add_edge`, producing a new id.
+
+**Retargeting a file or link card.** `canvas_update_node` now accepts `file`, `subpath` and `url`. `file` and `subpath`
+belong to a file node, `url` to a link node; the wrong kind is refused with the kind it actually is, so a text card cannot
+be turned into a file card by a stray argument. `file` and `url` cannot be empty (remove the node instead), `subpath`
+accepts `#heading`/`#^block` and an empty string clears it. The node keeps its id and every edge attached to it, which is
+the whole point: remove + add dropped the edges. The general `nothing to update` message now lists the new fields.
+
+**Skill.** `obsidian-canvas` documents both: change a relationship with `canvas_update_edge` rather than re-adding the
+line, and retarget a file/link card with `canvas_update_node` rather than recreating it. The task-first opening from
+0.29.27 is unchanged.
+
+Tests: `tests/canvas.test.ts` — an edge's label/colour/sides/ends updated in place with the id kept, optional fields
+cleared, unknown id / empty patch / invalid side refused with the file unchanged; file and link cards retargeted while
+their two edges and ids survive, anchors set and cleared, and the wrong-kind, empty-target and malformed-anchor refusals.
+`tests/mcp-tools.test.ts` pins the eleventh name in the catalogue.
+
 ### 0.29.27 — Canvas path and removal guards, and a task-first skill
 
 Patch release (0.29.26 → 0.29.27). No new tool, no input-schema or settings change. Three findings from the live Canvas
@@ -2655,7 +2684,8 @@ Two decisions inside the model matter more than they look:
   new nodes and edges; the array order is z-order, so layout moves `x`/`y` and nothing else.
 
 **`server/canvas/tools.ts`.** The catalogue and the dispatch, wired into `mcp-tools.ts` next to the plan
-tools: `MCP_TOOLS` spreads `CANVAS_TOOLS` (41 tools now), and `dispatchTool` answers any `canvas_*` name
+tools: `MCP_TOOLS` spreads `CANVAS_TOOLS` (41 tools then, 42 since `canvas_update_edge` in 0.30.27), and `dispatchTool`
+answers any `canvas_*` name
 before it opens the index — a canvas write has no reason to create a SQLite file. Both write gates are
 reused, not re-implemented: `resolveInsideVault` (symlink escapes included, via the same helper as the
 document tools) and `writeRefusal(settings, serializeCanvas(canvas).length)` for `readOnly` and

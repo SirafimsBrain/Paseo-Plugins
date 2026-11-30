@@ -131,7 +131,7 @@ export function mcpInstructions(dirs: RoleDirs): string {
     "`<project>/_journal.md` is the change log of the project and is read like a note.\n\n" +
     "Canvases are plain JSON Canvas 1.0 files: `canvas_list` finds one, `canvas_read` returns nodes " +
     "and edges with their ids, `canvas_create`/`canvas_add_node`/`canvas_add_edge` draw, " +
-    "`canvas_update_node`/`canvas_remove` correct, `canvas_layout` arranges, and " +
+    "`canvas_update_node`/`canvas_update_edge`/`canvas_remove` correct, `canvas_layout` arranges, and " +
     "`canvas_from_markdown`/`canvas_to_markdown` move between an outline and a board. Call them only " +
     "when the user asks for a canvas, diagram, mind map or board.\n\n" +
     "Five skills document these workflows in more detail; load the one that matches the task: " +

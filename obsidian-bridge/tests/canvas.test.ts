@@ -223,6 +223,107 @@ describe("canvas tools", () => {
     expect(exported.text).toContain("  - child");
   });
 
+  it("edits an edge in place and keeps its id (0.30.27)", async () => {
+    const created = workspace();
+    const settings = runtimeSettings(created.vault);
+    await dispatchTool("canvas_create", { path: "Boards/EdgeEdit" }, settings);
+    const first = await dispatchTool("canvas_add_node", { path: "Boards/EdgeEdit.canvas", text: "a" }, settings);
+    const second = await dispatchTool("canvas_add_node", { path: "Boards/EdgeEdit.canvas", text: "b" }, settings);
+    const a = (first.structuredContent as { node: { id: string } }).node.id;
+    const b = (second.structuredContent as { node: { id: string } }).node.id;
+    const added = await dispatchTool(
+      "canvas_add_edge",
+      { path: "Boards/EdgeEdit.canvas", from: a, to: b, label: "blocks", color: "3", to_end: "arrow" },
+      settings,
+    );
+    const edgeId = (added.structuredContent as { edge: { id: string } }).edge.id;
+
+    const updated = await dispatchTool(
+      "canvas_update_edge",
+      { path: "Boards/EdgeEdit.canvas", id: edgeId, label: "depends on", color: "", from_side: "right", to_side: "left", to_end: "none" },
+      settings,
+    );
+    expect(updated.isError).toBeUndefined();
+    const edge = (updated.structuredContent as { edge: Record<string, unknown> }).edge;
+    expect(edge).toMatchObject({ id: edgeId, fromNode: a, toNode: b, label: "depends on", fromSide: "right", toSide: "left", toEnd: "none" });
+    expect(edge.color).toBeUndefined();
+    expect(edge.fromEnd).toBeUndefined();
+
+    const cleared = await dispatchTool("canvas_update_edge", { path: "Boards/EdgeEdit.canvas", id: edgeId, label: "" }, settings);
+    expect((cleared.structuredContent as { edge: Record<string, unknown> }).edge.label).toBeUndefined();
+    const stored = (readFile(created, "Boards/EdgeEdit.canvas") as { edges: Array<Record<string, unknown>> }).edges;
+    expect(stored).toHaveLength(1);
+    expect(stored[0].id).toBe(edgeId);
+
+    expect((await dispatchTool("canvas_update_edge", { path: "Boards/EdgeEdit.canvas", id: "deadbeefdeadbeef", label: "x" }, settings)).text).toContain("not an edge");
+    expect((await dispatchTool("canvas_update_edge", { path: "Boards/EdgeEdit.canvas", id: edgeId }, settings)).text).toContain("nothing to update");
+
+    const before = fs.readFileSync(path.join(created.vault, "Boards/EdgeEdit.canvas"), "utf-8");
+    const invalid = await dispatchTool("canvas_update_edge", { path: "Boards/EdgeEdit.canvas", id: edgeId, from_side: "diagonal" }, settings);
+    expect(invalid.isError).toBe(true);
+    expect(fs.readFileSync(path.join(created.vault, "Boards/EdgeEdit.canvas"), "utf-8")).toBe(before);
+  });
+
+  it("retargets file and link nodes without losing their edges (0.30.27)", async () => {
+    const created = workspace({ "Notes/A.md": "# A\n", "Notes/B.md": "# B\n" });
+    const settings = runtimeSettings(created.vault);
+    await dispatchTool("canvas_create", { path: "Boards/Retarget" }, settings);
+    const text = await dispatchTool("canvas_add_node", { path: "Boards/Retarget.canvas", text: "references" }, settings);
+    const file = await dispatchTool(
+      "canvas_add_node",
+      { path: "Boards/Retarget.canvas", type: "file", file: "Notes/A.md", subpath: "#Intro" },
+      settings,
+    );
+    const link = await dispatchTool(
+      "canvas_add_node",
+      { path: "Boards/Retarget.canvas", type: "link", url: "https://a.example" },
+      settings,
+    );
+    const textId = (text.structuredContent as { node: { id: string } }).node.id;
+    const fileId = (file.structuredContent as { node: { id: string } }).node.id;
+    const linkId = (link.structuredContent as { node: { id: string } }).node.id;
+    const toFile = await dispatchTool("canvas_add_edge", { path: "Boards/Retarget.canvas", from: textId, to: fileId, label: "reads" }, settings);
+    const toLink = await dispatchTool("canvas_add_edge", { path: "Boards/Retarget.canvas", from: textId, to: linkId, label: "opens" }, settings);
+    const fileEdge = (toFile.structuredContent as { edge: { id: string } }).edge.id;
+    const linkEdge = (toLink.structuredContent as { edge: { id: string } }).edge.id;
+
+    const movedFile = await dispatchTool(
+      "canvas_update_node",
+      { path: "Boards/Retarget.canvas", id: fileId, file: "Notes/B.md", subpath: "" },
+      settings,
+    );
+    expect(movedFile.isError).toBeUndefined();
+    expect(movedFile.structuredContent).toMatchObject({ node: { id: fileId, type: "file", file: "Notes/B.md" } });
+    expect((movedFile.structuredContent as { node: Record<string, unknown> }).node.subpath).toBeUndefined();
+
+    const anchor = await dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: fileId, subpath: "#Details" }, settings);
+    expect(anchor.structuredContent).toMatchObject({ node: { subpath: "#Details" } });
+
+    const movedLink = await dispatchTool(
+      "canvas_update_node",
+      { path: "Boards/Retarget.canvas", id: linkId, url: "https://b.example/docs" },
+      settings,
+    );
+    expect(movedLink.isError).toBeUndefined();
+    expect(movedLink.structuredContent).toMatchObject({ node: { id: linkId, type: "link", url: "https://b.example/docs" } });
+
+    // The ids and both edges survive the retarget.
+    const read = await dispatchTool("canvas_read", { path: "Boards/Retarget.canvas" }, settings);
+    expect(read.structuredContent).toMatchObject({ node_count: 3, edge_count: 2 });
+    const edges = (read.structuredContent as { edges: Array<{ id: string; fromNode: string; toNode: string }> }).edges;
+    expect(edges.map((entry) => entry.id).sort()).toEqual([fileEdge, linkEdge].sort());
+    expect(edges.every((entry) => entry.fromNode === textId)).toBe(true);
+
+    const updateFile = (extra: Record<string, unknown>) =>
+      dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: fileId, ...extra }, settings);
+    expect((await updateFile({ file: "" })).text).toContain("file cannot be empty");
+    expect((await updateFile({ subpath: "Details" })).text).toContain("must start with '#'");
+    expect((await dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: fileId, url: "https://x.example" }, settings)).text).toContain("url belongs to a link node");
+    expect((await dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: linkId, file: "Notes/A.md" }, settings)).text).toContain("belong to a file node");
+    expect((await dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: textId, file: "Notes/A.md" }, settings)).text).toContain("belong to a file node");
+    expect((await dispatchTool("canvas_update_node", { path: "Boards/Retarget.canvas", id: linkId, url: "" }, settings)).text).toContain("url cannot be empty");
+  });
+
   it("refuses unknown edge ids and leaves the file untouched (0.29.27)", async () => {
     const created = workspace();
     const settings = runtimeSettings(created.vault);

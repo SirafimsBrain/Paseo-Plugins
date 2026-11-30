@@ -328,9 +328,10 @@ export const CANVAS_TOOLS: McpToolDefinition[] = [
     name: "canvas_update_node",
     title: "Edit a canvas node",
     description: canvasPlanned(
-      "Changes one node by id: its text, label, colour, position or size. Only the fields you pass " +
-        "change, and the result returns the stored node. Use it to correct a card or to move it out " +
-        "of the way; `canvas_layout` moves everything at once.",
+      "Changes one node by id: its text, label, colour, position or size, and a file or link node's " +
+        "target (`file`/`subpath`, `url`) without deleting it — the node keeps its id and its edges. " +
+        "Only the fields you pass change, and the result returns the stored node. Use it to correct a " +
+        "card or to move it out of the way; `canvas_layout` moves everything at once.",
     ),
     inputSchema: {
       type: "object",
@@ -339,11 +340,47 @@ export const CANVAS_TOOLS: McpToolDefinition[] = [
         id: { type: "string", description: "Node id from `canvas_read`." },
         text: { type: "string", description: "New text (text nodes)." },
         label: { type: "string", description: "New label (group nodes)." },
+        file: {
+          type: "string",
+          description: "File node: new vault-relative note or attachment path; empty is refused. The node keeps its id and edges.",
+        },
+        subpath: {
+          type: "string",
+          description: "File node: new `#heading` or `#^block` anchor; an empty string clears it.",
+        },
+        url: {
+          type: "string",
+          description: "Link node: new URL; empty is refused. The node keeps its id and edges.",
+        },
         color: { type: "string", description: "New colour; empty string clears it." },
         x: { type: "number", description: "New left position." },
         y: { type: "number", description: "New top position." },
         width: { type: "number", description: "New width." },
         height: { type: "number", description: "New height." },
+      },
+      required: ["path", "id"],
+    },
+  },
+  {
+    name: "canvas_update_edge",
+    title: "Edit a canvas edge",
+    description: canvasPlanned(
+      "Changes one existing edge by id: its `label`, `color`, `from_side`/`to_side` or " +
+        "`from_end`/`to_end`. Only the fields you pass change, an empty string clears the optional " +
+        "ones, and the edge keeps its id and its endpoints — no remove-and-re-add, so nothing that " +
+        "refers to the edge breaks.",
+    ),
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Canvas to edit." },
+        id: { type: "string", description: "Edge id from `canvas_read`." },
+        label: { type: "string", description: "New label; an empty string removes it." },
+        color: { type: "string", description: "New colour (`\"1\"`–`\"6\"` or `\"#rrggbb\"`); an empty string removes it." },
+        from_side: { type: "string", description: "Side the edge leaves: top, right, bottom or left; an empty string clears it." },
+        to_side: { type: "string", description: "Side the edge enters: top, right, bottom or left; an empty string clears it." },
+        from_end: { type: "string", description: "Start endpoint shape: none or arrow; an empty string clears it." },
+        to_end: { type: "string", description: "End endpoint shape: none or arrow; an empty string clears it." },
       },
       required: ["path", "id"],
     },
@@ -598,6 +635,73 @@ export async function dispatchCanvasTool(
       });
     }
 
+    case "canvas_update_edge": {
+      const opened = openCanvas(settings, input.path);
+      if ("error" in opened) return fail(opened.error);
+      const id = asString(input.id)?.trim() ?? "";
+      const existing = opened.canvas.edges.find((edge) => edge.id === id);
+      if (!existing) {
+        return fail(`'${id}' is not an edge of ${opened.relPath}. Use canvas_read to list ids.`);
+      }
+      const updated: CanvasEdge = { ...existing };
+      let changed = false;
+      const label = asString(input.label);
+      if (label !== undefined) {
+        if (label.length === 0) delete updated.label;
+        else updated.label = label;
+        changed = true;
+      }
+      const color = asString(input.color);
+      if (color !== undefined) {
+        if (color.length === 0) delete updated.color;
+        else updated.color = color;
+        changed = true;
+      }
+      const fromSide = asString(input.from_side);
+      if (fromSide !== undefined) {
+        if (fromSide.length === 0) delete updated.fromSide;
+        else updated.fromSide = fromSide as CanvasEdge["fromSide"];
+        changed = true;
+      }
+      const toSide = asString(input.to_side);
+      if (toSide !== undefined) {
+        if (toSide.length === 0) delete updated.toSide;
+        else updated.toSide = toSide as CanvasEdge["toSide"];
+        changed = true;
+      }
+      const fromEnd = asString(input.from_end);
+      if (fromEnd !== undefined) {
+        if (fromEnd.length === 0) delete updated.fromEnd;
+        else updated.fromEnd = fromEnd as CanvasEdge["fromEnd"];
+        changed = true;
+      }
+      const toEnd = asString(input.to_end);
+      if (toEnd !== undefined) {
+        if (toEnd.length === 0) delete updated.toEnd;
+        else updated.toEnd = toEnd as CanvasEdge["toEnd"];
+        changed = true;
+      }
+      if (!changed) {
+        return fail("nothing to update: pass label, color, from_side, to_side, from_end or to_end.");
+      }
+      const canvas: CanvasFile = {
+        ...opened.canvas,
+        edges: opened.canvas.edges.map((edge) => (edge.id === id ? updated : edge)),
+      };
+      const checked = validateCanvas({ nodes: canvas.nodes, edges: canvas.edges });
+      if ("error" in checked) return fail(checked.error);
+      checked.canvas.extra = canvas.extra;
+      const saved = saveCanvas(settings, opened.root, opened.relPath, checked.canvas);
+      if ("error" in saved) return fail(saved.error);
+      return json({
+        text: `Updated edge ${id} in ${opened.relPath}.`,
+        path: opened.relPath,
+        edge: checked.canvas.edges.find((edge) => edge.id === id) ?? updated,
+        nodes: checked.canvas.nodes.length,
+        edges: checked.canvas.edges.length,
+      });
+    }
+
     case "canvas_update_node": {
       const opened = openCanvas(settings, input.path);
       if ("error" in opened) return fail(opened.error);
@@ -611,6 +715,9 @@ export async function dispatchCanvasTool(
       const text = asString(input.text);
       const label = asString(input.label);
       const color = asString(input.color);
+      const file = asString(input.file);
+      const subpath = asString(input.subpath);
+      const url = asString(input.url);
       if (text !== undefined) {
         updated.text = text;
         changed = true;
@@ -624,6 +731,42 @@ export async function dispatchCanvasTool(
         else updated.color = color;
         changed = true;
       }
+      // Retargeting a file or link card without recreating it (0.30.27): the id
+      // and every edge attached to it survive, which remove + add could not do.
+      if ((file !== undefined || subpath !== undefined) && existing.type !== "file") {
+        return fail(`'${id}' is a ${existing.type} node; file and subpath belong to a file node.`);
+      }
+      if (url !== undefined && existing.type !== "link") {
+        return fail(`'${id}' is a ${existing.type} node; a url belongs to a link node.`);
+      }
+      if (file !== undefined) {
+        const target = file.trim();
+        if (target.length === 0) {
+          return fail("file cannot be empty: pass the vault-relative note or attachment path, or remove the node.");
+        }
+        updated.file = target;
+        changed = true;
+      }
+      if (subpath !== undefined) {
+        const anchor = subpath.trim();
+        if (anchor.length === 0) {
+          delete updated.subpath;
+          changed = true;
+        } else if (!anchor.startsWith("#")) {
+          return fail("subpath must start with '#' — a heading ('#Heading') or a block ('#^block').");
+        } else {
+          updated.subpath = anchor;
+          changed = true;
+        }
+      }
+      if (url !== undefined) {
+        const target = url.trim();
+        if (target.length === 0) {
+          return fail("url cannot be empty: pass the address, or remove the node.");
+        }
+        updated.url = target;
+        changed = true;
+      }
       for (const key of ["x", "y", "width", "height"] as const) {
         const value = asNumber(input[key]);
         if (value !== undefined) {
@@ -631,7 +774,9 @@ export async function dispatchCanvasTool(
           changed = true;
         }
       }
-      if (!changed) return fail("nothing to update: pass text, label, color, x, y, width or height.");
+      if (!changed) {
+        return fail("nothing to update: pass text, label, file, subpath, url, color, x, y, width or height.");
+      }
       const canvas: CanvasFile = {
         ...opened.canvas,
         nodes: opened.canvas.nodes.map((node) => (node.id === id ? updated : node)),

@@ -108,7 +108,7 @@ Every runtime key has an `OBSIDIAN_*` environment variable and the environment w
 
 ## What the agent gets
 
-41 tools, all described in `tools/list`. The ones an agent needs first:
+42 tools, all described in `tools/list`. The ones an agent needs first:
 
 | Tool | Purpose |
 | --- | --- |
@@ -119,7 +119,7 @@ Every runtime key has an `OBSIDIAN_*` environment variable and the environment w
 | `obsidian_index` | Rebuilds the index now. |
 | `obsidian_status` | Counts, freshness, write state, vector coverage, memory. |
 | `plan_*` | Planning tree under `planRoot`, with revisions, snapshots and one writer at a time. |
-| `canvas_*` | JSON Canvas boards: `canvas_list`, `canvas_read`, `canvas_create`, `canvas_add_node`, `canvas_add_edge`, `canvas_update_node`, `canvas_remove`, `canvas_layout`, `canvas_from_markdown`, `canvas_to_markdown`. No package is installed for them. |
+| `canvas_*` | JSON Canvas boards: `canvas_list`, `canvas_read`, `canvas_create`, `canvas_add_node`, `canvas_add_edge`, `canvas_update_node`, `canvas_update_edge`, `canvas_remove`, `canvas_layout`, `canvas_from_markdown`, `canvas_to_markdown`. No package is installed for them. |
 
 The contract is stated in the `initialize` instructions and repeated in every description: this is a reference library
 for the user's notes, not an agent's memory, and writes are append-only inside the configured roles.
@@ -186,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/ob
 
 # Pin another release explicitly
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
-  | bash -s -- --version 0.29.27
+  | bash -s -- --version 0.30.27
 
 # Remove the installation and the skills it recorded
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
