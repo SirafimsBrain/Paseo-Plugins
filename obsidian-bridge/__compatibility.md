@@ -2,6 +2,25 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.29.26 — no config for an agent that is not installed (2026-11-30)
+
+Patch release (0.29.25 → 0.29.26). No tool, input, prompt, settings key or RPC shape change.
+
+- OpenCode and Kilo registration now refuses when the agent's config directory does not exist, instead of creating it.
+  The answer is `<Agent> is not installed (<dir> is missing)` — the message Cline and Pi have always returned — and no
+  file or directory is written. The settings row for such an agent shows `not detected on this host — install the agent
+  first` and its *Register* button is dimmed and disabled.
+- A directory the plugin created on an earlier version is not touched: it stays, so the row still reads `detected` and
+  *Remove* is the action that cleans up.
+- Skill currency is unchanged in code: the installed `SKILL.md` is compared byte for byte with the copy in the checkout
+  the plugin runs from, never with the repository. The rule is now documented (`__doc.md` §7) and the *Agent skills*
+  card prints the path being compared against, so a copy that was not refreshed after a plugin update is visible as
+  `outdated` rather than assumed current.
+- Linux first: the refusals were verified on Linux. macOS and Windows remain development-in-perspective; the paths are
+  resolved through `os.homedir()`/XDG, but no run on those platforms was performed.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 57 files, 491 tests passed.
+
 ## Plugin 0.29.25 — registration and skills as explicit actions (2026-11-29)
 
 Feature release (0.28.25 → 0.29.25). No tool, input, prompt or agent-instruction change. The integration

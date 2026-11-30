@@ -186,8 +186,20 @@ export function configStatus(agent: AgentTarget): ConfigMcpStatus {
   };
 }
 
-/** Adds (or refreshes) the entry, preserving every other key. */
+/**
+ * Adds (or refreshes) the entry, preserving every other key.
+ *
+ * Registering into an agent that is not installed used to create the missing
+ * `~/.config/<app>` directory and leave an `opencode.json` behind for a CLI the
+ * user does not have (0.29.26). The row exists for a runtime the machine must
+ * already run, so a missing config directory is a refusal — the same rule Pi and
+ * Cline have always applied — and nothing is created.
+ */
 export function registerConfig(agent: AgentTarget): { ok: boolean; error: string | null } {
+  const dir = agent.configDir();
+  if (!fs.existsSync(dir)) {
+    return { ok: false, error: `${agent.label} is not installed (${dir} is missing)` };
+  }
   const resolved = resolveTarget(agent);
   if (!resolved.ok) return { ok: false, error: resolved.error };
   try {

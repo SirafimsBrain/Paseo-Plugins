@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.29.25**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.29.26**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,13 @@ Compatible.
 
 ## Release notes
 
+- **0.29.26** — **No config for an agent that is not installed.** Pressing *Register* on OpenCode or Kilo used to
+  create `~/.config/opencode` / `~/.config/kilo` and write an entry for a CLI the host did not have. Both now refuse with
+  `<Agent> is not installed (<dir> is missing)`, like Cline and Pi already did, and the settings row renders its button
+  dimmed and disabled while the agent is `not detected`. Skill currency is unchanged in behaviour — a copy is compared
+  byte for byte with the `SKILL.md` of the checkout this plugin runs from, never with GitHub — but it is now documented
+  in `__doc.md` §7, shown in the *Agent skills* card as the path being compared against, and covered by a test that
+  replaces the checkout's file and expects the installed copy to turn stale.
 - **0.29.25** — **Registration is an action, not a setting.** The declarative integration switches are gone: the
   settings screen now has an *Agent MCP registration* card with one row per agent (OpenCode, Kilo, Cline, Pi) and an
   *Agent skills* card with one row per skills root, each with its own **Register / Re-register** (or

@@ -321,12 +321,15 @@ export interface SkillVerifyResult {
  * Verifies every installed copy of every shipped skill against the checkout and
  * repairs what drifted.
  *
- * This is the currency check the plugin runs on load, after a settings change
- * and on a timer: a skill directory can be edited, replaced or removed by hand,
- * by another plugin, or left behind by an update, and an agent then works from
- * stale instructions without anyone noticing. `~/.agents/skills` always exists
- * on a configured machine and is checked first; a root that does not exist is
- * skipped, never created.
+ * Currency is a byte comparison with `skills/<name>/SKILL.md` in the checkout
+ * this process runs from (`resolveSkillSource`), never with the repository: an
+ * installed copy is current exactly while it equals the text of the version that
+ * is installed on this machine. A plugin update replaces those files, so every
+ * copy becomes stale and its row offers Update; a skill changed only in GitHub
+ * leaves the copy current until that update arrives, which is correct — the copy
+ * still matches the code the agents are talking to. Nothing runs this check on a
+ * timer or on load (0.29.25): the settings row's Install/Update button calls it.
+ * A root that does not exist is skipped, never created.
  */
 export function verifyAgentSkill(roots: readonly SkillRoot[] = skillRoots()): SkillVerifyResult {
   const checked: string[] = [];

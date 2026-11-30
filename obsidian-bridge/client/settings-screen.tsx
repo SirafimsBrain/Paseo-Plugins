@@ -33,7 +33,7 @@ import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-t
  */
 function configRowStatus(row: AgentIntegrationStatus["configs"][number]): string {
   if (row.error) return `error — ${row.error}`;
-  if (!row.detected) return "not detected on this host";
+  if (!row.detected) return "not detected on this host — install the agent first";
   if (row.installed) return row.upToDate ? "registered · current" : "registered · outdated — press Update";
   return "config detected · not registered";
 }
@@ -627,6 +627,10 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
           ) : null}
           {integration?.configs.map((row) => {
             const busy = busyRow === `mcp:${row.id}`;
+            // A row whose config directory is missing cannot be registered: the
+            // server refuses rather than creating the directory (0.29.26), so the
+            // button is inert instead of offering a press that can only fail.
+            const unavailable = !row.detected;
             return (
               <View key={row.id} style={styles.row}>
                 <View style={styles.rowInfo}>
@@ -640,10 +644,22 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
                 <View style={styles.rowActions}>
                   <Pressable
                     onPress={() => void configureMcp(row.id, "register")}
-                    disabled={busy}
-                    style={[styles.rowButton, { borderColor: accent, opacity: busy ? 0.5 : 1 }]}
+                    disabled={busy || unavailable}
+                    style={[
+                      styles.rowButton,
+                      {
+                        borderColor: unavailable ? fgMuted : accent,
+                        opacity: busy ? 0.5 : unavailable ? 0.35 : 1,
+                      },
+                    ]}
                   >
-                    <Text style={{ color: accent, fontSize: font(11), ...uiFontStyle }}>
+                    <Text
+                      style={{
+                        color: unavailable ? fgMuted : accent,
+                        fontSize: font(11),
+                        ...uiFontStyle,
+                      }}
+                    >
                       {row.installed ? (row.upToDate ? "Update" : "Re-register") : "Register"}
                     </Text>
                   </Pressable>
@@ -717,6 +733,11 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
                 </View>
               );
             })}
+          {integration?.skillSource ? (
+            <Text style={{ color: fgMuted, fontSize: font(10), ...uiFontStyle }} numberOfLines={3}>
+              {`Compared against ${integration.skillSource} — the SKILL.md in the installed checkout, not the repository. A plugin update replaces it, and the row then reads outdated until you press Update.`}
+            </Text>
+          ) : null}
           {integration && integration.skills.every((row) => !row.detected) ? (
             <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }}>
               No agent skills directory found on this machine. Install an agent, or create one of the

@@ -150,6 +150,38 @@ describe("agent skill", () => {
     expect(labels[0]).toContain(".agents/skills");
   });
 
+  it("stays current only while the copy matches the installed checkout", () => {
+    // A checkout shaped like an installed plugin, recorded in the daemon config
+    // exactly the way `paseo plugin update` leaves it.
+    const checkout = path.join(home, "checkout");
+    for (const name of SKILL_NAMES) {
+      const file = path.join(checkout, "skills", name, "SKILL.md");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `# ${name}\n\nv1\n`, "utf-8");
+    }
+    fs.writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({ plugins: { "obsidian-bridge": { path: checkout } } }),
+      "utf-8",
+    );
+
+    const shared = skillRootById("shared")!;
+    makeRoot(shared.dir);
+    expect(resolveSkillSource()).toBe(path.join(checkout, "skills", SKILL_NAME, "SKILL.md"));
+    expect(installSkillRoot(shared).ok).toBe(true);
+    expect(skillRootStatuses().find((row) => row.id === "shared")?.upToDate).toBe(true);
+
+    // A plugin update replaces the checkout's skill: the copy is no longer current
+    // even though nothing touched the installed file, and only that skill is stale.
+    fs.writeFileSync(path.join(checkout, "skills", SKILL_NAME, "SKILL.md"), "# newer\n", "utf-8");
+    expect(skillRootStatuses().find((row) => row.id === "shared")?.upToDate).toBe(false);
+    expect(agentSkillStatus().stale).toEqual([path.join(shared.dir, SKILL_NAME, "SKILL.md")]);
+    expect(installSkillRoot(shared).targets).toEqual([
+      path.join(shared.dir, SKILL_NAME, "SKILL.md"),
+    ]);
+    expect(skillRootStatuses().find((row) => row.id === "shared")?.upToDate).toBe(true);
+  });
+
   it("reports a per-root status list for the settings screen", () => {
     const [shared, opencode] = roots();
     makeRoot(shared);

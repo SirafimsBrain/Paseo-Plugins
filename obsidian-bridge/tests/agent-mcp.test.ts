@@ -94,6 +94,22 @@ describe("agent MCP registry", () => {
     expect(statuses.cline?.installed).toBe(true);
   });
 
+  it("refuses every agent that is not installed and creates nothing", () => {
+    for (const id of ["opencode", "kilo", "cline", "pi"] as const) {
+      const target = agentMcpTarget(id)!;
+      const result = target.register();
+      expect(result.ok, id).toBe(false);
+      expect(result.error, id).toMatch(/is not installed/);
+      expect(target.status().detected, id).toBe(false);
+      expect(target.status().installed, id).toBe(false);
+    }
+    // No config directory and no config file was invented for any of them.
+    expect(fs.existsSync(path.join(home, "xdg"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".config"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".cline"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".pi"))).toBe(false);
+  });
+
   it("reports a missing agent instead of creating its directory", () => {
     const pi = agentMcpTarget("pi")!;
     const result = pi.register();

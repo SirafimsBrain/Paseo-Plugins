@@ -328,7 +328,10 @@ A third, non-hook path covers providers Paseo cannot inject into: `server/openco
 that is not plain JSON. `server/cline-mcp.ts` writes Cline's `transport` shape into
 `~/.cline/data/settings/cline_mcp_settings.json`, and `server/pi-mcp.ts` writes the standard flat `mcpServers` entry into
 `<agent-dir>/mcp.json` — `~/.pi/agent/mcp.json` unless `PI_CODING_AGENT_DIR` moves the agent directory. Only a config
-directory that already exists is written, and only when the user presses that agent's *Register* button (0.29.25).
+directory that already exists is written, and only when the user presses that agent's *Register* button (0.29.25). A
+missing config directory is a refusal in all four writers (0.29.26): OpenCode and Kilo used to create
+`~/.config/opencode` / `~/.config/kilo` for a CLI that was not installed, and the row's button is now dimmed and inert
+while `detected` is false.
 `server/agent-mcp.ts` maps a row id (`opencode`, `kilo`, `cline`, `pi`) to its status reader and writer; the
 `obsidian-bridge.configure-agent-mcp` RPC performs one register or remove and answers the new state. No entry is removed
 on plugin shutdown, because an update would otherwise take the namespace away from a live session.
@@ -409,7 +412,26 @@ Each answer carries the complete `obsidian-bridge.agent-integration` snapshot, s
 second request. `Install` writes missing or stale copies and leaves current ones alone; `Update` is the same call on a
 root whose copy has drifted; `Remove` deletes the plugin's copies from that root only, using the name/marker test of
 `removeAgentSkill`. A root that does not exist is refused rather than created, and no code path installs anything the
-user did not press.
+user did not press. An agent whose config directory is missing gets the same answer from its MCP row (0.29.26):
+`registerConfig` refuses with `<Agent> is not installed (<dir> is missing)` and writes nothing, and the screen disables
+the *Register* button on every row whose status is `not detected` so the refusal is visible before the press.
+
+**How skill currency is decided (0.29.26 review).** `skillStatuses()` / `skillRootStatuses()` compare each installed
+`<root>/<name>/SKILL.md` byte for byte with `resolveSkillSource(name)` — the `skills/<name>/SKILL.md` of the checkout
+this process runs from, resolved through `$PASEO_HOME/config.json` → `plugins.obsidian-bridge.path`, then the directory
+of the bundled module, then `$PASEO_HOME/plugins/obsidian-bridge/skills`. The GitHub repository is never consulted, so
+there is no network call and no rate limit in a settings refresh. Consequences, both intended:
+
+- A skill changed on `main` but not yet delivered by `paseo plugin update` / `git pull` leaves the installed copy
+  **current**: it still matches the code the agents are actually talking to, and calling it outdated would push the user
+  to install text for a version the plugin is not running.
+- The update itself replaces the checkout's `SKILL.md`, which flips every installed copy to `outdated` on the next
+  status read; **Update** then rewrites exactly the files whose bytes differ (`verifyAgentSkill`), never the current
+  ones.
+- A source that cannot be found yields `upToDate: null`, and a root is only `upToDate` when every shipped skill reports
+  `true`, so a checkout without its skills can never certify a copy.
+- The *Agent skills* card prints `skillSource`, the exact file being compared against, so the reference is visible
+  instead of implied.
 
 `README.md`'s "First run" is the only configuration entry point: a Paseo settings screen, no side-channel HTTP server.
 That choice is deliberate (20 keys, all simple), and it matches `bunny-search`/`memory-flash`. The settings schema
@@ -516,7 +538,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2468,6 +2490,27 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 `toFtsQuery(..., "AND")` and `searchChunks` operators directly. `tests/installer.test.ts` — a recorded root survives an
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
+
+### 0.29.26 — no config for an agent that is not installed, and a stated skill-currency rule
+
+**The gap.** `registerConfig` (OpenCode, Kilo) created the agent's config directory with `mkdir -p` before writing, so
+pressing *Register* on a host without OpenCode or Kilo left a `~/.config/opencode/opencode.json` behind and the screen
+then reported the agent as `detected` — an entry for a CLI the user does not have. Pi and Cline had always refused;
+OpenCode and Kilo now do too, with the same message shape (`<Agent> is not installed (<dir> is missing)`). The settings
+row also stops offering the press: a `not detected` row renders its *Register* button dimmed and disabled, and its status
+line reads `not detected on this host — install the agent first`.
+
+**Skill currency, written down.** The status comparison was already against the local checkout, never GitHub, which is
+what makes it cheap and correct; the review that produced this release found the behaviour undocumented and untested.
+The rule is now in §7, the *Agent skills* card prints the source path it compares against, and
+`tests/agent-skill.test.ts` covers the transition: a copy installed from a checkout is current, replacing the checkout's
+`SKILL.md` (what a plugin update does) makes exactly that copy stale, and Install rewrites only it.
+
+Also fixes a stale docstring: `verifyAgentSkill` claimed to run on load and on a timer, which stopped being true in
+0.29.25.
+
+Tests: `tests/agent-mcp.test.ts` (every one of the four agents refuses when its config directory is missing, and no
+`~/.config`, `~/.cline` or `~/.pi` is created); `tests/agent-skill.test.ts` (currency follows the installed checkout).
 
 ### 0.29.25 — registration as an action, not a setting
 

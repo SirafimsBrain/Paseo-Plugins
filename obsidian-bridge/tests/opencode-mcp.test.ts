@@ -57,6 +57,8 @@ afterEach(() => {
 
 describe("agent config registration", () => {
   it("creates the entry and reports it as installed", () => {
+    // The agent is installed: its config directory exists before the press.
+    fs.mkdirSync(path.join(root, "opencode"), { recursive: true });
     expect(registerConfig(opencode).ok).toBe(true);
     const file = path.join(root, "opencode", "opencode.json");
     const document = JSON.parse(fs.readFileSync(file, "utf-8"));
@@ -67,6 +69,14 @@ describe("agent config registration", () => {
     expect(document.mcp[CONFIG_MCP_SERVER_NAME].command[0]).toMatch(/node$/);
     const status = configStatus(opencode);
     expect(status).toMatchObject({ installed: true, upToDate: true, detected: true });
+  });
+
+  it("refuses an agent that is not installed and creates nothing", () => {
+    const result = registerConfig(opencode);
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/OpenCode is not installed/);
+    expect(fs.existsSync(path.join(root, "opencode"))).toBe(false);
+    expect(configStatus(opencode).detected).toBe(false);
   });
 
   it("preserves foreign keys and foreign servers", () => {

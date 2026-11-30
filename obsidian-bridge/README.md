@@ -79,8 +79,9 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
   The settings screen lists every skills root that exists on this machine (`~/.agents/skills` first, then OpenCode,
   Cline, Kilo, Kimi, Qwen, Codex, Claude Code, Pi) and gives each row its own *Install / Update* and *Remove* buttons
   (0.29.25). Install writes the missing copies and leaves a current one alone, Update repairs a drifted copy, and Remove
-  deletes the plugin's copies from that root only. Nothing is installed automatically, so a removal is not undone by a
-  later pass. The same screen shows the state of every agent config entry and skill row, so "is it installed correctly?"
+  deletes the plugin's copies from that root only. A copy is called current only while it matches the `SKILL.md` in the
+  installed checkout — the card prints that path — so a plugin update turns it outdated until *Update* is pressed;
+  GitHub is never contacted. Nothing is installed automatically, so a removal is not undone by a later pass. The same screen shows the state of every agent config entry and skill row, so "is it installed correctly?"
   is a visible answer rather than a guess, and one *Remove agent integration* action deletes all of it again — config
   entries, skill directories and the saved MCP server of existing agents — recognising what an older name left behind by
   the launch path and the file marker. The official Obsidian skills (Obsidian Flavored Markdown, Bases, JSON Canvas, Obsidian CLI) are a separate,
@@ -102,7 +103,9 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
   server from the session payload, so its entry goes into `~/.cline/data/settings/cline_mcp_settings.json`; Pi reads
   user-level servers from `~/.pi/agent/mcp.json`. Each agent has its own row with *Register / Update* and *Remove*
   buttons (0.29.25), so registering one config does not write into another, and removing one leaves the others alone.
-  The entries survive the idle-runtime release and plugin updates; nothing writes them back after a removal.
+  Only an agent that is actually installed is written (0.29.26): a row whose config directory is missing is reported as
+  `not detected`, its button is disabled, and the writer refuses rather than creating the directory. The entries survive
+  the idle-runtime release and plugin updates; nothing writes them back after a removal.
 - **Optional Obsidian enrichment.** With the Local REST API plugin, Obsidian's own fuzzy search joins retrieval, its
   metadata cache becomes the authoritative link source, vault events supplement the file watcher, and the panel can open
   a note in the app. Off or unavailable leaves everything else unchanged.
@@ -286,7 +289,7 @@ The installer prints the ready-to-paste `mcpServers` block, copies only the `obs
 (or 23.4+). `--dry-run`, `--ref`, `--version`, `--dir`, `--force`, `--skills-dir` and `--uninstall` are listed in
 `--help`.
 
-**The script installs the release it belongs to (0.29.25).** A copy fetched from a tag URL carries that tag's version and
+**The script installs the release it belongs to (0.29.26).** A copy fetched from a tag URL carries that tag's version and
 builds it, so the bundle, `version` and `ref` in `install.json` all describe the installer that was read — not whatever
 `main` happens to be now. The `main` URL installs the latest release; `--version <x.y.z>` moves between releases, and
 `--ref <branch>` builds a branch. An explicit `--version`/`--ref` wins over checkout autodetection, and `--source`
@@ -324,7 +327,8 @@ tools, boundaries, planning, write semantics — is identical.
 5. Open **Obsidian Bridge** in the sidebar to see the index status, the role map and search the vault.
 6. In the **Agent MCP registration** and **Agent skills** cards, press *Register* or *Install* for each agent you want
    to serve (0.29.25). Nothing is written into an agent's config or skills directory until you do, so an agent you
-   leave alone is never touched.
+   leave alone is never touched. Rows for agents that are not installed on this machine are dimmed and refuse
+   registration (0.29.26).
 
 If the path is not configured, nothing is indexed and every tool answers with an instruction to configure it.
 
