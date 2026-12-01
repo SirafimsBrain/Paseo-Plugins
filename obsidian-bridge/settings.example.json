@@ -2,6 +2,28 @@
   "writtenBy": "obsidian-bridge",
   "values": {
     "vaultPath": "",
-    "semanticSearch": false
+    "inboxDir": "Inbox",
+    "outDir": "Documentation",
+    "rawDir": "raw",
+    "planRoot": "Projects",
+    "allowedExtensions": ".md",
+    "indexingEnabled": true,
+    "includeFolders": "",
+    "excludeGlobs": ".obsidian/**, .trash/**, .git/**, .smart-env/**",
+    "ftsStemming": false,
+    "reconcileMinutes": 10,
+    "indexRefreshSeconds": 15,
+    "maxResults": 10,
+    "searchBudgetChars": 8000,
+    "snippetChars": 600,
+    "readOnly": false,
+    "maxWriteChars": 200000,
+    "semanticSearch": false,
+    "embeddingModel": "Xenova/multilingual-e5-small",
+    "embeddingDtype": "q8",
+    "embeddingIdleMinutes": 10,
+    "obsidianApiEnabled": false,
+    "obsidianApiUrl": "https://127.0.0.1:27124",
+    "obsidianApiKey": ""
   }
 }

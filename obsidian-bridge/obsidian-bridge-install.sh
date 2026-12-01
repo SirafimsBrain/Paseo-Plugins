@@ -13,19 +13,21 @@ set -euo pipefail
 REPO="${OBSIDIAN_BRIDGE_REPO:-SirafimsBrain/Paseo-Plugins}"
 PLUGIN_SUBDIR="obsidian-bridge"
 
-# The release this script belongs to (0.30.27).
+# The release this script belongs to (0.31.27).
 #
 # `curl … | bash` from a tag URL fetches this file at that tag, so the version
 # here is the tag the caller asked for. The default source is therefore that
 # tag, not `main`: the build, `install.json`'s `version` and `ref` all describe
 # the release whose installer was run, however much `main` has moved since.
 # The release workflow refuses to publish a tag that disagrees with this value.
-SCRIPT_VERSION="0.30.27"
+SCRIPT_VERSION="0.31.27"
 
 DEFAULT_HOME="${HOME}/.agents/obsidian-bridge-mcp"
 SKILL_CORE="obsidian-bridge obsidian-canvas"
 SKILL_PLANNING="obsidian-planning-create obsidian-planning-execute obsidian-planning-review"
 SKILL_MARKER="installed-by: obsidian-bridge"
+REGISTER_SCRIPT="obsidian-bridge-register-mcp.sh"
+BIN_LINK_NAME="obsidian-bridge-register-mcp"
 # These were installed by 0.23.x–0.24.x. They are not deleted by a normal
 # uninstall because another plugin or the user may own a directory with the
 # same generic name; --force removes them explicitly.
@@ -43,6 +45,9 @@ with_planning_skills=0
 planning_explicit=0
 skills_dir="${HOME}/.agents/skills"
 skills_dir_explicit=0
+bin_dir="${OBSIDIAN_BRIDGE_BIN_DIR:-${HOME}/.local/bin}"
+bin_dir_explicit=0
+with_bin_link=1
 source_arg=""
 uninstall=0
 dry_run=0
@@ -63,12 +68,16 @@ Options:
                         else ~/.agents/obsidian-bridge-mcp).
   --vault <path>        Vault root to write into settings.json. A relative path
                         is resolved against the home directory by the server.
-  --no-skills           Do not install the `obsidian-bridge` Agent Skill.
+  --no-skills           Do not install the `obsidian-bridge` and `obsidian-canvas`
+                        Agent Skills.
   --with-planning-skills
                         Also install the three `obsidian-planning-*` skills.
-  --no-planning-skills  Install only `obsidian-bridge`; planning skills already
+  --no-planning-skills  Install only the two core skills; planning skills already
                         on disk are left alone and are no longer recorded.
   --skills-dir <path>   Skills root (default ~/.agents/skills).
+  --bin-dir <path>      Directory for the obsidian-bridge-register-mcp symlink
+                        (default ~/.local/bin, or $OBSIDIAN_BRIDGE_BIN_DIR).
+  --no-bin-link         Do not create the registration-command symlink.
   --source <path>       Build from a local checkout instead of downloading.
                         Cannot be combined with --ref or --version.
   --uninstall           Remove the installation and the skills it recorded.
@@ -81,10 +90,13 @@ Options:
 Environment:
   OBSIDIAN_BRIDGE_HOME  Install directory, same as --dir. `~` is accepted.
   OBSIDIAN_BRIDGE_REPO  owner/repo on GitHub (default SirafimsBrain/Paseo-Plugins).
+  OBSIDIAN_BRIDGE_BIN_DIR  Symlink directory, same as --bin-dir.
 
 The standalone server is lexical + graph: it does not build embeddings, so
 semantic search is a Paseo-plugin feature. After installing, point your MCP
-client at <dir>/dist/mcp-server.js; the script prints the exact block.
+client at <dir>/dist/mcp-server.js; the script prints the exact block. The
+linked `obsidian-bridge-register-mcp` command registers that server directly
+in OpenCode, Kilo, Cline or Pi; see AGENT-SETUP.md.
 Requirements: Node.js >= 22.13 (or >= 23.4; node:sqlite with FTS5).
 EOF
 }
@@ -194,6 +206,16 @@ while [ "$#" -gt 0 ]; do
       skills_dir_explicit=1
       shift 2
       ;;
+    --bin-dir)
+      [ "$#" -ge 2 ] || die "--bin-dir needs a value"
+      bin_dir="$2"
+      bin_dir_explicit=1
+      shift 2
+      ;;
+    --no-bin-link)
+      with_bin_link=0
+      shift
+      ;;
     --source)
       [ "$#" -ge 2 ] || die "--source needs a value"
       source_arg="$2"
@@ -244,11 +266,34 @@ if [ "$skills_dir_explicit" = 0 ] && [ -f "$install_dir/install.json" ]; then
 fi
 skills_dir="$(absolute_path "${skills_dir%/}")"
 
+# The symlink directory is recorded as well, so an update that omits --bin-dir
+# refreshes the same link instead of leaving the old one behind.
+if [ "$bin_dir_explicit" = 0 ] && [ -f "$install_dir/install.json" ]; then
+  recorded_bin_dir="$(node -e '
+    try {
+      const doc = require(process.argv[1]);
+      if (typeof doc.binDir === "string") process.stdout.write(doc.binDir);
+    } catch {}
+  ' "$install_dir/install.json" 2>/dev/null || true)"
+  if [ -n "$recorded_bin_dir" ]; then bin_dir="$recorded_bin_dir"; fi
+fi
+bin_dir="$(absolute_path "${bin_dir%/}")"
+
 if [ "$install_dir" = "/" ] || [ -z "$install_dir" ] || contains_path "$install_dir" "$HOME"; then
   die "refusing to use '$install_dir' as the installation directory"
 fi
 if contains_path "$install_dir" "$skills_dir"; then
   die "the installation directory '$install_dir' must not contain the skills directory '$skills_dir'"
+fi
+if [ "$bin_dir" = "/" ] || [ -z "$bin_dir" ]; then
+  die "refusing to use '$bin_dir' as the bin directory"
+fi
+# Check before building anything: a regular file at the link path must never
+# be replaced, and discovering that after installing would leave a partial
+# installation behind.
+if [ "$with_bin_link" = 1 ] && [ "$uninstall" = 0 ] && [ "$dry_run" = 0 ] &&
+  [ -e "$bin_dir/$BIN_LINK_NAME" ] && [ ! -L "$bin_dir/$BIN_LINK_NAME" ]; then
+  die "refusing to replace $bin_dir/$BIN_LINK_NAME: it is not a symlink (use --no-bin-link or --bin-dir)"
 fi
 if [ -n "$vault" ]; then
   vault_abs="$(vault_path "$vault")"
@@ -319,12 +364,32 @@ remove_skills() {
   [ "$removed" = 1 ] || info "no skill directories installed by obsidian-bridge in $skills_dir"
 }
 
+# Removes the registration-command symlink only when it still points at the
+# script in the installation being removed; a link owned by another install is
+# left alone.
+remove_bin_link() {
+  local link="$bin_dir/$BIN_LINK_NAME" target
+  [ -L "$link" ] || return 0
+  target="$(readlink "$link" || true)"
+  if [ "$target" != "$install_dir/$REGISTER_SCRIPT" ]; then
+    info "keeping $link: it points at $target"
+    return 0
+  fi
+  if [ "$dry_run" = 1 ]; then
+    info "would remove $link"
+  else
+    rm -f -- "$link"
+    info "removed $link"
+  fi
+}
+
 do_uninstall() {
   info "Removing the standalone installation in $install_dir"
   if [ ! -f "$install_dir/install.json" ] && [ "$force" != 1 ]; then
     die "'$install_dir' has no install.json; refusing to delete it (use --force if it is a partial install)"
   fi
   remove_skills
+  remove_bin_link
   if [ -d "$install_dir" ]; then
     if [ "$dry_run" = 1 ]; then
       info "would remove $install_dir"
@@ -464,7 +529,7 @@ install_files() {
   fi
   mkdir -p "$install_dir"
   rm -rf -- "$install_dir/dist" "$install_dir/skills"
-  rm -f -- "$install_dir/installed-skills.txt" "$install_dir/install.json"
+  rm -f -- "$install_dir/installed-skills.txt" "$install_dir/install.json" "$install_dir/$REGISTER_SCRIPT"
   cp -R "$work/stage/dist" "$install_dir/dist"
   if [ -d "$source_dir/skills" ]; then cp -R "$source_dir/skills" "$install_dir/skills"; fi
   if [ -f "$source_dir/README.md" ]; then cp "$source_dir/README.md" "$install_dir/README.md"; fi
@@ -474,10 +539,36 @@ install_files() {
   if [ -f "$source_dir/settings.example.json" ]; then
     cp "$source_dir/settings.example.json" "$install_dir/settings.example.json"
   fi
+  if [ -f "$source_dir/$REGISTER_SCRIPT" ]; then
+    cp "$source_dir/$REGISTER_SCRIPT" "$install_dir/$REGISTER_SCRIPT"
+    chmod 755 "$install_dir/$REGISTER_SCRIPT"
+  fi
   printf '{"name":"obsidian-bridge","private":true,"version":"%s"}\n' "$version" >"$install_dir/package.json"
   if [ "$with_skills" = 0 ] && [ -n "$old_skills" ]; then
     printf '%s\n' "$old_skills" >"$install_dir/installed-skills.txt"
   fi
+}
+
+# Makes the registration command callable without knowing the install path.
+# A regular file at the link path is never replaced; an existing symlink is
+# refreshed, so an update that moves the installation repairs the link.
+install_bin_link() {
+  [ "$with_bin_link" = 1 ] || return 0
+  local link="$bin_dir/$BIN_LINK_NAME"
+  if [ ! -f "$install_dir/$REGISTER_SCRIPT" ]; then
+    info "no $REGISTER_SCRIPT in this release; skipping the bin link"
+    return 0
+  fi
+  if [ -e "$link" ] && [ ! -L "$link" ]; then
+    die "refusing to replace $link: it is not a symlink (use --no-bin-link or --bin-dir)"
+  fi
+  if [ "$dry_run" = 1 ]; then
+    info "would link $link -> $install_dir/$REGISTER_SCRIPT"
+    return 0
+  fi
+  mkdir -p "$bin_dir" || die "cannot create $bin_dir"
+  ln -sfn "$install_dir/$REGISTER_SCRIPT" "$link" || die "cannot link $link"
+  info "bin: $link -> $install_dir/$REGISTER_SCRIPT"
 }
 
 # Writes settings.json atomically and always leaves it 0600. A fresh file gets
@@ -559,10 +650,10 @@ install_skills() {
 # install.json is written last: it is both the version marker and the
 # standalone-home marker, so it must not describe a partial installation.
 write_install_json() {
-  node - "$install_dir/install.json" "$install_dir/installed-skills.txt" "$version" "${build_ref:-local}" "$skills_dir" <<'NODE'
+  node - "$install_dir/install.json" "$install_dir/installed-skills.txt" "$version" "${build_ref:-local}" "$skills_dir" "$bin_dir" <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
-const [file, manifest, version, ref, skillsDir] = process.argv.slice(2);
+const [file, manifest, version, ref, skillsDir, binDir] = process.argv.slice(2);
 const skills = fs.existsSync(manifest)
   ? fs.readFileSync(manifest, "utf-8").split("\n").map((name) => name.trim()).filter(Boolean)
   : [];
@@ -572,6 +663,7 @@ const doc = {
   installedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
   semantic: false,
   skillsDir,
+  binDir,
   skills,
 };
 const temp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
@@ -601,6 +693,11 @@ The server resolves its own home from dist/../install.json, so the block needs
 no environment variable. Point it at a vault with --vault <path>, by editing
 $install_dir/settings.json, or with OBSIDIAN_VAULT_PATH.
 
+Register the server directly in an agent (OpenCode, Kilo, Cline, Pi):
+  $BIN_LINK_NAME status
+  $BIN_LINK_NAME register all
+  $BIN_LINK_NAME unregister cline
+
 Read $install_dir/AGENT-SETUP.md for the settings, the tools and troubleshooting.
 EOF
 }
@@ -621,6 +718,7 @@ info "  install directory: $install_dir"
 info "  source:            $source_label"
 info "  semantic search:   lexical + graph only (standalone has no vector builder)"
 info "  skills:            $([ "$with_skills" = 1 ] && echo "$skills_dir" || echo skipped)"
+info "  bin link:          $([ "$with_bin_link" = 1 ] && echo "$bin_dir/$BIN_LINK_NAME" || echo skipped)"
 
 if [ "$uninstall" = 1 ]; then
   do_uninstall
@@ -633,7 +731,7 @@ if [ "$dry_run" = 1 ]; then
   version="$(read_version)"
   check_version
   info "  plugin version:    $version"
-  info "Plan: build the bundle, install into $install_dir, write settings.json, install $([ "$with_skills" = 1 ] && echo "skills into $skills_dir" || echo "no skills")."
+  info "Plan: build the bundle, install into $install_dir, write settings.json, install $([ "$with_skills" = 1 ] && echo "skills into $skills_dir" || echo "no skills"), $([ "$with_bin_link" = 1 ] && echo "link $bin_dir/$BIN_LINK_NAME" || echo "no bin link")."
   exit 0
 fi
 
@@ -651,5 +749,6 @@ build_stage
 install_files
 write_settings
 install_skills
+install_bin_link
 write_install_json
 print_summary

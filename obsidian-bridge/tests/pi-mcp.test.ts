@@ -15,10 +15,14 @@ import { mcpServerCommand } from "../server/mcp-launch";
 let home = "";
 const previousHome = process.env.HOME;
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+const previousPaseoHome = process.env.PASEO_HOME;
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "obb-pi-"));
   process.env.HOME = home;
+  // Ownership checks resolve $PASEO_HOME; without this the real daemon home
+  // makes the prune-by-path test depend on the shell's environment.
+  process.env.PASEO_HOME = path.join(home, ".paseo");
   delete process.env.PI_CODING_AGENT_DIR;
 });
 
@@ -27,6 +31,8 @@ afterEach(() => {
   else process.env.HOME = previousHome;
   if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
   else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+  if (previousPaseoHome === undefined) delete process.env.PASEO_HOME;
+  else process.env.PASEO_HOME = previousPaseoHome;
   fs.rmSync(home, { recursive: true, force: true });
 });
 

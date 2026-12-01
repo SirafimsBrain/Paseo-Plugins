@@ -277,19 +277,19 @@ agent can be pointed at without further instructions:
 | --- | --- |
 | `dist/mcp-server.js` | The stdio server; the only file an MCP client launches. |
 | `settings.json` | `vaultPath`, directory roles and search settings, in the same `writtenBy` format the plugin mirrors. Written `0600` and read on every request. |
-| `settings.example.json` | An empty settings document for the prebuilt archive. |
-| `settings.example.json` | An empty settings document for the prebuilt archive. |
+| `settings.example.json` | A complete settings document with all runtime defaults for the prebuilt archive. |
 | `install.json` | Version, git ref, install time and installed skills. Also how the server recognises its own home. |
 | `installed-skills.txt` | The skills the installer copied; `--uninstall` removes only these marked directories. |
 | `AGENT-SETUP.md` | The agent-facing document: client blocks, settings, the tool list, troubleshooting. |
 | `data/` | Per-vault SQLite indexes. |
 
-The installer prints the ready-to-paste `mcpServers` block, copies only the `obsidian-bridge` Agent Skill by default
-(`--with-planning-skills` adds the three prefixed planning skills, `--no-skills` copies none), and runs on Node 22.13+
-(or 23.4+). `--dry-run`, `--ref`, `--version`, `--dir`, `--force`, `--skills-dir` and `--uninstall` are listed in
-`--help`.
+The installer prints the ready-to-paste `mcpServers` block, copies the `obsidian-bridge` and `obsidian-canvas` skills by
+default (`--with-planning-skills` adds the three prefixed planning skills, `--no-skills` copies none), links the MCP
+registration command into `~/.local/bin`, and runs on Node 22.13+ (or 23.4+). `--dry-run`, `--ref`, `--version`,
+`--dir`, `--force`, `--skills-dir`, `--bin-dir`, `--no-bin-link` and `--uninstall` are listed in `--help`. See
+[`obsidian-bridge/AGENT-SETUP.md`](./obsidian-bridge/AGENT-SETUP.md) for registration rules.
 
-**The script installs the release it belongs to (0.30.27).** A copy fetched from a tag URL carries that tag's version and
+**The script installs the release it belongs to (0.31.27).** A copy fetched from a tag URL carries that tag's version and
 builds it, so the bundle, `version` and `ref` in `install.json` all describe the installer that was read — not whatever
 `main` happens to be now. The `main` URL installs the latest release; `--version <x.y.z>` moves between releases, and
 `--ref <branch>` builds a branch. An explicit `--version`/`--ref` wins over checkout autodetection, and `--source`

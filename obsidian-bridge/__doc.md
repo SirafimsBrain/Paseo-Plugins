@@ -538,7 +538,7 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27)
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 
@@ -2490,6 +2490,45 @@ strict notes exist, an all-weak page says so, and the empty query still lists re
 `toFtsQuery(..., "AND")` and `searchChunks` operators directly. `tests/installer.test.ts` — a recorded root survives an
 update without `--skills-dir`, an explicit one overrides it, and `--uninstall` removes the marked skills from the
 recorded root.
+
+### 0.31.27 — complete standalone defaults and direct registration command
+
+Feature release (0.30.27 → 0.31.27). No settings schema bump, RPC change or new MCP tool: the change is in the
+standalone installer, its settings example, its documentation and its shipped skill. The Paseo plugin's own behaviour is
+unchanged; the four agent writers it already uses are mirrored for standalone installs.
+
+**Settings example.** `obsidian-bridge/settings.example.json` now contains every key that `server/settings-file.ts`
+parses (`RuntimeSettings`, 23 keys) at its default, with the `writtenBy: "obsidian-bridge"` marker. The installer copies
+it into the installation; a user can copy it to `settings.json`, set `vaultPath` and change only what is needed. The
+installer's own `write_settings()` still writes just `vaultPath` and `semanticSearch` into a fresh file — absent keys
+fall back to the same compiled defaults. `semanticSearch` stays `false` in the standalone example (no vector builder in
+a standalone install) even though the plugin schema default is `true`; this is documented rather than "fixed".
+
+**Registration script.** `obsidian-bridge-register-mcp.sh` is installed next to `dist/mcp-server.js` and linked into
+`~/.local/bin` as `obsidian-bridge-register-mcp` (`--bin-dir` / `OBSIDIAN_BRIDGE_BIN_DIR` to move it,
+`--no-bin-link` to skip). Its targets are exactly the four ids in `server/agent-mcp.ts`: OpenCode and Kilo write
+`mcp["obsidian-bridge"]` into their `opencode.json`/`kilo.jsonc` config with the OpenCode v2 entry shape
+(`type: local`, `command: [node, entry]`, `enabled`, `timeout`); Cline writes `mcpServers["obsidian-bridge"]` with a
+stdio `transport` in `~/.cline/data/settings/cline_mcp_settings.json`; Pi writes the plain `mcpServers` shape into
+`$PI_CODING_AGENT_DIR/mcp.json`. Actions: `status`, `register`, `unregister`; target argument: an agent id, several ids,
+or `all` (default). The writer mirrors the plugin's rules: prefer the first parseable config candidate, preserve every
+other key, atomic temp-file + rename with the original mode, refuse a missing runtime directory and never rewrite a
+config file that cannot be parsed (comments in JSONC are a refusal, not a silent strip). The launch entry uses the
+absolute Node binary and `<install>/dist/mcp-server.js`; the script resolves its own real path through the symlink, and
+`OBSIDIAN_BRIDGE_HOME` overrides the installation for multiple installs. `install.json` records `binDir`; `--uninstall`
+removes the symlink only while it points at the removed installation.
+
+**Documentation and skill.** `AGENT-SETUP.md` — not the root `README.md` — now documents the symlink, the four targets,
+the three commands and their guarantees. The shipped `obsidian-bridge` skill gained a "Registering this MCP in your own
+agent" section for all other clients (Claude Code, Codex, Kimi Code, Qwen Code): find the bundle, use the absolute
+stdio block, preserve other servers, reload and verify `obsidian_directories`. Two stale doc numbers were corrected in
+passing: `tools/list` returns 42 tools since `canvas_update_edge` (0.30.27), and the installer copies two core skills by
+default (`obsidian-bridge`, `obsidian-canvas`), not one. A duplicated `settings.example.json` row in the root README was
+removed.
+
+Tests: `tests/mcp-register.test.ts` exercises all four config shapes, status/register/unregister, preservation of other
+servers, the missing-runtime and unparseable-file refusals, and invocation through a symlink; `tests/installer.test.ts`
+checks that uninstall removes only its own bin link.
 
 ### 0.30.27 — edit edges and retarget cards without losing them
 

@@ -154,6 +154,47 @@ $e^{i\pi}+1=0$            inline math;  $$ … $$ for a block
   message and ask how to proceed.
 - Write in the language of the user's request unless they ask otherwise.
 
+## Registering this MCP in your own agent
+
+When the `obsidian_*` tools are missing because this server is not registered in the client you are running, register
+it instead of answering from memory. Under Paseo the plugin normally does this for you; the rules below are for a
+standalone installation.
+
+1. A standalone installation links a dedicated command into `~/.local/bin` for four agents: OpenCode, Kilo, Cline and
+   Pi. Use it rather than editing their config by hand:
+
+   ```bash
+   obsidian-bridge-register-mcp status                 # inspect all four
+   obsidian-bridge-register-mcp register all           # default target
+   obsidian-bridge-register-mcp register cline         # one agent
+   obsidian-bridge-register-mcp unregister opencode    # remove only this server
+   ```
+
+   It writes the entry named `obsidian-bridge` next to whatever is already in `$XDG_CONFIG_HOME/opencode/opencode.json`,
+   `$XDG_CONFIG_HOME/kilo/kilo.jsonc`, `~/.cline/data/settings/cline_mcp_settings.json` or
+   `$PI_CODING_AGENT_DIR/mcp.json` (default `~/.pi/agent/mcp.json`). It refuses a missing runtime directory and never
+   rewrites a config file it cannot parse; reload or restart the agent afterwards.
+
+2. For any other client, add the same stdio server yourself. Find the installation first: the default is
+   `~/.agents/obsidian-bridge-mcp/dist/mcp-server.js`, `OBSIDIAN_BRIDGE_HOME` overrides it, and the file must exist.
+   Use an absolute Node path from `command -v node` and the absolute entry path:
+
+   ```json
+   { "mcpServers": { "obsidian-bridge": { "command": "/path/to/node", "args": ["/path/to/install/dist/mcp-server.js"] } } }
+   ```
+
+   Known config locations: Claude Code `~/.claude.json` or a project `.mcp.json` (`mcpServers`); Codex
+   `~/.codex/config.toml` (`[mcp_servers.obsidian-bridge]` with `command` and `args`); Kimi Code
+   `~/.kimi-code/mcp.json` (`mcpServers`). For a client whose config format you do not know, show this block to the
+   user instead of guessing. Preserve every other server and every other key, write atomically, and do not rewrite a
+   file containing comments unless you can keep them. No `env` block is needed: the server finds its own
+   `settings.json` next to the bundle, where `vaultPath` is configured.
+
+3. Restart or reload the client and verify that `tools/list` contains `obsidian_directories`. If the tools answer that
+   the directory is not configured, the connection works but `vaultPath` is still empty — set it in the installation's
+   `settings.json` or rerun the installer with `--vault <path>`. Remove only the `obsidian-bridge` entry when asked to
+   unregister; leave other MCP servers untouched.
+
 ## References
 
 - The official Obsidian agent skills (Obsidian Flavored Markdown, Bases, JSON Canvas, CLI):

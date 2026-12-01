@@ -2,6 +2,25 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.31.27 — standalone defaults and agent registration command (2026-12-01)
+
+Feature release (0.30.27 → 0.31.27). No new MCP tool, settings schema change or RPC change; the Paseo plugin itself behaves
+as before. The standalone installation gains two operational pieces.
+
+- `settings.example.json` now lists all 23 runtime settings at their defaults, matching `RuntimeSettings` in
+  `shared/settings.ts` / `server/settings-file.ts`. `semanticSearch: false` is the standalone default (no vector builder)
+  and intentionally differs from the plugin schema default `true`.
+- `obsidian-bridge-register-mcp.sh` is installed and linked as `~/.local/bin/obsidian-bridge-register-mcp`. It registers
+  or removes the server in OpenCode, Kilo, Cline and Pi — the same four agents the plugin registers directly — with
+  `status|register|unregister [agent ...|all]`. `--bin-dir` / `OBSIDIAN_BRIDGE_BIN_DIR` relocate the link,
+  `--no-bin-link` skips it, and uninstall removes only a link pointing at the removed installation.
+- Rules and examples live in `AGENT-SETUP.md`; other agents are covered by the registration section added to the
+  `obsidian-bridge` skill. Doc fixes: `tools/list` count 41 → 42, two core skills installed by default, and the duplicated
+  `settings.example.json` row in the root README removed.
+- Linux first: verified on Linux (Node 24.20.0). macOS and Windows remain development-in-perspective.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — suite result recorded in `__status.md`.
+
 ## Plugin 0.30.27 — Canvas edge editing and card retargeting (2026-11-30)
 
 Feature release (0.29.27 → 0.30.27). The catalogue grows to 42 tools with `canvas_update_edge`; `canvas_update_node`

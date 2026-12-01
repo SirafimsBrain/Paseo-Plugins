@@ -142,6 +142,39 @@ describe("standalone installer", () => {
     expect(fs.readFileSync(path.join(dir, "important.txt"), "utf-8")).toBe("keep\n");
   });
 
+  it("removes only its own bin link on uninstall", () => {
+    const home = tempHome();
+    const dir = makeInstall(home);
+    const binDir = path.join(home, ".local", "bin");
+    fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "obsidian-bridge-register-mcp.sh"), "#!/usr/bin/env bash\n", "utf-8");
+    fs.mkdirSync(binDir, { recursive: true });
+    const own = path.join(binDir, "obsidian-bridge-register-mcp");
+    const foreign = path.join(binDir, "other-tool");
+    fs.symlinkSync(path.join(dir, "obsidian-bridge-register-mcp.sh"), own);
+    fs.symlinkSync(path.join(dir, "somewhere-else"), foreign);
+
+    const result = run(["--uninstall"], home);
+    expect(result.status).toBe(0);
+    expect(fs.existsSync(own)).toBe(false);
+    expect(fs.lstatSync(foreign).isSymbolicLink()).toBe(true);
+  });
+
+  it("uses the recorded bin directory and reports it in a dry run", () => {
+    const home = tempHome();
+    const dir = makeInstall(home);
+    const binDir = path.join(home, "custom-bin");
+    fs.writeFileSync(
+      path.join(dir, "install.json"),
+      JSON.stringify({ version: "0.0.0", binDir }) + "\n",
+      "utf-8",
+    );
+    const result = run(["--source", root, "--dry-run"], home);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`bin link:          ${path.join(binDir, "obsidian-bridge-register-mcp")}`);
+    expect(fs.existsSync(binDir)).toBe(false);
+  });
+
   it("records and removes only the skills it installed", () => {
     const home = tempHome();
     const dir = makeInstall(home);

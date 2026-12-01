@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.30.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.31.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -12,8 +12,17 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 Compatible.
 
+**Evidence (0.31.27):** `npm run typecheck` exit 0; `npm test` — 58 files, 508 tests passed (Node 24.20.0, Linux).
+`pi-mcp.test.ts` now isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
+
 ## Release notes
 
+- **0.31.27** — **Standalone defaults and direct agent registration.** `settings.example.json` now carries every runtime
+  setting at its default. The standalone installer installs `obsidian-bridge-register-mcp.sh` and links it into
+  `~/.local/bin`; `status`, `register` and `unregister` manage the server entry in OpenCode, Kilo, Cline and Pi (the same
+  four agents the plugin handles directly), preserving other servers and refusing unparseable config files. Rules are in
+  `AGENT-SETUP.md`; other agents get registration instructions in the `obsidian-bridge` skill. Documentation numbers
+  corrected: 42 tools, two core skills by default, no duplicated README row.
 - **0.30.27** — **Canvas edges and card targets are editable.** New `canvas_update_edge` changes an edge's label,
   colour, sides and ends in place, keeping its id (before this, the only way was remove + add, which produced a new id and
   broke anything that referred to the old one). `canvas_update_node` accepts `file`, `subpath` and `url`, so a file or

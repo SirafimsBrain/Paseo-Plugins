@@ -12,9 +12,11 @@ files. It has no dependency on Paseo: no daemon, no plugin host, no `~/.paseo` d
 | --- | --- |
 | `dist/mcp-server.js` | The stdio MCP server. This is the only file a client launches. |
 | `settings.json` | The settings the server reads: `vaultPath`, directory roles, search limits. |
-| `settings.example.json` | An empty settings document for a prebuilt archive; copy it to `settings.json` and set `vaultPath`. |
-| `install.json` | Install metadata: version, git ref, install time, installed skills. **Do not edit.** |
+| `settings.example.json` | A complete settings document with every runtime key at its default; copy it to `settings.json` and set `vaultPath`. |
+| `install.json` | Install metadata: version, git ref, install time, installed skills, bin directory. **Do not edit.** |
 | `installed-skills.txt` | The skills this installer copied into the skills root; `--uninstall` uses it. |
+| `obsidian-bridge-register-mcp.sh` | Registers the server directly in OpenCode, Kilo, Cline or Pi. Called through the symlink below. |
+| `~/.local/bin/obsidian-bridge-register-mcp` | Symlink to the registration script, created by the installer (see [Register the MCP in an agent](#register-the-mcp-in-an-agent)). |
 | `data/vaults/<hash>/index.db` | The SQLite index of one vault (FTS5). Rebuildable with `obsidian_index`. |
 | `AGENT-SETUP.md` | This document. |
 | `skills/<name>/SKILL.md` | The shipped Agent Skills; only the selected ones are copied into your skills root. |
@@ -44,9 +46,67 @@ shape; only the file that holds it differs. For Pi, `pi mcp add obsidian-bridge 
 writes the same entry; Pi's skill directory is `~/.pi/agent/skills`. A client that only
 supports remote servers needs a stdio-to-HTTP bridge, which this project does not ship.
 
-Verify the connection: `initialize` must answer `serverInfo.name = "obsidian-bridge"`, and `tools/list` must return 41
+For OpenCode, Kilo, Cline and Pi, do **not** hand-edit the file: use the installed registration command described in
+[Register the MCP in an agent](#register-the-mcp-in-an-agent). For any other agent, the shipped `obsidian-bridge` skill
+tells the agent how to add the same stdio block to its own config file.
+
+Verify the connection: `initialize` must answer `serverInfo.name = "obsidian-bridge"`, and `tools/list` must return 42
 tools, the first being `obsidian_directories`. A `tool obsidian_directories failed` answer that says the directory is not
 configured means the client is connected and the vault is missing — see below.
+
+## Register the MCP in an agent
+
+The installer places `obsidian-bridge-register-mcp.sh` in the installation and links it as
+`obsidian-bridge-register-mcp` in `~/.local/bin` (override the directory with `--bin-dir` or
+`OBSIDIAN_BRIDGE_BIN_DIR`; skip the link with `--no-bin-link`). The link resolves to the real script, so it keeps
+working after an update that moves the installation. `~/.local/bin` must be on `PATH` to call the short name.
+For a prebuilt archive, create the link yourself:
+
+```bash
+ln -s /path/to/install/obsidian-bridge-register-mcp.sh ~/.local/bin/obsidian-bridge-register-mcp
+```
+
+The supported agents are exactly the four the Paseo plugin registers directly (`server/agent-mcp.ts`):
+
+| Agent argument | Config file | Entry written |
+| --- | --- | --- |
+| `opencode` | `$XDG_CONFIG_HOME/opencode/opencode.json` (or `opencode.jsonc`) | `mcp["obsidian-bridge"] = { type: "local", command: [node, entry], enabled: true, timeout: 20000 }` |
+| `kilo` | `$XDG_CONFIG_HOME/kilo/kilo.jsonc` (or `kilo.json`) | same shape as OpenCode |
+| `cline` | `~/.cline/data/settings/cline_mcp_settings.json` | `mcpServers["obsidian-bridge"] = { transport: { type: "stdio", command: node, args: [entry] } }` |
+| `pi` | `$PI_CODING_AGENT_DIR/mcp.json`, else `~/.pi/agent/mcp.json` | `mcpServers["obsidian-bridge"] = { command: node, args: [entry] }` |
+
+`XDG_CONFIG_HOME` defaults to `~/.config`; `node` is the absolute Node binary and `entry` is the absolute
+`<install>/dist/mcp-server.js`. No environment block is added to the client configuration.
+
+```bash
+obsidian-bridge-register-mcp status                 # all four agents
+obsidian-bridge-register-mcp status cline           # one agent
+obsidian-bridge-register-mcp register all           # `all` is the default target
+obsidian-bridge-register-mcp register opencode pi   # several agents
+obsidian-bridge-register-mcp unregister cline
+obsidian-bridge-register-mcp unregister all
+```
+
+- `register` adds or refreshes only the `obsidian-bridge` entry; every other server and every other key in the file is
+  preserved, and the write is atomic (temp file + rename, original file mode kept). A config file that cannot be parsed
+  as JSON — for example a JSONC file with comments — is left untouched and reported instead of rewritten.
+- `unregister` removes only that entry, leaving other servers alone; an absent entry is a no-op.
+- `status` prints the resolved config path and whether the entry is installed and current (`upToDate` is false when the
+  entry points at another installation, such as the Paseo plugin's copy).
+- A named agent whose config directory does not exist is an error. With `all`, runtime directories that are missing are
+  skipped and reported, and the remaining agents are still registered. Exit status is non-zero only when something went
+  wrong.
+- Reload or restart the agent after a change: in OpenCode and Pi, `/reload` or a new session; in other clients, restart.
+- The script uses its own real path to find the installation, so the `~/.local/bin` symlink is enough. If you keep
+  several installations and want to target a specific one, set `OBSIDIAN_BRIDGE_HOME` before calling it.
+
+Uninstall removes the symlink only when it still points at the installation being removed; a link owned by another
+installation is left alone. The Paseo plugin's own Register/Remove rows in Settings → Plugins → Obsidian Bridge write
+the same entries for the same four agents but are independent of this script.
+
+For agents outside that list (Claude Code, Codex, Kimi Code, Qwen Code and others), use the shipped `obsidian-bridge`
+Agent Skill: it contains the generic stdio registration rules and the known config locations, so an agent can register
+this installation in its own client without a dedicated script.
 
 ## Point the server at a vault
 
@@ -76,7 +136,10 @@ ignores it as a whole, falling back to the environment and its defaults. The ins
 mode `0600`; a symlink, another owner or a group-writable file is refused.
 
 Absolute paths, `~`, `~/…` and paths relative to the home directory are accepted. The server reads `settings.json` on
-every request, so an edit applies to the next tool call without restarting the MCP client.
+every request, so an edit applies to the next tool call without restarting the MCP client. The shipped
+`settings.example.json` contains **every** runtime key at its default (the same set the Paseo plugin exposes); copy it
+to `settings.json`, set `vaultPath`, and change only what you need. Keys that are absent from the file fall back to the
+same defaults, so the short document written by the installer is still valid.
 
 ### Settings the server reads
 
@@ -94,7 +157,7 @@ every request, so an edit applies to the next tool call without restarting the M
 | `readOnly` | `false` | Refuse every write tool. |
 | `maxResults`, `searchBudgetChars`, `snippetChars` | `10`, `8000`, `600` | Result shape. |
 | `maxWriteChars` | `200000` | Maximum body length for one written document. |
-| `semanticSearch` | `false` in an installer-written file | Use vectors only when the vault already has them. Standalone installs do not build vectors. |
+| `semanticSearch` | `false` standalone, `true` under Paseo | Use vectors only when the vault already has them. Standalone installs do not build vectors, so both `settings.example.json` and the installer use `false`; this is deliberately different from the plugin's schema default. |
 | `embeddingModel`, `embeddingDtype`, `embeddingIdleMinutes` | `Xenova/multilingual-e5-small`, `q8`, `10` | Query-side embedding settings, used only with existing vectors. |
 | `obsidianApiEnabled`, `obsidianApiUrl`, `obsidianApiKey` | `false`, `https://127.0.0.1:27124`, `""` | Optional Local REST API enrichment. |
 
@@ -150,9 +213,9 @@ If you need semantic retrieval, use the Paseo plugin.
 
 ## Skills
 
-The installer copies only the `obsidian-bridge` skill by default. The three planning skills are available with
-`--with-planning-skills` and carry an `obsidian-` prefix, so they cannot overwrite a generic `planning-*` skill owned by
-another plugin:
+The installer copies the two core skills, `obsidian-bridge` and `obsidian-canvas`, by default. The three planning skills
+are available with `--with-planning-skills` and carry an `obsidian-` prefix, so they cannot overwrite a generic
+`planning-*` skill owned by another plugin:
 
 | Skill | Purpose |
 | --- | --- |
@@ -164,6 +227,10 @@ another plugin:
 `--no-skills` skips the copy. `--uninstall` removes only the directories recorded in `installed-skills.txt` whose
 `SKILL.md` carries the installer marker. The legacy generic `planning-*` directories from 0.23.x–0.24.x are left alone
 unless `--force` is passed.
+
+The `obsidian-bridge` skill also carries the rules for registering this MCP server in agents that have no dedicated
+registration script (Claude Code, Codex, Kimi Code, Qwen Code and others), so an installed skill is enough for those
+agents to connect themselves.
 
 ## Troubleshooting
 
@@ -186,7 +253,7 @@ curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/ob
 
 # Pin another release explicitly
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
-  | bash -s -- --version 0.30.27
+  | bash -s -- --version 0.31.27
 
 # Remove the installation and the skills it recorded
 curl -fsSL https://raw.githubusercontent.com/SirafimsBrain/Paseo-Plugins/main/obsidian-bridge/obsidian-bridge-install.sh \
@@ -200,9 +267,11 @@ them (`--skills-dir` on a later update still overrides it, and `--uninstall` use
 directory without `install.json` unless `--force` is passed, and removes only the installation and the marked skills it
 recorded — never the vault.
 
-`--dir`, `--no-skills`, `--with-planning-skills`, `--no-planning-skills`, `--skills-dir`, `--force` and `--dry-run` are
-documented in `--help`. The installer requires Node 22.13+ (or 23.4+), `git` (or `curl` and `tar`), and `npm`; it builds
-the bundle from source with `esbuild`, so no prebuilt binary is downloaded.
+`--dir`, `--no-skills`, `--with-planning-skills`, `--no-planning-skills`, `--skills-dir`, `--bin-dir`, `--no-bin-link`,
+`--force` and `--dry-run` are documented in `--help`. The bin directory is recorded in `install.json`, so a plain update
+refreshes the same symlink; `--uninstall` removes it when it still points at this installation. The installer requires
+Node 22.13+ (or 23.4+), `git` (or `curl` and `tar`), and `npm`; it builds the bundle from source with `esbuild`, so no
+prebuilt binary is downloaded.
 
 ### Prebuilt archive
 
@@ -214,9 +283,9 @@ chmod 600 settings.json
 # edit vaultPath in settings.json
 ```
 
-The archive does not copy skills into `~/.agents/skills`; use the installer, or copy `skills/obsidian-bridge` yourself.
-`install.json` in the archive marks the directory as a standalone installation, so the client block needs no
-`OBSIDIAN_BRIDGE_HOME`.
+The archive does not copy skills into `~/.agents/skills` or create the `~/.local/bin` symlink; use the installer, copy
+the skills yourself, and link `obsidian-bridge-register-mcp.sh` manually as shown above. `install.json` in the archive
+marks the directory as a standalone installation, so the client block needs no `OBSIDIAN_BRIDGE_HOME`.
 
 ## Relationship to the Paseo plugin
 
