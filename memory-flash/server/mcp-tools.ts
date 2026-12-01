@@ -9,6 +9,7 @@ import {
 } from "../shared/memories";
 import type { MemoryStore } from "./store";
 import { diagnose, formatReport, type ControlQuery } from "./diagnose";
+import { evaluateRagReadiness, formatRagReadiness } from "./rag-gate";
 
 /**
  * MCP tool definitions and dispatch for the memory-flash server.
@@ -401,8 +402,16 @@ export function dispatchMcpTool(name: string, args: unknown, context: McpDispatc
             "— first find the id with memory_search, then record the query you would have typed.",
         );
       }
+      const readiness = evaluateRagReadiness({
+        records: store.stats().total,
+        controlQueries: report.total,
+        recallAt10: report.recallAt["10"] ?? null,
+        retrievalFailures: report.retrievalFailures,
+        rankingFailures: report.rankingFailures,
+      });
       return text({
-        summary: formatReport(report),
+        summary: `${formatReport(report)} — ${formatRagReadiness(readiness)}`,
+        ragReadiness: readiness,
         recallAt: report.recallAt,
         hitsAt: report.hitsAt,
         total: report.total,

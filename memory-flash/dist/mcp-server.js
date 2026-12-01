@@ -19831,6 +19831,18 @@ var controlQuerySchema = external_exports.object({
 var searchDiagnoseInputSchema = external_exports.object({
   queries: external_exports.array(controlQuerySchema)
 });
+var ragReadinessSchema = external_exports.object({
+  decision: external_exports.enum(["go", "not-yet", "measure-more"]),
+  headline: external_exports.string(),
+  reasons: external_exports.array(external_exports.string()),
+  checks: external_exports.array(
+    external_exports.object({
+      id: external_exports.enum(["control-queries", "records", "recall-headroom", "retrieval-failures"]),
+      ok: external_exports.boolean(),
+      detail: external_exports.string()
+    })
+  )
+});
 var searchDiagnoseSchema = defineRpc({
   name: "memory-flash.search-diagnose",
   input: searchDiagnoseInputSchema,
@@ -19850,7 +19862,9 @@ var searchDiagnoseSchema = defineRpc({
     rankingFailures: external_exports.number(),
     misses: external_exports.array(external_exports.object({ query: external_exports.string(), rank: external_exports.number().nullable() })),
     /** Control entries rejected as unusable (empty query or no ids). */
-    skipped: external_exports.number()
+    skipped: external_exports.number(),
+    /** Whether dense retrieval is justified yet, per the ROADMAP trigger. */
+    ragReadiness: ragReadinessSchema
   })
 });
 var saveMemory = defineRpc({
@@ -20280,6 +20294,7 @@ function randomBase64Url(bytes) {
 var DB_BUSY_TIMEOUT_MS = 5e3;
 var WRITE_ATTEMPTS = 3;
 var WRITE_RETRY_DELAY_MS = 25;
+var LAST_USED_REFRESH_MS = 6e4;
 var CHANGE_LOG_KEEP = 500;
 var CHANGE_LOG_TRIM_EVERY = 50;
 function normalizeTag(raw) {
@@ -21014,10 +21029,14 @@ var MemoryStore = class {
       return null;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    this.withWriteRetry(() => {
-      this.stmtApiKeyTouch.run(now, record2.id);
-    });
-    record2.lastUsedAt = now;
+    const parsedLastUsed = record2.lastUsedAt === null ? Number.NaN : Date.parse(record2.lastUsedAt);
+    const lastUsedMs = Number.isFinite(parsedLastUsed) ? parsedLastUsed : 0;
+    if (Date.now() - lastUsedMs >= LAST_USED_REFRESH_MS) {
+      this.withWriteRetry(() => {
+        this.stmtApiKeyTouch.run(now, record2.id);
+      });
+      record2.lastUsedAt = now;
+    }
     return record2;
   }
   /**
@@ -21389,9 +21408,10 @@ function basename2(directory) {
 
 // server/diagnose.ts
 var DEFAULT_CUTOFFS = [1, 5, 10, 50];
+var DEFAULT_PROBE_DEPTH = 100;
 function diagnose(store, control, options = {}) {
   const cutoffs = [...options.cutoffs ?? DEFAULT_CUTOFFS].sort((a, b) => a - b);
-  const limit = options.limit ?? Math.max(...cutoffs);
+  const limit = options.limit ?? Math.max(...cutoffs, DEFAULT_PROBE_DEPTH);
   const valid = control.filter((q) => q.query.trim().length > 0 && q.expectedIds.length > 0);
   const queries = [];
   for (const item of valid) {
@@ -21450,6 +21470,64 @@ function formatReport(report) {
   if (report.total === 0) return "No usable control queries (each needs a query and at least one expected id).";
   const parts = Object.keys(report.recallAt).sort((a, b) => Number(a) - Number(b)).map((k) => `@${k} ${report.hitsAt[k]}/${report.total} (${Math.round(report.recallAt[k] * 100)}%)`);
   return `recall ${parts.join(", ")} \u2014 retrieval failures ${report.retrievalFailures}, ranking failures ${report.rankingFailures}, pool ceiling rank ${report.poolCeiling}`;
+}
+
+// server/rag-gate.ts
+var RAG_MIN_RECORDS = 1e3;
+var RAG_MIN_CONTROL_QUERIES = 40;
+var RAG_RECALL_TARGET = 0.85;
+function percent(value) {
+  const rounded = Math.round(value * 1e3) / 10;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
+}
+function evaluateRagReadiness(input2) {
+  const queryCheck = {
+    id: "control-queries",
+    ok: input2.controlQueries >= RAG_MIN_CONTROL_QUERIES,
+    detail: `${input2.controlQueries} usable control queries (need ${RAG_MIN_CONTROL_QUERIES})`
+  };
+  const recordCheck = {
+    id: "records",
+    ok: input2.records >= RAG_MIN_RECORDS,
+    detail: `${input2.records} records (need ${RAG_MIN_RECORDS})`
+  };
+  const recallCheck = {
+    id: "recall-headroom",
+    ok: input2.recallAt10 !== null && input2.recallAt10 < RAG_RECALL_TARGET,
+    detail: input2.recallAt10 === null ? "recall@10 was not measured" : `recall@10 ${percent(input2.recallAt10)} (need below ${percent(RAG_RECALL_TARGET)})`
+  };
+  const retrievalCheck = {
+    id: "retrieval-failures",
+    ok: input2.retrievalFailures > 0 && input2.rankingFailures === 0,
+    detail: `${input2.retrievalFailures} retrieval failures, ${input2.rankingFailures} ranking failures (misses must be retrieval failures, so re-ranking cannot fix them)`
+  };
+  const checks = [queryCheck, recordCheck, recallCheck, retrievalCheck];
+  if (!queryCheck.ok) {
+    return {
+      decision: "measure-more",
+      headline: `Not enough evidence yet: ${input2.controlQueries} usable control queries, ${RAG_MIN_CONTROL_QUERIES} needed.`,
+      reasons: [queryCheck.detail],
+      checks
+    };
+  }
+  const reasons = checks.filter((check2) => !check2.ok).map((check2) => check2.detail);
+  if (reasons.length > 0) {
+    return {
+      decision: "not-yet",
+      headline: `Dense retrieval is not justified yet: ${reasons[0]}.`,
+      reasons,
+      checks
+    };
+  }
+  return {
+    decision: "go",
+    headline: `Dense retrieval is justified: recall@10 ${percent(input2.recallAt10 ?? 0)} on ${input2.controlQueries} control queries over ${input2.records} records, and every miss is a retrieval failure.`,
+    reasons: [],
+    checks
+  };
+}
+function formatRagReadiness(readiness) {
+  return `RAG readiness ${readiness.decision} \u2014 ${readiness.headline}`;
 }
 
 // server/mcp-tools.ts
@@ -21739,8 +21817,16 @@ function dispatchMcpTool(name, args, context) {
           'No usable control queries. Each entry needs { "query": "...", "expectedIds": [<memory id>] } \u2014 first find the id with memory_search, then record the query you would have typed.'
         );
       }
+      const readiness = evaluateRagReadiness({
+        records: store.stats().total,
+        controlQueries: report.total,
+        recallAt10: report.recallAt["10"] ?? null,
+        retrievalFailures: report.retrievalFailures,
+        rankingFailures: report.rankingFailures
+      });
       return text({
-        summary: formatReport(report),
+        summary: `${formatReport(report)} \u2014 ${formatRagReadiness(readiness)}`,
+        ragReadiness: readiness,
         recallAt: report.recallAt,
         hitsAt: report.hitsAt,
         total: report.total,
@@ -21760,9 +21846,12 @@ function dispatchMcpTool(name, args, context) {
   }
 }
 
+// shared/version.ts
+var PLUGIN_VERSION = "0.16.1";
+
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2024-11-05";
-var SERVER_VERSION = "0.1.1";
+var SERVER_VERSION = PLUGIN_VERSION;
 var MCP_INSTRUCTIONS = "Shared team memory for all coding agents: treat it as mandatory, not optional. Start a non-trivial task with 2-4 differently worded memory_search calls \u2014 one empty query is not a search \u2014 save every bugfix, decision and working solution with memory_save the moment it exists rather than at the end of the session, and always leave a memory_handoff before you stop, on success as well as on failure. Read a hit in full with memory_get instead of trusting the snippet, update an existing memory instead of writing a conflicting duplicate, tag every memory with the project name and a topic, and write titles, content and tags in English.";
 function handleJsonRpcRequest(request, context, serverInfo, log = () => {
 }) {

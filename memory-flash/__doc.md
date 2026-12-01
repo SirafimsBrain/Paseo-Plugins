@@ -164,10 +164,25 @@ to a user:
 | `not-retrieved` | the answer never entered the candidate pool | widen retrieval, or fix how the memory was written |
 | `ranked-too-low` | retrieved but below the cutoff | re-rank |
 
-Plus `retrievalFailures`, `rankingFailures`, `poolCeiling` (the worst rank at
+Plus `retrievalFailures`, `rankingFailures`, `poolCeiling` (the deepest rank at
 which an answer was still found) and a `misses` work list sorted worst-first.
 Read-only — it calls `search()` and writes nothing; a test asserts the row count
 is unchanged.
+
+**Probe depth (0.16.1).** Each query is probed to rank 100 (the store's maximum
+`limit`), while recall is still reported at 1/5/10/50. Before this, the probe
+requested exactly `max(cutoffs)` rows, so a retrieved answer was by definition
+inside the largest cutoff: `rankingFailures` was always `0` and `ranked-too-low`
+could never occur — the tool could not report the distinction it exists for. A
+rank of 51–100 now means "retrieved but ranked too low"; `null` still means
+"never retrieved".
+
+**`ragReadiness` (0.16.1).** Every diagnosis also returns the ROADMAP trigger for
+dense retrieval evaluated against the report and the database size:
+`go`/`not-yet`/`measure-more`, one headline, the failed conditions and the four
+checks (≥40 control queries, ≥1000 records, recall@10 < 85%, retrieval-only
+misses). `server/rag-gate.ts` is pure; see §24.2. The RPC schema is in
+`shared/memories.ts` (`ragReadinessSchema`).
 
 Exposed twice, both read-only:
 
@@ -474,7 +489,7 @@ Shared conventions: export and backup are non-destructive and atomic; import and
 | --- | --- | --- |
 | `memory-flash.list` | search options + `offset` | `{ memories, total }` |
 | `memory-flash.search` | search options (query/tags/kinds/project/agent/limit) | `{ results: [{memory, score, snippet}] }` |
-| `memory-flash.search-diagnose` | `{ queries: [{ query, expectedIds }] }` | `{ summary, recallAt, hitsAt, total, poolCeiling, retrievalFailures, rankingFailures, misses, skipped }` |
+| `memory-flash.search-diagnose` | `{ queries: [{ query, expectedIds }] }` | `{ summary, recallAt, hitsAt, total, poolCeiling, retrievalFailures, rankingFailures, misses, skipped, ragReadiness }` |
 | `memory-flash.save` | `{ id?, input }` | `{ ok, id, error }` |
 | `memory-flash.delete` | `{ id }` | `{ ok, error }` |
 | `memory-flash.get` | `{ id }` | `{ memory, history }` |
@@ -594,7 +609,7 @@ Secrets are `mf_live_` + 32 CSPRNG bytes in base64url (256-bit entropy). Generat
 1. Parse the `Bearer` token; reject `401` (or `429` after 10 failures from one IP within 60 s) with a short, generic body.
 2. Log the audit line — key id, label, source IP and the client's identity headers — never the `Authorization` value.
 3. Read the body with a 1 MiB cap; oversized bodies get `413`, malformed JSON a `-32700` parse error.
-4. For a `read`-scoped key, reject `tools/call` to anything outside `READ_ONLY_TOOLS` (`memory_search`, `memory_get`, `memory_list_by_tag`, `memory_stats`) with `-32000`, and filter `tools/list` to the same set. The check happens **before** dispatch, so a read-only key cannot execute a write tool.
+4. For a `read`-scoped key, reject `tools/call` to anything outside `READ_ONLY_TOOLS` (`memory_search`, `memory_get`, `memory_list_by_tag`, `memory_stats`, `memory_diagnose`) with `-32000`, and filter `tools/list` to the same set. The check happens **before** dispatch, so a read-only key cannot execute a write tool.
 5. Dispatch through the shared `dispatchMcpTool`, so HTTP and stdio behaviour stay identical.
 
 ### 11.6 Client identity (advisory)
@@ -744,7 +759,7 @@ operations were skipped.
 Limitations:
 
 - **One memory database per machine.** Remote hosts keep their own file; there is no replication or live federation yet (the registry and probe are the foundation).
-- **No embeddings/vector search.** FTS5 (porter + unicode61) covers lexical recall well for code-adjacent memories; a vector column + local embedding model is the known upgrade path (sqlite-vec) and is deliberately deferred until a local embedding source is chosen.
+- **No embeddings/vector search yet — and the decision is measured, not assumed.** FTS5 (porter + unicode61) covers lexical recall well for code-adjacent memories. Dense retrieval is deferred behind the numerical trigger in [ROADMAP.md](./ROADMAP.md); since 0.16.1 every `memory_diagnose` run reports `ragReadiness` (`measure-more` / `not-yet` / `go`), so "is RAG justified?" is answered from the live database rather than from opinion. `sqlite-vec` remains unusable in `node:sqlite` (extension loading is disabled), so the plan is brute-force cosine over a BLOB column.
 - **Attribution is cooperative.** `agent_id`/`changed_by` are set from the MCP caller (or the default setting); MCP does not authenticate callers, so attribution is a convention, not an enforcement boundary.
 - **Skill installation is filesystem-level.** It copies `SKILL.md` into well-known directories; agents that keep skills elsewhere need a manual path (visible in the settings screen status list).
 - **An agent created before 0.7.1 keeps its old entry path** until it is recreated (see §12). The host does not re-resolve an existing agent's MCP config, so the plugin cannot repair it from inside.
@@ -753,11 +768,30 @@ Limitations:
 Roadmap:
 
 1. **Cross-host memory federation** — the HTTP transport and `memory-flash-client` already give every machine a connection to one memory host; what is still missing is fan-out across several hosts from a single client, merging results with host labels and a write-through target.
-2. **Vector recall** — optional `sqlite-vec` table + local embeddings for semantic search alongside FTS5.
+2. **Vector recall** — local embeddings fused with FTS5 by RRF, gated by the `ragReadiness` check (0.16.1): it only starts once the live base holds 1000+ records, 40+ control queries show recall@10 below 85%, and every miss is a retrieval failure rather than a ranking failure. Until then the gate says `not-yet`/`measure-more` and names the failing condition.
 3. **Timeline surfacing** — post a plugin timeline item when a delegated agent finishes memory maintenance (`agent.turn_ended` hook + timeline renderer).
 4. **More transports** — real `tcp` and `relay` implementations behind the existing registry.
 
-## 15. Planned improvements with Paseo 0.11.0
+### Plans, and the check behind each one (0.16.1)
+
+A plan without a check is an intention. This table is the honest state of every
+open item in this file and in [MCP-STDIO-PLAN.md](./MCP-STDIO-PLAN.md):
+
+| Plan | State | Check / evidence |
+| --- | --- | --- |
+| Export, import, backup (§8) | **designed only**, no code | none — the archive format is a specification; nothing validates it yet |
+| Dense retrieval / RAG (§14, ROADMAP) | deferred by a numeric trigger | **`memory_diagnose` → `ragReadiness`** (0.16.1) evaluates the trigger and names the failing condition; `scripts/measure-search.mjs` guards the FTS ranking against regressions |
+| Cross-host federation (§14) | not implemented | none |
+| Timeline surfacing on `agent.turn_ended` (§14) | not implemented | none |
+| `tcp` / `relay` remote transports (§7) | registry stubs | none — only SSH is implemented and probed |
+| MCP-STDIO-PLAN phases 2–6 | plan only (memory-flash half shipped in 0.15.1) | the gate, Pi registration and skill targets are covered by `daemon-gate`, `pi-mcp` and `hosts-skill` tests |
+| RAG effectiveness itself | not measurable before an implementation exists | the gate decides *whether* to build it; once built, the same `memory_diagnose` control set becomes the before/after acceptance run (the ROADMAP rule) |
+
+Nothing in this table is claimed as done elsewhere in the documentation. A future
+release that implements one of these rows must move it out of this table and
+attach the acceptance numbers.
+
+## 15. Paseo 0.11.0 pass (historical, 2026-10-06)
 
 Compatibility with the 0.11.0 prerelease (`v0.11.0-beta.5`, verified 2026-10-06)
 is established: the SDK diff `@getpaseo/plugin@0.10.1 → 0.11.0-beta.5` is purely
@@ -771,6 +805,12 @@ install on an isolated 0.11.0-beta.5 daemon reached status `running`, the
 `current`, a reload kept the stable MCP entry path valid (§12), and
 `memory-flash.stats` answered over the wire. No code changes are required for
 0.11.0.
+
+**Status of the three items below (kept as the historical record):** item 1
+(host-managed process execution) is **not adopted** — the probe still uses
+`node:child_process`, which works on the Linux target. Item 2 (screen/sidebar
+migration) was **done in 0.8.3** (§16.2). Item 3 (`agent.closed`) is **not
+implemented**; the handoff remains a skill obligation, not a host event.
 
 The following new 0.11.0 capabilities are relevant to this plugin. **They are
 planned for implementation after the stable Paseo 0.11.0 release, on request:**
@@ -1246,7 +1286,7 @@ The declared floor stays `requirements.paseo >=0.14.0`: everything the plugin
 calls at runtime is 0.14.0 API, and the SDK is a dev-only dependency — its types
 are erased from the shipped client/server entries.
 
-### 20.3 Recommended next steps (not implemented)
+### 20.3 Recommended next steps (all implemented in 0.13.6/0.13.7 — kept as the design record)
 
 Ordered by value per unit of work. Each one is a separate change with its own
 version bump; none is required for 0.16.0 compatibility.
@@ -1502,7 +1542,7 @@ migration is not observable to users.
 0.16.0's `useSubscription`, `addComposerItem`, background agents and metadata,
 which is the stricter floor. A 0.14.x host cannot run the screen either way.
 
-### 22.3 New 0.17.x surface — recommendations (recorded, not implemented)
+### 22.3 New 0.17.x surface — recommendations (items 1 and 3 implemented in 0.14.0, §23; item 2 withdrawn, §23.3)
 
 1. **`appendSystemPrompt` in `agent.open.before` — the strongest fit.**
    The one case where memory cannot reach an agent is when the MCP server is
@@ -1666,3 +1706,81 @@ from the registered name. A user template without the placeholder is left alone.
 Verification: typecheck exit 0, **20 suites / 241 tests**; the new cases render a
 renamed server (`team-memory_memory_save`), assert no bare `memory_save` remains,
 and the hook test compares the returned array against the rendered default.
+
+## 24. 0.16.1 — diagnostics that can see ranking failures, and the RAG gate
+
+Feature release (0.15.1 → 0.16.1), issued in lock-step with `memory-flash-client`
+0.16.1: from this release both plugins carry the same version number. The review
+behind it found one measurement bug, one unhandled network input and two pieces of
+write amplification; the new capability is the check that answers whether dense
+retrieval (RAG) is worth building.
+
+### 24.1 `memory_diagnose` could never report a ranking failure (bug)
+
+The probe requested as many results as the largest cutoff (`limit = 50`), so every
+retrieved answer was by definition inside the top 50. `failure` therefore only
+ever became `"not-retrieved"` or `"none"`, and `rankingFailures` was always zero —
+the exact distinction the tool was built to expose. It now probes to
+`DEFAULT_PROBE_DEPTH = 100` (the store's maximum limit) while reporting the same
+cutoffs, so an answer found at rank 51–100 is `"ranked-too-low"`, and
+`poolCeiling` is the deepest rank at which the answer was still found. The
+docstring of `poolCeiling` said the opposite of what the code computed and was
+corrected with it.
+
+### 24.2 `ragReadiness` — the RAG decision is a check, not an opinion
+
+`server/rag-gate.ts` evaluates the ROADMAP trigger over the diagnosis and returns
+`go`, `not-yet` or `measure-more` plus every failed condition:
+
+| Condition | Threshold | Why |
+| --- | --- | --- |
+| Control queries | ≥ 40 | recall@k over fewer queries is noise |
+| Records | ≥ 1000 | below that the measured relative gain is worth less than the dependency |
+| recall@10 | < 85% | above that hybrid FTS5 plus the write protocol is adequate |
+| Misses | retrieval failures only | a ranking failure is cheaper to fix by re-ranking than by adding embeddings |
+
+Both surfaces carry it: the `memory_diagnose` MCP tool returns a `ragReadiness`
+object and appends one line to `summary`; the `memory-flash.search-diagnose` RPC
+returns the same object (schema in `shared/memories.ts`). The gate is pure and
+unit-tested (`tests/rag-gate.test.ts`), including the cases that must say *no* and
+the unmeasured-recall case, which is `not-yet` rather than a silent zero. The RAG
+*implementation* remains deferred; what shipped is the measurement that decides
+it. The read-only HTTP scope already allows `memory_diagnose`, so a remote client
+can run the same check.
+
+### 24.3 Review fixes
+
+- **The MCP server announced version `0.1.1`** since the early releases. The
+  constant now comes from `shared/version.ts` (`PLUGIN_VERSION`), and
+  `tests/version.test.ts` fails if it drifts from `package.json`. `clientInfo` in
+  the client plugin had the same defect (`0.1.0`) and the same fix.
+- **An unparseable request line crashed the HTTP server.** `new URL(req.url, …)`
+  throws for an absolute-form request such as `GET http://[ HTTP/1.1`; the
+  exception escaped the server callback and terminated the daemon process — an
+  unauthenticated denial of service from the network. It now answers `400` and the
+  server keeps serving (`tests/http-server.test.ts`).
+- **The 413 response raced its own socket teardown.** The body limit destroyed the
+  request before the response was written; the response now goes first, then the
+  request is destroyed.
+- **`last_used_at` was rewritten on every authenticated request.** A remote agent
+  searching through an API key therefore took the single WAL writer lock for every
+  read. The timestamp now refreshes at most once per minute; the audit value stays,
+  the write amplification does not (`tests/api-keys.test.ts`).
+- **Read-only documentation was stale.** `memory_diagnose` joined
+  `READ_ONLY_TOOLS` in 0.7.0, but this file and the README still listed four tools
+  for a `read` key. Both now name all five, and the client's remote skill and its
+  tool list include `memory_diagnose` too.
+
+### 24.4 Verification
+
+- `npm run typecheck` exit 0.
+- `npm test` **24 suites / 272 tests** pass, with the MCP bundle rebuilt by the
+  real `scripts/bundle-mcp-server.mjs` (pretest).
+- New: `tests/rag-gate.test.ts` (every decision branch), `tests/version.test.ts`
+  (constant vs `package.json`, and the reported `SERVER_VERSION`), the deep-probe
+  ranking case in `tests/rrf.test.ts`, the malformed-request-line and 413-order
+  cases in `tests/http-server.test.ts`, and the `last_used_at` throttle case in
+  `tests/api-keys.test.ts`.
+- **Not verified live:** no Paseo daemon was running, so the HTTP endpoint and a
+  real remote client were not exercised; the new `ragReadiness` is covered by unit
+  tests and by the existing diagnose tests only.

@@ -123,6 +123,8 @@ const DB_BUSY_TIMEOUT_MS = 5000;
 const WRITE_ATTEMPTS = 3;
 /** Backoff before the first write retry; doubles per attempt. */
 const WRITE_RETRY_DELAY_MS = 25;
+/** Minimum gap between `last_used_at` writes for one API key (60 s). */
+const LAST_USED_REFRESH_MS = 60_000;
 /** Change-log rows kept; older ones are trimmed (the log is a signal, not an audit trail). */
 const CHANGE_LOG_KEEP = 500;
 /** Writes between trims of the change log. */
@@ -1032,10 +1034,18 @@ export class MemoryStore {
       return null;
     }
     const now = new Date().toISOString();
-    this.withWriteRetry(() => {
-      this.stmtApiKeyTouch.run(now, record.id);
-    });
-    record.lastUsedAt = now;
+    // Authenticating a request used to write `last_used_at` every time. A
+    // search-heavy agent therefore turned every read into a write on the shared
+    // WAL database, which serialises all writers. One update per minute keeps
+    // the audit value of the column without the write amplification.
+    const parsedLastUsed = record.lastUsedAt === null ? Number.NaN : Date.parse(record.lastUsedAt);
+    const lastUsedMs = Number.isFinite(parsedLastUsed) ? parsedLastUsed : 0;
+    if (Date.now() - lastUsedMs >= LAST_USED_REFRESH_MS) {
+      this.withWriteRetry(() => {
+        this.stmtApiKeyTouch.run(now, record.id);
+      });
+      record.lastUsedAt = now;
+    }
     return record;
   }
 

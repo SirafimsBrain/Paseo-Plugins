@@ -35,6 +35,32 @@ describe("connections store", () => {
     expect(listViews()).toEqual([]);
   });
 
+  it("drops records that cannot be injected instead of writing a broken header", async () => {
+    const { connectionsFilePath, listConnections } = await loadModule();
+    fs.mkdirSync(path.dirname(connectionsFilePath()), { recursive: true });
+    fs.writeFileSync(
+      connectionsFilePath(),
+      JSON.stringify({
+        version: 1,
+        connections: [
+          // No secret: used to become `Authorization: Bearer undefined`.
+          { id: "conn_bad", label: "hand edited", url: "http://host:8787/mcp", enabled: true },
+          {
+            id: "conn_ok",
+            label: "valid",
+            url: "http://host:8788/mcp",
+            secret: "mf_live_valid",
+            enabled: true,
+            status: "unknown",
+            lastError: null,
+            checkedAt: null,
+          },
+        ],
+      }),
+    );
+    expect(listConnections().map((connection) => connection.id)).toEqual(["conn_ok"]);
+  });
+
   it("creates a connection, derives the key prefix and normalizes the url", async () => {
     const { saveConnection, listViews } = await loadModule();
     const result = saveConnection({

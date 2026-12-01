@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { Connection, ConnectionView } from "../shared/contracts";
+import { connectionSchema } from "../shared/contracts";
 
 /**
  * Connection registry for memory-flash-client.
@@ -49,7 +50,16 @@ function load(): ConnectionsFile {
       parsed !== null &&
       Array.isArray((parsed as ConnectionsFile).connections)
     ) {
-      return parsed as ConnectionsFile;
+      // Validate each record instead of trusting the file. A hand-edited entry
+      // without a secret used to reach the agent config as
+      // `Authorization: Bearer undefined`, which the memory host rejects with a
+      // 401 that looks like a revoked key; an entry with a bad URL failed the
+      // whole open. Invalid records are dropped, and the rest keep working.
+      const connections = ((parsed as ConnectionsFile).connections as unknown[])
+        .map((entry) => connectionSchema.safeParse(entry))
+        .filter((result) => result.success)
+        .map((result) => (result as { success: true; data: Connection }).data);
+      return { version: 1, connections };
     }
   } catch {
     // Missing or corrupted file — start from an empty registry.

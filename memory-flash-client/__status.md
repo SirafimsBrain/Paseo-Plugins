@@ -1,6 +1,6 @@
 # Status — memory-flash-client
 
-Current: plugin **0.8.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (2026-11-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,16 @@ Compatible.
 
 ## Release notes
 
+- **0.16.1** — **Released in lock-step with memory-flash 0.16.1; the client's own
+  0.x line ends here.** The version jump is the policy, not a feature count. The
+  interface review against memory-flash 0.16.1 found no protocol mismatch, and
+  fixed what it did find: the probe announced `0.1.0` as its version (now
+  `PLUGIN_VERSION`, pinned to `package.json`), its 8 s budget was per step rather
+  than per probe (now shared, so a dead host cannot hold the screen for 24 s),
+  `connections.json` was trusted verbatim (an entry without a secret became
+  `Bearer undefined`; invalid records are now dropped), and `clientStatus`
+  reported injection as on while the hooks treated unreadable settings as off.
+  The remote skill now knows the fifth read-only tool, `memory_diagnose`.
 - **0.8.1** — Pi support: the `memory-flash-remote` skill installs into
   `$PI_CODING_AGENT_DIR/skills` (`~/.pi/agent/skills` by default), and the body now
   states that `memory_*` is a symbiont of every harness. Remote MCP registration into

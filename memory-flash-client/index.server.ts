@@ -355,7 +355,7 @@ export default function contribute(server: PluginServerContext) {
       totalConnections: connections.length,
       enabledConnections: connections.filter((entry) => entry.enabled).length,
       okConnections: connections.filter((entry) => entry.status === "ok").length,
-      injectIntoAgents: values?.injectIntoAgents ?? true,
+      injectIntoAgents: values?.injectIntoAgents ?? false,
       mcpServerName: values?.mcpServerName ?? "memory-flash",
       connectionsPath: connectionsFilePath(),
     };

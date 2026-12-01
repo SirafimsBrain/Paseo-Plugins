@@ -186,6 +186,25 @@ export const searchDiagnoseInputSchema = z.object({
   queries: z.array(controlQuerySchema),
 });
 
+/**
+ * RAG readiness (0.16.1): the ROADMAP trigger evaluated against one diagnosis.
+ * Defined here rather than in `server/rag-gate.ts` because the RPC output
+ * schema is part of the shared contract; the computation stays pure and
+ * dependency-free there.
+ */
+export const ragReadinessSchema = z.object({
+  decision: z.enum(["go", "not-yet", "measure-more"]),
+  headline: z.string(),
+  reasons: z.array(z.string()),
+  checks: z.array(
+    z.object({
+      id: z.enum(["control-queries", "records", "recall-headroom", "retrieval-failures"]),
+      ok: z.boolean(),
+      detail: z.string(),
+    }),
+  ),
+});
+
 export type SearchDiagnoseInput = z.infer<typeof searchDiagnoseInputSchema>;
 
 export const searchDiagnoseSchema = defineRpc({
@@ -208,6 +227,8 @@ export const searchDiagnoseSchema = defineRpc({
     misses: z.array(z.object({ query: z.string(), rank: z.number().nullable() })),
     /** Control entries rejected as unusable (empty query or no ids). */
     skipped: z.number(),
+    /** Whether dense retrieval is justified yet, per the ROADMAP trigger. */
+    ragReadiness: ragReadinessSchema,
   }),
 });
 

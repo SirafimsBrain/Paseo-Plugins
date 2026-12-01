@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as net from "node:net";
 import { MemoryStore } from "../server/store";
 import {
   McpHttpServer,
@@ -205,6 +206,30 @@ describe("McpHttpServer", () => {
       withAuth(secret),
     );
     expect(res.status).toBe(202);
+  });
+
+  it("answers 400 to a request line it cannot parse instead of crashing", async () => {
+    // `GET http://[ HTTP/1.1` makes `new URL(req.url, base)` throw. That
+    // exception used to escape the request callback and terminate the daemon.
+    const response = await new Promise<string>((resolve, reject) => {
+      const socket = net.connect(server.boundTcpPort, "127.0.0.1", () => {
+        socket.write("GET http://[ HTTP/1.1\r\nHost: localhost\r\n\r\n");
+      });
+      let data = "";
+      socket.on("data", (chunk) => {
+        data += chunk.toString("utf-8");
+      });
+      socket.on("end", () => resolve(data));
+      socket.on("error", reject);
+      socket.setTimeout(3000, () => {
+        socket.destroy();
+        resolve(data);
+      });
+    });
+    expect(response).toContain("400 Bad Request");
+    // The server keeps serving after the bad request.
+    const health = await fetch(`${baseUrl}/healthz`);
+    expect(health.status).toBe(200);
   });
 
   it("records the last-used timestamp of an authenticated key", async () => {

@@ -1,6 +1,7 @@
 import type { ConnectionCheck } from "../shared/contracts";
-import { normalizeUrl } from "./connections";
 import type { RequestIdentity } from "./identity";
+import { normalizeUrl } from "./connections";
+import { PLUGIN_VERSION } from "../shared/version";
 
 /**
  * Connection probe for a remote memory host.
@@ -21,7 +22,7 @@ import type { RequestIdentity } from "./identity";
  * revealing anything about the memory host's store.
  */
 
-/** Whole-probe budget; a hung host must not block the UI. */
+/** Whole-probe budget: the three steps share these 8 s, not 8 s each. */
 const PROBE_TIMEOUT_MS = 8000;
 /** JSON-RPC ids used by the two MCP calls. */
 const INITIALIZE_ID = 1;
@@ -32,6 +33,9 @@ const PROTOCOL_VERSION = "2024-11-05";
 function headers(secret: string, identity: RequestIdentity | null): Record<string, string> {
   const result: Record<string, string> = {
     "Content-Type": "application/json",
+    // Streamable HTTP asks the client to accept either framing; memory-flash
+    // answers JSON only, but a proxy or a future host may answer SSE.
+    Accept: "application/json, text/event-stream",
     Authorization: `Bearer ${secret}`,
   };
   if (identity) {
@@ -84,6 +88,9 @@ export async function probeConnection(
   identity: RequestIdentity | null,
 ): Promise<ConnectionCheck> {
   const startedAt = Date.now();
+  const deadline = startedAt + PROBE_TIMEOUT_MS;
+  /** Time left in the whole-probe budget; never zero, so a fetch can abort. */
+  const remaining = (): number => Math.max(1, deadline - Date.now());
   const checkedAt = new Date().toISOString();
   const mcpUrl = normalizeUrl(url);
   const fail = (error: string, latencyMs: number | null = Date.now() - startedAt): ConnectionCheck => ({
@@ -97,7 +104,7 @@ export async function probeConnection(
   });
 
   // --- 1. liveness ----------------------------------------------------------
-  const health = withTimeout(PROBE_TIMEOUT_MS);
+  const health = withTimeout(remaining());
   try {
     const response = await fetch(healthUrlFor(mcpUrl), {
       method: "GET",
@@ -115,7 +122,7 @@ export async function probeConnection(
   }
 
   // --- 2. MCP initialize ----------------------------------------------------
-  const init = withTimeout(PROBE_TIMEOUT_MS);
+  const init = withTimeout(remaining());
   let serverName: string | null = null;
   try {
     const response = await fetch(mcpUrl, {
@@ -129,7 +136,7 @@ export async function probeConnection(
         params: {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: {},
-          clientInfo: { name: "memory-flash-client", version: "0.1.0" },
+          clientInfo: { name: "memory-flash-client", version: PLUGIN_VERSION },
         },
       }),
     });
@@ -158,7 +165,7 @@ export async function probeConnection(
   }
 
   // --- 3. tools/list --------------------------------------------------------
-  const tools = withTimeout(PROBE_TIMEOUT_MS);
+  const tools = withTimeout(remaining());
   let toolCount: number | null = null;
   try {
     const response = await fetch(mcpUrl, {

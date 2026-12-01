@@ -7,7 +7,7 @@ import type { MemoryStore } from "./store";
  *
  * ## Why an attached tool exists next to the MCP server
  *
- * The nine `memory_*` MCP tools reach an agent through Paseo's MCP injection, which
+ * The `memory_*` MCP tools reach an agent through Paseo's MCP injection, which
  * is exactly the path that has failed before: OpenCode evicts an idle location and
  * the runtime-registered server (and its tools) disappear until the session reopens
  * (§13 of `__doc.md`). An attached tool is contributed by the plugin process on every

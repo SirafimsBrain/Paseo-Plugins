@@ -1,6 +1,33 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.8.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+
+## Plugin 0.16.1 — lock-step version and interface fixes (2026-12-01)
+
+Feature/bugfix release (0.8.1 → 0.16.1). The client now carries the **same version
+as memory-flash**, so the supported host/client pair is stated by one number. No
+Paseo API changed; the floor stays `>=0.17.0`; the plugin still has no install-time
+build step.
+
+Interface review against memory-flash 0.16.1 found no protocol mismatch
+(`/healthz`, `initialize` at `2024-11-05`, `tools/list`, Bearer auth, identity
+headers, `/mcp` path). Fixes:
+
+- `clientInfo.version` was a hard-coded `0.1.0`; it now reports
+  `shared/version.ts` (`PLUGIN_VERSION`), pinned to `package.json` by a test.
+- The 8 s probe budget is now shared by all three steps (it used to be 8 s each,
+  up to 24 s for an unresponsive host), and the POSTs send
+  `Accept: application/json, text/event-stream`.
+- `connections.json` entries are validated with `connectionSchema`; a record
+  without a secret or with an invalid URL is dropped instead of being injected as
+  `Bearer undefined` or failing an agent open.
+- `clientStatus.injectIntoAgents` reports `false` when settings are unreadable,
+  matching what the hooks actually do.
+- The remote skill lists `memory_diagnose` and the correct five-tool read scope.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 9 files, 97 tests passed. Not
+verified live: the plugin is `disabled` on this machine, so a real host handshake
+was not exercised; the stub probe tests cover the request/response path.
 
 ## Plugin 0.8.1 — Pi skill target (2026-11-26)
 

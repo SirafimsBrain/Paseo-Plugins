@@ -1,4 +1,5 @@
 import { MCP_TOOLS, dispatchMcpTool, type McpDispatchContext } from "./mcp-tools";
+import { PLUGIN_VERSION } from "../shared/version";
 
 /**
  * Transport-agnostic MCP JSON-RPC 2.0 handling (0.5.0).
@@ -12,14 +13,14 @@ import { MCP_TOOLS, dispatchMcpTool, type McpDispatchContext } from "./mcp-tools
  */
 
 export const PROTOCOL_VERSION = "2024-11-05";
-export const SERVER_VERSION = "0.1.1";
+export const SERVER_VERSION = PLUGIN_VERSION;
 
 /**
  * `instructions` of the MCP `initialize` result (0.9.4).
  *
  * The MCP spec lets a server describe itself to the client, and the harnesses
  * that surface it show these sentences next to the tool list — the one place an
- * agent reads on every session, before it decides how to use nine `memory_*`
+ * agent reads on every session, before it decides how to use the `memory_*`
  * tools. It restates the skill's baseline in one paragraph rather than
  * duplicating it: mandatory-before-work search, save-the-bugfix-now, always a
  * handoff, English, and `memory_get` instead of a snippet.

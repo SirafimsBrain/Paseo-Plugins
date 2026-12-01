@@ -55,6 +55,7 @@ import {
 import type { ApiKey } from "./shared/memories";
 import { MemoryStore, type ApiKeyRecord } from "./server/store";
 import { diagnose, formatReport } from "./server/diagnose";
+import { evaluateRagReadiness, formatRagReadiness } from "./server/rag-gate";
 import { HttpEndpoint } from "./server/http-lifecycle";
 import { SERVER_VERSION } from "./server/mcp-jsonrpc";
 import { mcpServerCommand, isExecutableFile, publishedMcpEntry } from "./server/mcp-launch";
@@ -510,9 +511,17 @@ export default function contribute(server: PluginServerContext) {
   server.handle(searchDiagnoseSchema, (input) => {
     const control = input.queries.map((q) => ({ query: q.query, expectedIds: q.expectedIds }));
     const report = diagnose(store, control);
+    const readiness = evaluateRagReadiness({
+      records: store.stats().total,
+      controlQueries: report.total,
+      recallAt10: report.recallAt["10"] ?? null,
+      retrievalFailures: report.retrievalFailures,
+      rankingFailures: report.rankingFailures,
+    });
     const skipped = control.filter((c) => c.query.trim().length === 0 || c.expectedIds.length === 0).length;
     return {
-      summary: formatReport(report),
+      summary: `${formatReport(report)} — ${formatRagReadiness(readiness)}`,
+      ragReadiness: readiness,
       recallAt: report.recallAt,
       hitsAt: report.hitsAt,
       total: report.total,

@@ -258,7 +258,17 @@ export class McpHttpServer {
 
   private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
     const ip = req.socket.remoteAddress ?? "unknown";
-    const url = new URL(req.url ?? "/", "http://localhost");
+    // `new URL` throws on an absolute-form request line it cannot parse
+    // (`GET http://[ HTTP/1.1`). Without this guard the exception escapes the
+    // server callback and takes the daemon down — unauthenticated, from the
+    // network.
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://localhost");
+    } catch {
+      this.sendJson(res, 400, { error: "bad request" });
+      return;
+    }
 
     if (url.pathname === HEALTH_PATH) {
       if (req.method !== "GET") {
@@ -314,7 +324,10 @@ export class McpHttpServer {
 
     this.readBody(req, (body) => {
       if (body === null) {
+        // Answer first, then drop the connection: destroying the request while
+        // the response is still being written made the 413 itself unreliable.
         this.sendJson(res, 413, { error: "payload too large" });
+        req.destroy();
         return;
       }
       let request: JsonRpcRequest;
@@ -402,8 +415,9 @@ export class McpHttpServer {
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
+        // Deliver a body rather than destroying the socket here; the caller
+        // owns the response and destroys the request once it has answered.
         finish(null);
-        req.destroy();
         return;
       }
       chunks.push(chunk);

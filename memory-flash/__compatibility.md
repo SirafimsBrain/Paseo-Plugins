@@ -1,6 +1,38 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.15.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+
+## Plugin 0.16.1 — measurable RAG decision and review fixes (2026-12-01)
+
+Feature release (0.15.1 → 0.16.1), released in lock-step with `memory-flash-client`
+0.16.1. No Paseo API changed; the floor stays `>=0.17.0`. No settings key, MCP tool
+name or RPC name was removed.
+
+- **`memory_diagnose` probes past its largest cutoff.** It used to request exactly
+  `max(cutoffs)` results, so every retrieved answer sat inside the top cutoff and
+  `rankingFailures` could never be non-zero. It now probes to 100 rows (the
+  store's cap) and classifies ranks 51–100 as `ranked-too-low`. `poolCeiling`'s
+  docstring was corrected to match the computed value.
+- **`ragReadiness`** evaluates the ROADMAP trigger (≥40 control queries, ≥1000
+  records, recall@10 < 85%, retrieval-only misses) and returns
+  `go`/`not-yet`/`measure-more` with the failing condition. Exposed on the
+  `memory_diagnose` MCP result and the `memory-flash.search-diagnose` RPC. It is a
+  measurement, not an embedding implementation: dense retrieval stays deferred.
+- **Unparseable HTTP request lines answer 400** instead of throwing out of the
+  request callback and killing the daemon (unauthenticated DoS). The 413 body-limit
+  path now writes the response before destroying the request.
+- **`last_used_at` refreshes at most once a minute**, so an authenticated read no
+  longer takes the single WAL writer lock on every request.
+- **Version reporting fixed.** The MCP server announced `0.1.1`; it now reports
+  `PLUGIN_VERSION` from `shared/version.ts`, and a test fails when that constant
+  and `package.json` disagree.
+- **Docs corrected:** a `read` API key reaches five read-only tools (the list
+  omitted `memory_diagnose`), and the stale 0.11.0 plans are marked historical.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 24 files, 272 tests passed,
+including the new RAG-gate, version, deep-probe, malformed-request and throttle
+cases. Not verified live: no daemon was running, so the HTTP endpoint and a real
+remote client were not exercised.
 
 ## Plugin 0.15.1 — Pi support and the Paseo daemon gate (2026-11-26)
 

@@ -1,0 +1,114 @@
+name: Release memory-flash
+
+# A version tag is the release decision (see AGENTS.md): the tag is pushed with
+# the commit that carries the version, and this workflow turns it into a GitHub
+# Release built from exactly that commit.
+on:
+  push:
+    tags:
+      - "memory-flash@*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-memory-flash
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: memory-flash
+    steps:
+      - uses: actions/checkout@v4
+
+      # node:sqlite (the store) is only usable from Node 22.13/23.4; the plugin
+      # targets the daemon's Node 24, so the release is tested there.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: memory-flash/package-lock.json
+
+      - name: Check the tag against package.json and the client version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#memory-flash@}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag '$tag' does not carry a version"
+            exit 1
+          fi
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$pkg" ]; then
+            echo "::error::tag $tag does not match the package.json version $pkg"
+            exit 1
+          fi
+          client="$(node -p "require('../memory-flash-client/package.json').version")"
+          if [ "$version" != "$client" ]; then
+            echo "::error::memory-flash $version and memory-flash-client $client must carry the same version"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # `pretest` rebuilds dist/mcp-server.js with the real bundle script.
+      - name: Test
+        run: npm test
+
+      - name: Check the reported version constant
+        run: grep -qF "PLUGIN_VERSION = \"${{ steps.version.outputs.version }}\"" shared/version.ts
+
+      - name: Check the bundle carries the released version
+        run: grep -qF "\"${{ steps.version.outputs.version }}\"" dist/mcp-server.js
+
+      - name: Package the prebuilt server
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          pkg="$RUNNER_TEMP/pkg"
+          mkdir -p "$pkg"
+          cp -R dist README.md ROADMAP.md MCP-STDIO-PLAN.md package.json paseo-plugin.json "$pkg/"
+          tar -czf "memory-flash-mcp-$version.tar.gz" -C "$pkg" .
+          sha256sum "memory-flash-mcp-$version.tar.gz" >SHA256SUMS
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: memory-flash ${{ steps.version.outputs.version }}
+          tag_name: ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          body: |
+            Memory Flash ${{ steps.version.outputs.version }} — released in lock-step with memory-flash-client
+            ${{ steps.version.outputs.version }}.
+
+            The Paseo plugin installs from this tag as usual:
+
+            ```bash
+            paseo plugin add https://github.com/SirafimsBrain/Paseo-Plugins.git:memory-flash
+            paseo plugin update memory-flash
+            ```
+
+            Requires Paseo ≥ 0.17.0 and Node ≥ 24 on the daemon host (built-in `node:sqlite` with FTS5).
+            After install, open **Settings → Plugins → Memory Flash** and press **Install into all agents**;
+            MCP injection is automatic for agents created through Paseo.
+
+            `memory-flash-mcp-${{ steps.version.outputs.version }}.tar.gz` is the prebuilt `dist/mcp-server.js`
+            with its docs, for inspection or for a client that wants the exact bytes this tag produced. It is
+            **not** a standalone installer: the bundled server is gated to serve only while the Paseo daemon
+            runs (`MEMORY_FLASH_DAEMON_GATE=off` is the documented escape hatch) and reads its settings from
+            `$PASEO_HOME/plugins/memory-flash/settings.json`. `SHA256SUMS` covers the archive.
+
+            Search quality is measurable in this release: `memory_diagnose` reports recall@k and a
+            `ragReadiness` verdict for dense retrieval. Linux is the primary target; macOS is expected to
+            work; Windows is not supported yet.
+          files: |
+            memory-flash/memory-flash-mcp-${{ steps.version.outputs.version }}.tar.gz
+            memory-flash/SHA256SUMS

@@ -49,20 +49,25 @@ describe("API keys", () => {
     expect(expires).toBeLessThan(now + 2 * 86_400_000 + 60_000);
   });
 
-  it("authenticates the generated secret and touches last_used_at", async () => {
+  it("authenticates the generated secret and touches last_used_at", () => {
     const { record, secret } = store.generateApiKey({ label: "laptop" });
     const authenticated = store.authenticateApiKey(secret);
     expect(authenticated).not.toBeNull();
     expect(authenticated!.id).toBe(record.id);
     expect(authenticated!.label).toBe("laptop");
     expect(authenticated!.lastUsedAt).not.toBeNull();
-    // A second use refreshes the audit timestamp.
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    store.authenticateApiKey(secret);
-    const again = store.listApiKeys().find((key) => key.id === record.id);
-    expect(new Date(again!.lastUsedAt!).getTime()).toBeGreaterThanOrEqual(
-      new Date(authenticated!.lastUsedAt!).getTime(),
-    );
+  });
+
+  it("does not rewrite last_used_at on every request", () => {
+    // Before 0.16.1 each authenticated request wrote the row, so every search
+    // through a remote key took the single WAL writer lock. The timestamp is
+    // refreshed at most once a minute instead.
+    const { record, secret } = store.generateApiKey({ label: "laptop" });
+    const first = store.authenticateApiKey(secret);
+    const second = store.authenticateApiKey(secret);
+    const stored = store.listApiKeys().find((key) => key.id === record.id)!;
+    expect(second!.lastUsedAt).toBe(first!.lastUsedAt);
+    expect(stored.lastUsedAt).toBe(first!.lastUsedAt);
   });
 
   it("rejects wrong and unknown secrets", () => {

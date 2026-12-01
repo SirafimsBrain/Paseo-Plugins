@@ -248,6 +248,28 @@ describe("diagnose", () => {
     expect(report.misses.some((m) => m.rank === null)).toBe(true);
   });
 
+  it("classifies an answer retrieved below the top cutoff as a ranking failure", () => {
+    // 80 records match both query terms; the target matches only one, so it is
+    // retrieved but ranks below the 50-row cutoff. Before 0.16.1 the probe
+    // stopped at the largest cutoff, so this case could only ever be reported
+    // as "not retrieved" and `rankingFailures` was always zero.
+    for (let i = 0; i < 80; i++) {
+      make("note", `signal report ${i}`, "signal report handled by a filler record");
+    }
+    const target = make("note", "signal only", "a record without the second query term");
+    const report = diagnose(store, [{ query: "signal report", expectedIds: [target.id] }], {
+      cutoffs: [1, 10, 50],
+    });
+    const [outcome] = report.queries;
+    expect(outcome.rank).not.toBeNull();
+    expect(outcome.rank!).toBeGreaterThan(50);
+    expect(outcome.failure).toBe("ranked-too-low");
+    expect(report.rankingFailures).toBe(1);
+    expect(report.retrievalFailures).toBe(0);
+    expect(report.poolCeiling).toBeGreaterThan(50);
+    expect(report.misses[0].rank).not.toBeNull();
+  });
+
   it("lists never-retrieved misses before ranked-low ones", () => {
     make("note", "only record", "content");
     const report = diagnose(store, [

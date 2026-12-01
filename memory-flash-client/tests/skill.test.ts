@@ -63,6 +63,7 @@ describe("remote memory skill", () => {
       "memory_list_by_tag",
       "memory_handoff",
       "memory_stats",
+      "memory_diagnose",
     ]);
     for (const name of REMOTE_TOOL_NAMES) {
       expect(markdown).toContain(name);

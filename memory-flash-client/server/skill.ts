@@ -35,6 +35,7 @@ export const REMOTE_TOOL_NAMES = [
   "memory_list_by_tag",
   "memory_handoff",
   "memory_stats",
+  "memory_diagnose",
 ] as const;
 
 function skillBody(): string {
@@ -239,8 +240,9 @@ being correct over deleting it. List matches first and confirm the scope
 - The calls cross the network to another machine. Batch related work into one
   call where the tools allow it, but never skip a search because of latency.
 - **Your access depends on the key's scope.** A key issued with \`read\` scope
-  only exposes \`memory_search\`, \`memory_get\`, \`memory_list_by_tag\` and
-  \`memory_stats\`; write tools are refused. If a save or handoff is rejected
+  only exposes the read-only tools: \`memory_search\`, \`memory_get\`,
+  \`memory_list_by_tag\`, \`memory_stats\` and \`memory_diagnose\`; write tools
+  are refused. If a save or handoff is rejected
   with an insufficient-scope error, that is a host-side key decision — report
   it instead of silently continuing.
 - If several memory hosts are configured, their servers expose identically

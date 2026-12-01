@@ -41,7 +41,14 @@ export interface QueryOutcome {
 export interface DiagnoseOptions {
   /** Cutoffs reported in the summary. Defaults to [1, 5, 10, 50]. */
   cutoffs?: number[];
-  /** How many results to request per query. Defaults to the largest cutoff. */
+  /**
+   * How deep each query is probed. Defaults to {@link DEFAULT_PROBE_DEPTH},
+   * which is deliberately deeper than the largest cutoff: with `limit` equal
+   * to the top cutoff every retrieved answer is by definition inside it, so
+   * `rankingFailures` could never be non-zero and `failure` never became
+   * `"ranked-too-low"`. Probing past the cut is what makes "retrieved but
+   * ranked low" distinguishable from "never retrieved".
+   */
   limit?: number;
   /** Extra store filters applied to every control query. */
   project?: string | null;
@@ -56,8 +63,9 @@ export interface DiagnoseReport {
   hitsAt: Record<string, number>;
   total: number;
   /**
-   * Largest cutoff at which a correct record was still absent from the pool —
-   * the number that distinguishes "wrongly ranked" from "never retrieved".
+   * Deepest rank at which a correct answer was still found (0 when none was).
+   * An answer beyond the largest cutoff but inside this depth was retrieved
+   * and ranked low; an answer never found is a retrieval failure.
    */
   poolCeiling: number;
   /** Count of queries where the answer never entered the candidate pool. */
@@ -69,6 +77,11 @@ export interface DiagnoseReport {
 }
 
 const DEFAULT_CUTOFFS = [1, 5, 10, 50];
+/**
+ * Probe depth used when the caller names none. `MemoryStore.search` caps
+ * `limit` at 100, so this is the deepest pool the current store can examine.
+ */
+const DEFAULT_PROBE_DEPTH = 100;
 
 /**
  * Runs every control query and reports recall@k.
@@ -78,7 +91,7 @@ const DEFAULT_CUTOFFS = [1, 5, 10, 50];
  */
 export function diagnose(store: MemoryStore, control: ControlQuery[], options: DiagnoseOptions = {}): DiagnoseReport {
   const cutoffs = [...(options.cutoffs ?? DEFAULT_CUTOFFS)].sort((a, b) => a - b);
-  const limit = options.limit ?? Math.max(...cutoffs);
+  const limit = options.limit ?? Math.max(...cutoffs, DEFAULT_PROBE_DEPTH);
   const valid = control.filter((q) => q.query.trim().length > 0 && q.expectedIds.length > 0);
 
   const queries: QueryOutcome[] = [];

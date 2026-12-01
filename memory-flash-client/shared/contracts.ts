@@ -41,8 +41,12 @@ export const connectionSchema = z.object({
    * agent prompt, written to git, or logged. The UI shows only the prefix.
    */
   secret: z.string().min(1),
-  /** First characters of the secret, for recognizing it in the UI. */
-  keyPrefix: z.string(),
+  /**
+   * First characters of the secret, for recognizing it in the UI. A default
+   * keeps a hand-edited `connections.json` that predates the field loadable;
+   * `saveConnection` always writes the real prefix.
+   */
+  keyPrefix: z.string().default(""),
   /** Injected into agents when the connection is enabled. */
   enabled: z.boolean().default(true),
   status: connectionStatusSchema,

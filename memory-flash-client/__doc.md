@@ -104,7 +104,7 @@ The plugin ships its own `SKILL.md` — `memory-flash-remote` — installed into
 | Remote fact | Consequence in the skill |
 | ----------- | ------------------------ |
 | The database belongs to the memory host and is shared with other machines | Write for an agent that has no access to this machine's files; the handoff must be self-contained. |
-| Access is decided by the key's scope | A `read` key exposes only `memory_search`, `memory_get`, `memory_list_by_tag`, `memory_stats`; write tools are refused with an insufficient-scope error, which the agent must report rather than silently skip. |
+| Access is decided by the key's scope | A `read` key exposes only the read-only tools (`memory_search`, `memory_get`, `memory_list_by_tag`, `memory_stats`, `memory_diagnose`); write tools are refused with an insufficient-scope error, which the agent must report rather than silently skip. |
 | Requests cross the network | Batch related work, but never skip a search because of latency. |
 
 It also warns that several configured hosts expose identically named tools (§13).
@@ -115,7 +115,7 @@ Implementation: `server/skill.ts` — `skillMarkdown()` / `skillFiles()` / `skil
 
 ## 6. Connection check
 
-`probeConnection(url, secret, identity)` in `server/probe.ts` runs the same three steps a real agent performs, each with its own 8 s timeout and `AbortController`, and returns a `ConnectionCheck`:
+`probeConnection(url, secret, identity)` in `server/probe.ts` runs the same three steps a real agent performs under **one 8 s deadline** (`AbortController`; since 0.16.1 the steps share it instead of each getting 8 s), and returns a `ConnectionCheck`:
 
 1. `GET /healthz` (same origin, derived from the MCP URL) — liveness. Fails fast with a hint to enable the memory host's HTTP endpoint when the answer is not 200.
 2. `POST /mcp` `initialize` with `Authorization: Bearer <key>` — the MCP handshake. `401`/`403` is translated into "the memory host rejected the API key. Generate a new key…", never echoing the key back. A result without `serverInfo` is treated as "this is not a memory-flash endpoint".
@@ -189,21 +189,30 @@ The residual risk is inherent to the design and accepted: a client that stores a
 
 ## 11. Tests
 
-- `tests/connections.test.ts` — CRUD, URL normalization, prefix derivation, secret redaction, 0600 permissions, state preservation on edit, corruption recovery.
+Current suite: **9 files / 97 tests** (`npm test`).
+
+- `tests/connections.test.ts` — CRUD, URL normalization, prefix derivation, secret redaction, 0600 permissions, state preservation on edit, corruption recovery, and rejection of a hand-edited record without a secret.
 - `tests/probe.test.ts` — a stub memory-flash server: success path, Bearer + identity headers present, 401, missing `/healthz`, broken handshake, unreachable host, health-URL derivation, `host:port` paste.
 - `tests/identity-conflict.test.ts` — conflict detection (config entry, data dir, disabled entry, corrupted config, both plugins present), UUID generation/validation, hostname resolution.
 - `tests/skill.test.ts` — the agent skill: frontmatter shape, every remote tool named, the intensive read/write rules present, the remote-specific notes (shared host, key scope, several hosts), and install → status → uninstall against a temporary `HOME` (nothing touches the real agent skill directories).
 - `tests/settings-schema.test.ts` — the settings schema contract: defaults expand, `schema.parse(schema.parse({}))` round-trips (the fresh-install regression for §4.1), pinned UUID validation and trimming, upper bounds.
 - `tests/server-contribution.test.ts` — the `agent.create` hook with a fake `PluginServerContext`: injection shape, pinned vs generated UUID, stability across agents, multi-connection naming, disabled/skip/preserve behaviour, identity-header toggle, and the RPC surface (list/save/delete, status counts, missing-connection check, conflict check, UUID regeneration).
+- `tests/opencode-service.test.ts` — the shared OpenCode v2 service guard (§18).
+- `tests/agent-instructions.test.ts` — the per-open instruction renderer and its decision matrix (§21).
+- `tests/version.test.ts` — `PLUGIN_VERSION` equals `package.json`, so the MCP `clientInfo` cannot drift again.
 
 ## 12. Compatibility
 
-Current: **verified on 2026-10-29 against Paseo `0.14.0`** with
-`@getpaseo/plugin@0.14.0` (installed with `--no-save`, so the manifest pin
-stays `0.12.0`) — no code change needed and no deprecated API in the plugin;
-static evidence only, because the plugin is not installed on the machine the
-pass ran on (it is present but `disabled`) — see §17. Shipped as `0.2.2` for
-the strengthened agent skill (§17.4), not for a 0.14.0 finding.
+Current: **Paseo 0.17.1** (2026-11-21), `requirements.paseo >=0.17.0`, SDK
+`@getpaseo/plugin ^0.17.1`; `npm run typecheck` and `npm test` (**9 files / 97
+tests**) pass on 2026-12-01 against the 0.16.1 plugin. The 0.14.0–0.17.1 passes
+are recorded in §17–§21; the latest behaviour changes are in §22. No deprecated
+plugin API remains: the hooks use `server.addHook` (§20.2).
+
+Historical note, kept because it explains why the plugin has no build step:
+verified on 2026-10-29 against Paseo `0.14.0` with `@getpaseo/plugin@0.14.0`
+without code changes; that pass shipped as `0.2.2` only for the strengthened
+agent skill (§17.4).
 
 Earlier, built against Paseo `0.10.3` with `@getpaseo/plugin@0.10.1`:
 
@@ -219,9 +228,10 @@ Earlier, built against Paseo `0.10.3` with `@getpaseo/plugin@0.10.1`:
 - **No TLS.** The endpoint is plain HTTP by design; a VPN or an SSH tunnel is the intended front. A future `https` URL is already accepted by the URL normalizer.
 - **No fan-out.** Each agent gets the tools of every enabled connection, which means the same tool names (`memory_search`, …) can appear more than once when several hosts are enabled. A future release could namespace tools per connection.
 - **The generated UUID is per-process until pinned.** Restarting the daemon yields a new generated identity unless the user pins one; the memory host therefore sees a new client id after each restart. Pinning is one click in the settings screen.
+- **Version is tied to memory-flash.** Since 0.16.1 both plugins are released under one number (memory-flash 0.16.1 ↔ memory-flash-client 0.16.1), so the release workflow can state which interface pair is supported. A change that only touches the client still bumps the shared number; `tests/version.test.ts` keeps `PLUGIN_VERSION` equal to `package.json`.
 - **Git source only.** The plugin must be installed with `paseo plugin add https://github.com/SirafimsBrain/Paseo-Plugins.git:memory-flash-client` so it runs from `~/.paseo/plugins/memory-flash-client/<revision>/checkout/memory-flash-client`. A local-directory source is not supported: it executes the plugin from the working copy instead of the Paseo home. Updates go through `paseo plugin update memory-flash-client`. The machine that *serves* the memory needs no plugin at all — an HTTP MCP URL plus an API key are sufficient.
 
-## 14. Planned improvements with Paseo 0.11.0
+## 14. Paseo 0.11.0 pass (historical, 2026-10-06)
 
 Compatibility with the 0.11.0 prerelease (`v0.11.0-beta.5`, verified 2026-10-06)
 is established: the SDK diff `@getpaseo/plugin@0.10.1 → 0.11.0-beta.5` is purely
@@ -610,7 +620,7 @@ an npm registry mirror, and related UI/Git repairs. Nothing touches MCP
 injection, agent hooks or plugin settings, which is the whole surface this plugin
 uses.
 
-### 19.3 Recommended next steps (not implemented)
+### 19.3 Recommended next steps (open in 0.16.1)
 
 1. **Composer items for remote memory (highest value).**
    0.16.0's `addComposerItem` gives a control the prompt and `insertText`. The
@@ -671,7 +681,7 @@ The failure being avoided is silent, not loud: without the hooks the agent is
 created and opened with no remote HTTP server, i.e. it simply has no shared
 memory tools. That is why the migration was made now rather than at the deadline.
 
-### 20.3 New 0.17.x surface — recommendations (recorded, not implemented)
+### 20.3 New 0.17.x surface — recommendations (item 1 implemented in 0.7.0, §21; items 2–4 open/corrected below)
 
 1. **`appendSystemPrompt` in `agent.open.before` — highest value.**
    The remote servers are contributed launch-only and can be withheld entirely
@@ -798,3 +808,62 @@ documented default prefix. A user template without the placeholders is left
 alone, and the text still never contains a key. Verification: typecheck exit 0,
 **8 suites / 94 tests**, including one-name, several-name and fallback rendering
 plus the hook's rendered-array assertion.
+
+## 22. 0.16.1 — interface conformance with memory-flash, and one shared version
+
+Feature/bugfix release (0.8.1 → 0.16.1). From this release `memory-flash-client`
+carries the **same version as `memory-flash`** (0.16.1), so "which client talks to
+which host" is one number instead of two histories. The jump is intentional: the
+client had its own 0.x line, and the lock-step rule replaces it.
+
+### 22.1 Interface conformance review
+
+The client speaks to the memory host over `GET /healthz` plus MCP JSON-RPC on
+`POST /mcp` with a Bearer key. Checked against `memory-flash` 0.16.1:
+
+| Interface point | Client | Host | Result |
+| --- | --- | --- | --- |
+| Liveness | `GET /healthz`, same origin derived from the MCP URL | unauthenticated 200 `{ok, server}` | match |
+| MCP handshake | `initialize` (protocol `2024-11-05`) | answers protocol + `serverInfo` + `instructions` | match |
+| Framing | one JSON body per POST, `Accept: application/json, text/event-stream` | JSON responses only; SSE not offered | match (the Accept header is now explicit, so a proxy that negotiates framing is not surprised) |
+| Tool catalogue | `tools/list` with the key | full list, or the five read-only tools for a `read` key | match |
+| Identity | `X-Memory-Flash-Client-Id` / `X-Memory-Flash-Host` | sanitized and logged, never authoritative | match (names are the same constants) |
+| Error mapping | 401/403 → "key rejected" | generic 401, 429 for repeated failures | match |
+| Path | `normalizeUrl` defaults the scheme and `/mcp` | serves exactly `/mcp` | match |
+
+The review found no protocol mismatch. It did find three client defects, all
+fixed here.
+
+### 22.2 Fixes
+
+- **The probe announced a nonexistent version.** `clientInfo.version` was a
+  hard-coded `0.1.0` while the plugin was at `0.8.1`, so a host's audit log
+  recorded a client that never existed. It now reads `shared/version.ts`, and
+  `tests/version.test.ts` ties that constant to `package.json`.
+- **The probe budget was per step, not per probe.** The comment promised an 8 s
+  whole-probe budget, but each of the three requests got its own 8 s, so an
+  unresponsive host could hold the settings screen for 24 s. The steps now share
+  one deadline.
+- **`connections.json` was trusted verbatim.** A hand-edited record without a
+  secret reached an agent as `Authorization: Bearer undefined`, which the host
+  answers with a 401 that looks like a revoked key; a record with a bad URL failed
+  the agent open. Entries are now validated with `connectionSchema` and invalid
+  ones are dropped, while the valid ones keep working.
+- **`clientStatus` disagreed with the hook when settings were unreadable.** It
+  reported `injectIntoAgents: true` (the schema default) while the hooks treated
+  an unreadable store as "do not inject". It now reports `false`, which is what
+  the hook actually does.
+- **The remote skill omitted `memory_diagnose`.** The tool list and the
+  `read`-scope sentence named four read-only tools; the host has five. Both are
+  corrected, so a remote agent knows it can measure search quality without write
+  access.
+
+### 22.3 Verification
+
+- `npm run typecheck` exit 0.
+- `npm test` **9 files / 97 tests** pass, including the new version pin and the
+  invalid-record case in `tests/connections.test.ts`.
+- **Not verified live:** the plugin is `disabled` on this machine and no daemon
+  was running, so a real host handshake with the new `Accept` header was not
+exercised. The header is additive and the host ignores it; the stub probe tests
+cover the request/response path.

@@ -1,6 +1,6 @@
 # Status — memory-flash
 
-Current: plugin **0.15.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (2026-11-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,18 @@ Compatible.
 
 ## Release notes
 
+- **0.16.1** — **The RAG decision is now measurable, and one search-diagnostic bug
+  is fixed.** `memory_diagnose` probes to 100 rows instead of stopping at its
+  largest cutoff, so "retrieved but ranked too low" is finally distinguishable
+  from "never retrieved" (`rankingFailures` was always zero before). Every
+  diagnosis now also returns `ragReadiness`: the ROADMAP trigger (40+ control
+  queries, 1000+ records, recall@10 below 85%, retrieval-only misses) evaluated
+  as `go`/`not-yet`/`measure-more` with the failing condition named — dense
+  retrieval itself stays deferred. Review fixes: an unparseable HTTP request line
+  no longer kills the daemon, the 413 path answers before closing, `last_used_at`
+  is written at most once a minute instead of on every authenticated read, and the
+  MCP server reports the real version (it announced `0.1.1`). Released in
+  lock-step with memory-flash-client 0.16.1.
 - **0.15.1** — Pi support (stdio MCP registration in `$PI_CODING_AGENT_DIR/mcp.json`
   and a skill target in `<agent-dir>/skills`) and the daemon gate: the bundled stdio
   server serves only while Paseo runs and otherwise answers every tool call with

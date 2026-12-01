@@ -53,13 +53,13 @@ The host's bundler resolves a plugin's imports in two different ways: `@getpaseo
 
 ## Versioning and releases
 
-Each plugin is versioned independently with a `MAJOR.MINOR.PATCH` number in its own `package.json`:
+Each plugin is versioned with a `MAJOR.MINOR.PATCH` number in its own `package.json`. One pair is deliberately an exception: **`memory-flash` and `memory-flash-client` share one version** from 0.16.1 on, because the client is the other half of the host's HTTP interface. A tag for either plugin is rejected by its release workflow unless both `package.json` files carry the tagged version.
 
 - `PATCH` (last digit) — a bugfix or a change to existing functionality,
 - `MINOR` (second digit) — new functionality,
 - `MAJOR` (first digit) — a release requested with the word "release" (the other two digits reset to zero).
 
-Every version bump is marked with an annotated Git tag `<plugin-name>@<version>` on the commit that carries that version, and the tag is pushed to `origin` — for example, `memory-flash@0.4.2`.
+Every version bump is marked with an annotated Git tag `<plugin-name>@<version>` on the commit that carries that version, and the tag is pushed to `origin` — for example, `memory-flash@0.16.1`. Pushing the tag runs `.github/workflows/release-<plugin>.yml`, which checks the tag against `package.json`, builds and tests the plugin, and publishes a GitHub Release (`memory-flash` also attaches a prebuilt MCP-server archive and `SHA256SUMS`). `memory-flash`, `memory-flash-client` and `obsidian-bridge` have such a workflow; the other plugins are released from their tag alone until one is added.
 
 ## License
 
@@ -71,9 +71,9 @@ MIT. See [LICENSE](./LICENSE).
 | ------ | ---- | -------------- | ----------- | --- | ------ | ------- |
 | [session-manager](./session-manager/README.md) | 0.8.2 | 0.18.1 (2026-11-28) | `>=0.15.0` | `@getpaseo/plugin ^0.18.1` | Compatible — [__status.md](./session-manager/__status.md) | [__compatibility.md](./session-manager/__compatibility.md) |
 | [command-center](./command-center/README.md) | 0.14.5 | 0.18.1 (2026-11-28) | `>=0.17.0` | `@getpaseo/plugin ^0.18.1` + `@getpaseo/client ^0.18.1` | Compatible — [__status.md](./command-center/__status.md) | [__compatibility.md](./command-center/__compatibility.md) |
-| [memory-flash](./memory-flash/README.md) | 0.15.1 | 0.17.1 (2026-11-21) | `>=0.17.0` | `@getpaseo/plugin ^0.17.1` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
+| [memory-flash](./memory-flash/README.md) | 0.16.1 | 0.17.1 (2026-11-21) | `>=0.17.0` | `@getpaseo/plugin ^0.17.1` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
 | [bunny-search](./bunny-search/README.md) | 0.9.9 | 0.18.1 (2026-11-28) | `>=0.17.0` | `@getpaseo/plugin ^0.18.1` | Compatible — [__status.md](./bunny-search/__status.md) | [__compatibility.md](./bunny-search/__compatibility.md) |
-| [memory-flash-client](./memory-flash-client/README.md) | 0.8.1 | 0.17.1 (2026-11-21) | `>=0.17.0` | `@getpaseo/plugin ^0.17.1` | Compatible — [__status.md](./memory-flash-client/__status.md) | [__compatibility.md](./memory-flash-client/__compatibility.md) |
+| [memory-flash-client](./memory-flash-client/README.md) | 0.16.1 | 0.17.1 (2026-11-21) | `>=0.17.0` | `@getpaseo/plugin ^0.17.1` | Compatible — [__status.md](./memory-flash-client/__status.md) | [__compatibility.md](./memory-flash-client/__compatibility.md) |
 | [remote-control](./remote-control/README.md) | 1.2.1 | 0.18.1 (2026-11-28) | `>=0.16.0` | `@getpaseo/plugin ^0.18.1` | Compatible as-is — [__status.md](./remote-control/__status.md) | [__compatibility.md](./remote-control/__compatibility.md) |
 | [obsidian-bridge](./obsidian-bridge/README.md) | 0.30.27 | 0.17.1 (SDK 0.17.3, 2026-11-23) | `>=0.17.0` | `@getpaseo/plugin ^0.17.1` | Compatible — [__status.md](./obsidian-bridge/__status.md) | [__compatibility.md](./obsidian-bridge/__compatibility.md) |
 

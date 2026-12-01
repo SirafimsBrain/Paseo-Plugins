@@ -1,0 +1,92 @@
+name: Release memory-flash-client
+
+# The client is released from the same version number as memory-flash: a tag
+# `memory-flash-client@0.16.1` is only valid when both package.json files carry
+# that version, so a release can never ship a client for a different host line.
+on:
+  push:
+    tags:
+      - "memory-flash-client@*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-memory-flash-client
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: memory-flash-client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: memory-flash-client/package-lock.json
+
+      - name: Check the tag against both package.json files
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#memory-flash-client@}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag '$tag' does not carry a version"
+            exit 1
+          fi
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$pkg" ]; then
+            echo "::error::tag $tag does not match the package.json version $pkg"
+            exit 1
+          fi
+          host="$(node -p "require('../memory-flash/package.json').version")"
+          if [ "$version" != "$host" ]; then
+            echo "::error::memory-flash-client $version and memory-flash $host must carry the same version"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Check the reported version constant
+        run: grep -qF "PLUGIN_VERSION = \"${{ steps.version.outputs.version }}\"" shared/version.ts
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: memory-flash-client ${{ steps.version.outputs.version }}
+          tag_name: ${{ github.ref_name }}
+          body: |
+            Memory Flash Client ${{ steps.version.outputs.version }} — released in lock-step with memory-flash
+            ${{ steps.version.outputs.version }}.
+
+            Connect this machine to a remote Memory Flash host (the host runs memory-flash
+            ${{ steps.version.outputs.version }} with the HTTP endpoint enabled):
+
+            ```bash
+            paseo plugin add https://github.com/SirafimsBrain/Paseo-Plugins.git:memory-flash-client
+            paseo plugin update memory-flash-client
+            ```
+
+            Requires Paseo ≥ 0.17.0. This plugin has **no install-time build step** and needs no
+            npm-registry access: every import is supplied by Paseo itself, so the command above is the
+            whole installation. There is no binary artifact to download — the tag *is* the release.
+
+            Setup: on the memory host, open **Memory Flash → Remote access**, enable the HTTP endpoint,
+            generate a key (shown once), then paste the URL (`http://<host>:8787/mcp`) and the key into
+            **Memory Hosts** here and press **Test**. Install the agent skill from the settings screen so
+            agents actually use the shared base.
+
+            Linux is the primary target; macOS is expected to work; Windows is not supported yet.
