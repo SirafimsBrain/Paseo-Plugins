@@ -21847,7 +21847,7 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.16.1";
+var PLUGIN_VERSION = "0.16.2";
 
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2024-11-05";

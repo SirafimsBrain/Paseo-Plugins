@@ -168,4 +168,23 @@ describe("remote memory skill", () => {
     expect(installSkill("nope").ok).toBe(false);
     expect(uninstallSkill("nope").ok).toBe(false);
   });
+
+  it("refreshes an outdated installation in place (the row Update action)", async () => {
+    const { SKILL_NAME, installSkill, skillMarkdown, skillStatuses } = await loadModule();
+    expect(installSkill("agents").ok).toBe(true);
+    const file = path.join(tempHome, ".agents", "skills", SKILL_NAME, "SKILL.md");
+
+    // Simulate a plugin update that changed the bundled SKILL.md: the row
+    // becomes "installed · outdated" and must offer Update, not only Remove.
+    fs.writeFileSync(file, "# stale skill\n", "utf-8");
+    const stale = skillStatuses().find((row) => row.id === "agents");
+    expect(stale?.installed).toBe(true);
+    expect(stale?.upToDate).toBe(false);
+
+    const refreshed = installSkill("agents");
+    expect(refreshed.ok).toBe(true);
+    expect(refreshed.path).toBe(file);
+    expect(fs.readFileSync(file, "utf-8")).toBe(skillMarkdown());
+    expect(skillStatuses().find((row) => row.id === "agents")?.upToDate).toBe(true);
+  });
 });

@@ -1,6 +1,6 @@
 # Status — memory-flash-client
 
-Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.16.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (2026-11-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,7 @@ Compatible.
 
 ## Release notes
 
+- **0.16.2** — Restored the documented **Update** action for agent skill registrations: an installed but outdated target now shows **Update** instead of only **Remove**, plus an *Update N outdated* bulk action. `installSkill()` already overwrote `SKILL.md` in place, so no server change was needed; a regression test pins the stale-file → updated-in-place path. Released in lock-step with memory-flash 0.16.2 (version only on the host side).
 - **0.16.1** — **Released in lock-step with memory-flash 0.16.1; the client's own
   0.x line ends here.** The version jump is the policy, not a feature count. The
   interface review against memory-flash 0.16.1 found no protocol mismatch, and

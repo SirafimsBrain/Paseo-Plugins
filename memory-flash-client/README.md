@@ -54,7 +54,7 @@ You end up with two values: a URL like `http://100.64.0.2:8787/mcp` and a secret
 
 ### 3. Make the agents actually use it
 
-10. Open **Settings → Plugins → Memory Flash Client → Agent skill** and press **Install into all agents**.
+10. Open **Settings → Plugins → Memory Flash Client → Agent skill** and press **Install into all agents**. After a plugin update, rows marked `installed · outdated` offer **Update** (or **Update N outdated** for all of them at once); press it to refresh that agent's skill in place without uninstalling it.
 11. Create an agent through Paseo. It receives the remote memory tools automatically, and the skill teaches it to search 2–4 times before a non-trivial task and to write every bugfix, positive result and user correction back to the shared base.
 
 ### 4. Rotating or cutting access

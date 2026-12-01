@@ -1,6 +1,6 @@
 # Status — memory-flash
 
-Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
+Current: plugin **0.16.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
 verified against **Paseo 0.17.1 (2026-11-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -14,6 +14,7 @@ Compatible.
 
 ## Release notes
 
+- **0.16.2** — Version-only lock-step release with memory-flash-client 0.16.2, which restored its agent-skill **Update** button. No host-side code or protocol change: the HTTP interface and bundled MCP server are unchanged from 0.16.1.
 - **0.16.1** — **The RAG decision is now measurable, and one search-diagnostic bug
   is fixed.** `memory_diagnose` probes to 100 rows instead of stopping at its
   largest cutoff, so "retrieved but ranked too low" is finally distinguishable

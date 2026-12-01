@@ -106,6 +106,46 @@ export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
     void settings.save({ ...values, ...partial }, settings.revision);
   };
 
+  // 0.16.2: an installed skill whose file no longer matches the bundled body
+  // can now be refreshed in place, per agent or for every outdated target.
+  const outdatedSkills = skillTargets.filter((row) => row.installed && !row.upToDate);
+  const rowAction = (row: SkillStatusTarget) => {
+    setSkillMessage(null);
+    const updating = row.installed && !row.upToDate;
+    const request = row.installed && !updating
+      ? uninstallSkillRpc({ targetId: row.id })
+      : installSkillRpc({ targetId: row.id });
+    void request
+      .then((result) => {
+        if (!result.ok) setSkillMessage(result.error ?? "Failed.");
+        else if ("path" in result) setSkillMessage(`${updating ? "Updated" : "Installed"} ${result.path ?? row.label}.`);
+        else setSkillMessage(`Removed the skill from ${row.label}.`);
+        reloadSkills();
+      })
+      .catch(() => setSkillMessage("Failed."));
+  };
+  const updateAllOutdated = () => {
+    setSkillMessage(null);
+    void (async () => {
+      const results: Array<{ label: string; error: string | null }> = [];
+      for (const row of outdatedSkills) {
+        try {
+          const result = await installSkillRpc({ targetId: row.id });
+          results.push({ label: row.label, error: result.ok ? null : (result.error ?? "Failed.") });
+        } catch {
+          results.push({ label: row.label, error: "Failed." });
+        }
+      }
+      const failed = results.filter((result) => result.error !== null);
+      setSkillMessage(
+        failed.length === 0
+          ? `Updated ${results.length} agent skill registrations.`
+          : `Updated ${results.length - failed.length}/${results.length}; failed: ${failed.map((result) => result.label).join(", ")}.`,
+      );
+      reloadSkills();
+    })();
+  };
+
   const resetUuid = async () => {
     setMessage(null);
     const result = await regenerateRpc({}).catch(() => null);
@@ -215,6 +255,13 @@ export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
                 .catch(() => setSkillMessage("Install failed."));
             }}
           />
+          {outdatedSkills.length > 0 ? (
+            <SettingsAction
+              label="Update outdated"
+              actionLabel={`Update ${outdatedSkills.length} outdated`}
+              onPress={updateAllOutdated}
+            />
+          ) : null}
           {skillTargets.map((row) => (
             <View key={row.id} style={styles.row}>
               <View style={styles.rowInfo}>
@@ -234,30 +281,20 @@ export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
               </View>
               <View style={styles.rowActions}>
                 <Pressable
-                  onPress={() => {
-                    setSkillMessage(null);
-                    void (row.installed ? uninstallSkillRpc({ targetId: row.id }) : installSkillRpc({ targetId: row.id }))
-                      .then((result) => {
-                        if ("path" in result && result.ok) setSkillMessage(`Installed ${result.path}.`);
-                        else if (result.ok) setSkillMessage(`Removed the skill from ${row.label}.`);
-                        else setSkillMessage(result.error ?? "Failed.");
-                        reloadSkills();
-                      })
-                      .catch(() => setSkillMessage("Failed."));
-                  }}
+                  onPress={() => rowAction(row)}
                   style={[
                     styles.rowButton,
-                    { borderColor: row.installed ? danger : fgMuted },
+                    { borderColor: row.installed && row.upToDate ? danger : fgMuted },
                   ]}
                 >
                   <Text
                     style={{
-                      color: row.installed ? danger : fgMuted,
+                      color: row.installed && row.upToDate ? danger : fgMuted,
                       fontSize: font(11),
                       ...uiFontStyle,
                     }}
                   >
-                    {row.installed ? "Remove" : "Install"}
+                    {row.installed ? (row.upToDate ? "Remove" : "Update") : "Install"}
                   </Text>
                 </Pressable>
               </View>
