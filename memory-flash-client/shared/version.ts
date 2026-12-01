@@ -7,4 +7,4 @@
  * runtime (Paseo bundles the entry), so the constant lives in source and
  * `tests/version.test.ts` keeps it equal to `package.json`.
  */
-export const PLUGIN_VERSION = "0.16.2";
+export const PLUGIN_VERSION = "0.17.0";

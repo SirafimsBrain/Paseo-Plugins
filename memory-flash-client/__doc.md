@@ -123,6 +123,8 @@ Implementation: `server/skill.ts` — `skillMarkdown()` / `skillFiles()` / `skil
 
 `checkedAt` and latency are recorded on the connection so the surface can show a status line. The check never logs the secret and never throws — failures come back as `status: "error"` with a readable message (refused, DNS, timeout, non-200, JSON-RPC error). `checkConnectionDraft` runs the same probe for an unsaved URL + key, so the UI can validate before saving.
 
+Since 0.17.0 the plugin also probes every enabled connection that has never been checked (`checkedAt === null`) once on load (`server/startup-probe.ts`). It runs the same health/initialize/tools-list sequence and persists `ok` or `error` with a timestamp, so a healthy host no longer looks unverified until the user presses Check. Connections that already carry a verdict are skipped — a daemon restart must not hammer the host — and manual Check stays the way to re-probe after the host changes. Hermetic tests skip this live probe.
+
 ## 7. MCP injection
 
 Each enabled connection becomes one HTTP MCP server in the agent config, built as an `as const` literal and type-checked where it is stored into `mcpServers` — the plugin deliberately does not import the MCP config types from `@getpaseo/protocol`, which Paseo does not supply to plugins.
@@ -757,6 +759,8 @@ that session only, so the plugin states what the injected remote tools are for.
 | This open contributes at least one remote server | appended |
 | The saved configuration already carries a configured name (host launches it) | appended |
 | Nothing is contributed (injection off, no connection, gated, unreadable record) | none |
+| Provider reports `supportsMcpServers: false` (Kimi/ACP agents with a saved entry) | none — no callable tool to promise |
+| Shared OpenCode v2 service block | none |
 | `purpose: "history"` | none |
 
 ### 21.2 `useTabState` — not possible on a screen in 0.17.1 (correction)
@@ -808,6 +812,18 @@ documented default prefix. A user template without the placeholders is left
 alone, and the text still never contains a key. Verification: typecheck exit 0,
 **8 suites / 94 tests**, including one-name, several-name and fallback rendering
 plus the hook's rendered-array assertion.
+
+**0.17.0 correction — never guess a tool prefix.** Live probing on Centurion prod
+showed that harnesses expose the same remote tools under different names: Paseo /
+OpenCode uses `<server>_<tool>` (`memory-flash_memory_search`), while the Kimi/ACP
+agent exposes `mcp__<server>__<tool>` (`mcp__memory-flash__memory_search`). The
+0.7.1 default taught Kimi agents to call `memory-flash_memory_*` tools that do not
+exist there. The default now names the bare tools (`memory_search`, `memory_save`,
+`memory_handoff`) and tells the agent to use the exact names its harness exposes for
+`{server}`; the placeholders still expand to the configured server names, and a
+user template is left alone. The instruction is also withheld when the provider
+reports `supportsMcpServers: false` or a shared OpenCode service blocks MCP — a
+saved server entry alone is not proof that the session has callable tools.
 
 ## 22. 0.16.1 — interface conformance with memory-flash, and one shared version
 

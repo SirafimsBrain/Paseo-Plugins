@@ -25,6 +25,7 @@ import {
   saveConnection as persistConnection,
 } from "./server/connections";
 import { probeConnection } from "./server/probe";
+import { probeUncheckedConnections } from "./server/startup-probe";
 import { checkConflict } from "./server/conflict";
 import {
   installSkill as installRemoteSkill,
@@ -83,9 +84,12 @@ export default function contribute(server: PluginServerContext) {
     }
   };
 
-  void settings.read().then((state) => {
-    if (state.status === "ready") applySettings(state.values);
-  });
+  const settingsReady = settings
+    .read()
+    .then((state) => {
+      if (state.status === "ready") applySettings(state.values);
+    })
+    .catch(() => undefined);
   const unsubscribeSettings = settings.subscribe((state) => {
     if (state.status === "ready") applySettings(state.values);
   });
@@ -267,18 +271,26 @@ export default function contribute(server: PluginServerContext) {
       // by this open or already saved — because the instruction promises tools it
       // can call. `history` opens never run a turn, and a gated-off agent gets
       // nothing.
+      const savedHasServer =
+        lookup.status === "found" &&
+        serverNames.some((name) => lookup.savedServers.includes(name));
       const instruction =
         values !== null &&
         instructionApplies({
           injectIntoAgents,
           purpose: request.purpose,
           injectedNames: decision.injectNames.length,
-          savedHasServer:
-            lookup.status === "found" &&
-            serverNames.some((name) => lookup.savedServers.includes(name)),
+          savedHasServer,
+          supportsMcpServers,
+          openCodeMcpBlock,
         })
           ? renderAgentInstructions(values.agentInstructions, serverNames)
           : null;
+      if (supportsMcpServers === false && savedHasServer) {
+        console.log(
+          `[memory-flash-client] session_open instructions skipped: provider cannot expose MCP tools (saved server: ${serverNames.join(", ")})`,
+        );
+      }
       if (instruction !== null) {
         console.log(
           `[memory-flash-client] session_open instructions appended (${request.reason})`,
@@ -399,6 +411,30 @@ export default function contribute(server: PluginServerContext) {
   server.handle(installSkill, (input) => installRemoteSkill(input.targetId));
 
   server.handle(uninstallSkill, (input) => uninstallRemoteSkill(input.targetId));
+
+  // 0.17.0: a newly added connection used to stay `status: unknown` until the
+  // user opened the screen and pressed Check. Probe the ones that have never
+  // been checked once the plugin (and its settings) has loaded, so the UI and
+  // clientStatus report a real verdict. Errors are persisted the same way as a
+  // manual Check; connections already checked are left alone.
+  // Hermetic tests drive the same hook with example.com URLs; skip the live
+  // probe there instead of opening real sockets from the suite.
+  if (process.env.NODE_ENV !== "test") {
+    void settingsReady
+      .then(() =>
+        probeUncheckedConnections({
+          list: loadConnections,
+          probe: (connection) =>
+            probeConnection(connection.url, connection.secret, resolveIdentity(currentSettings)),
+          persist: persistCheck,
+        }),
+      )
+      .then((count) => {
+        if (count > 0)
+          console.log(`[memory-flash-client] startup check: probed ${count} connection(s)`);
+      })
+      .catch(() => undefined);
+  }
 
   // -------------------------------------------------------------------------
 

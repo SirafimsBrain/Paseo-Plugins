@@ -22,10 +22,11 @@
 
 export const DEFAULT_AGENT_INSTRUCTIONS =
   "A shared remote memory base is connected to this agent through the `{servers}` " +
-  "MCP server(s). Their tools are prefixed with the server name — search " +
-  "(`{server}_memory_search`) before the first edit of a non-trivial task, save " +
-  "every bugfix the moment it is fixed (`{server}_memory_save`), and leave a " +
-  "handoff (`{server}_memory_handoff`) before you stop.";
+  "MCP server(s). Call the memory tools by the exact names your harness exposes " +
+  "for `{server}` — prefixes differ between harnesses, so check the tool list " +
+  "instead of guessing one. Search (`memory_search`) before the first edit of a " +
+  "non-trivial task, save every bugfix the moment it is fixed (`memory_save`), " +
+  "and leave a handoff (`memory_handoff`) before you stop.";
 
 /** Placeholder replaced with the first configured server name (the example tools). */
 export const SERVER_PLACEHOLDER = "{server}";
@@ -68,6 +69,10 @@ export interface ClientInstructionTarget {
   injectedNames: number;
   /** The agent's saved configuration already carries one of the configured names. */
   savedHasServer: boolean;
+  /** Host capability snapshot; `false` means the provider cannot expose MCP tools. */
+  supportsMcpServers: boolean | null;
+  /** Shared OpenCode v2 service block, when this open cannot carry an MCP server. */
+  openCodeMcpBlock: string | null;
 }
 
 /**
@@ -75,10 +80,14 @@ export interface ClientInstructionTarget {
  *
  * True when the agent is left with at least one remote server, either
  * contributed by this open or already saved on it. `history` opens never run a
- * turn, and an agent the user switched off gets nothing.
+ * turn, and an agent the user switched off gets nothing. A provider that cannot
+ * expose MCP tools must not receive an instruction that names tools it cannot
+ * call — a saved server entry alone is not proof that the session carries them
+ * (observed with Kimi/ACP agents reporting `supportsMcpServers: false`).
  */
 export function instructionApplies(input: ClientInstructionTarget): boolean {
   if (!input.injectIntoAgents) return false;
   if (input.purpose === "history") return false;
+  if (input.supportsMcpServers === false || input.openCodeMcpBlock !== null) return false;
   return input.injectedNames > 0 || input.savedHasServer;
 }
