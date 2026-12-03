@@ -364,14 +364,27 @@ export default function contribute(server: PluginServerContext): () => void {
   // loopback and was the one surface here reachable only from this machine. The
   // provider reports itself unavailable — rather than failing the share action —
   // when cloudflared is not installed. See server/tunnel.ts.
-  const removeTunnelProvider = server.registerTunnelProvider(
-    cloudflaredTunnelProvider((message) => console.log(message)),
-  );
+  // The id is host-wide, and a host that loads this plugin twice in one process — the
+  // 0.19.0 update path does — rejects the second registration. A rejected registration
+  // must not fail the whole plugin: the provider is an optional surface. (1.4.3: it
+  // did, and `paseo plugin update` rolled back every install of 1.4.2.)
+  let removeTunnelProvider: (() => void) | null = null;
+  try {
+    removeTunnelProvider = server.registerTunnelProvider(
+      cloudflaredTunnelProvider((message) => console.log(message)),
+    );
+  } catch (cause) {
+    console.warn(
+      `[remote-control] tunnel provider not registered: ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`,
+    );
+  }
 
   console.log(`[remote-control] plugin ready (version ${resolvePluginVersion()})`);
 
   return async () => {
-    removeTunnelProvider();
+    removeTunnelProvider?.();
     setActivityProvider(null);
     clearActivity();
     vault.lock();

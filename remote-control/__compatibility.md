@@ -1,10 +1,19 @@
 # Compatibility — remote-control
 
-Current: plugin **1.4.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.3**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.19.0).
 Verified against **Paseo 0.19.0 (2026-12-03)** — **compatible as-is**.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 1.4.3 — tolerant tunnel registration (2026-12-03)
+
+Patch (third digit +1). On a host that loads the plugin twice in one process — which
+`paseo plugin update` does while it builds and starts the new revision — the second
+`registerTunnelProvider` for the same id throws; 1.4.2 let that throw out of
+`contribute`, so every install of 1.4.2 failed and rolled back. Registration is now
+wrapped: the failure is logged, the returned disposer is optional, and the plugin runs
+without the tunnel provider instead of not at all.
 
 ## Plugin 1.4.2 — the 0.19.0 recommendations, implemented (2026-12-03)
 

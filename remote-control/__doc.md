@@ -2114,3 +2114,13 @@ console the user clicked from. `client/console-panel.tsx` now asks for
 covers the duplicate case: re-launching a connection focuses the tab that is already
 open instead of adding a second one. A host without the layout API, or a terminal the
 client does not know, keeps the host's own behaviour — placement is the only thing lost.
+
+## Plugin 1.4.3 — tolerant tunnel registration (2026-12-03)
+
+A patch over 1.4.2, found by installing it: `paseo plugin update` loads the plugin
+twice in one host process, and the tunnel-provider id is host-wide, so
+`registerTunnelProvider("cloudflared", …)` threw `Tunnel provider "cloudflared" is
+already registered` out of `contribute` and the update rolled back to the previous
+revision. The call is now wrapped in a try/catch that logs the rejection and leaves the
+disposer `null`; the cleanup function calls it optionally. A provider that cannot
+register is an optional surface missing, never a plugin that will not start.
