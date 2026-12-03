@@ -1,9 +1,54 @@
 # Compatibility — remote-control
 
-Current: plugin **1.2.1**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.18.1`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.18.1).
+Current: plugin **1.3.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.19.0).
+Verified against **Paseo 0.19.0 (2026-12-03)** — **compatible as-is**.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 1.3.2 — Paseo 0.19.0 pass (2026-12-03)
+
+Maintenance patch (1.3.1 → 1.3.2, third digit +1): the development pin and documentation
+only — **no source file changed, no behaviour change and no deprecated API found**.
+Release checked: [0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0); full
+evidence in [`__doc.md`](./__doc.md) §Paseo 0.19.0.
+
+- **The three new deprecations do not reach this plugin.** 0.19.0 adds exactly three
+  `@deprecated` marks to 0.18.1's eighteen — `openPanel` on `PluginClientContext` and on
+  the two command contexts — and removes none. remote-control never calls `openPanel`:
+  its console entries use `openScreen`, SSH launches go through
+  `paseo.terminals.create`, and its panels are registrations. The eighteen older marks
+  stay unused too; the two `server.on(` hits in the tree are the plugin's own `node:http`
+  listeners.
+- **`@getpaseo/plugin` (and the transitively pinned `client` / `protocol` / `relay`)
+  `0.18.1 → 0.19.0`: additive only.** New workspace layout API, `ProviderIcon`,
+  `registerTunnelProvider`, `readonly untrusted` on the lifecycle snapshots, usage
+  `retryAt` / `refresh`, ACP-only additions. Every declaration this plugin compiles
+  against kept its signature: the eleven `server.handle` RPCs, `defineSubscription`,
+  `registerSettings`, `paseo.terminals.create` / `capture` / `kill`, the client
+  registrations (`addWorkspacePanel` ×2, `addAgentPanel`, `addSidebarHeaderItem`,
+  `addSidebarView`, `addWorkspaceRowBadgeItem`, `addComposerItem`,
+  `addNewWorkspaceItem`, `addScreen`, three `addCommandCenterItem`,
+  `addSlashCommand`) and the `HttpOnly` console session.
+- **The 0.19.0 network changes were checked against this plugin's own URLs, not assumed:**
+  - *Loopback origin matching restricted to `localhost`, `127.0.0.1` and `::1` (#11686).*
+    The console binds `DEFAULT_CONSOLE_HOST = "127.0.0.1"` and every URL it builds is
+    `http://127.0.0.1:<port>`, so it stays inside the allowed set.
+  - *Services open at `localhost:<port>`; `*.localhost` service URLs are removed
+    (#11490).* The plugin never emits a `*.localhost` URL — its console URL and its
+    SSH/RDP/VNC targets are host:port targets, not Paseo service URLs.
+  - *Blocked client file access to the daemon's state in the Paseo home directory
+    (#11452).* The plugin reads `$PASEO_HOME/config.json` and `$PASEO_HOME/agents/**`
+    **server-side**, from the daemon subprocess, which the restriction does not cover.
+- **Floor unchanged (`requirements.paseo >=0.16.0`).** No 0.19.0 API is adopted. The dev
+  pin moved to `^0.19.0`.
+- **Verified:** `npm run typecheck` (plugin project and `console/tsconfig.json`) exit 0
+  and `npm test` **22 suites / 237 tests** pass against SDK 0.19.0. **Not verified:** no
+  daemon was started, so no SSH/RDP/VNC launch, console route or panel render was
+  exercised against 0.19.0.
+- **Open improvement proposals:** recorded in [`__doc.md`](./__doc.md) — a
+  `registerTunnelProvider` registration for the console, `server.notifications.send()` on
+  a finished session, and the layout API to place an SSH tab beside the connection list.
 
 ## Summary (former root README row)
 

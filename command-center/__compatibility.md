@@ -1,12 +1,48 @@
 # Compatibility — command-center
 
-Current: plugin **0.14.5**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`, `@getpaseo/client ^0.18.1`.
-Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration and
-**no deprecated API in use**; see *Plugin 0.14.5 — Paseo 0.18.1 pass* first, then
-*Plugin 0.14.4 — the 0.17.x improvements* and *Plugin 0.13.4 — Paseo 0.17.1 pass*
-below.
+Current: plugin **0.14.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`, `@getpaseo/client ^0.19.0`.
+Verified against **Paseo 0.19.0 (2026-12-03)** — compatible, no API migration and
+**no deprecated API in use**; see *Plugin 0.14.6 — Paseo 0.19.0 pass* first, then
+*Plugin 0.14.5 — Paseo 0.18.1 pass*, *Plugin 0.14.4 — the 0.17.x improvements* and
+*Plugin 0.13.4 — Paseo 0.17.1 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.14.6 — Paseo 0.19.0 pass (2026-12-03)
+
+Maintenance patch (0.14.5 → 0.14.6, third digit +1): both SDK pins and documentation
+only — **no source file changed, no new functionality, no behaviour change and no
+deprecated API found**. Release checked:
+[0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0); full evidence in
+[`__doc.md`](./__doc.md) §26.
+
+- **The three new deprecations do not reach this plugin.** 0.19.0 adds exactly three
+  `@deprecated` marks to 0.18.1's eighteen — `openPanel` on `PluginClientContext` and on
+  the two command contexts — and removes none. command-center never calls `openPanel`: its
+  five Command Center items use `openScreen`, and its agent panel and workspace badge are
+  registrations, not openers. The eighteen older marks stay unused as well.
+- **`@getpaseo/plugin` / `@getpaseo/client` `0.18.1 → 0.19.0`: additive only.** New
+  workspace layout API (`workspaceLayout`, `useWorkspaceLayout`), `ProviderIcon`,
+  `registerTunnelProvider`, `readonly untrusted` on the lifecycle snapshots, usage
+  `retryAt` / `refresh`, and `paseo.agents.ref(id).queue`
+  (`list` / `withdraw` / `promote` / `subscribe`) plus `backgroundWork` on the client, none
+  of which is removed or reshaped. Every method this plugin calls kept its signature —
+  including the four hooks (`agent.turn.after`, `workspace.create.after`,
+  `agent.archive.after`, `agent.open.before`), all twenty-odd `server.handle` methods,
+  `registerSettings`, `defineAgentTool`, `paseo.agents.ref().send / reload /
+  waitForFinish`, `paseo.workspaces.ref().agents.create` and the scheduler bridge.
+- **Floor unchanged (`requirements.paseo >=0.17.0`).** No 0.19.0 API is adopted, so the
+  floor keeps recording the API promise the plugin actually makes (`appendSystemPrompt`,
+  `focusHost`). Both dev pins moved to `^0.19.0` so the build type-checks against the
+  current declarations.
+- **Verified:** `npm run typecheck` (`tsc --noEmit`) exit 0 and `npm test`
+  **22 suites / 215 tests** pass against SDK 0.19.0. **Not verified:** no daemon was
+  started, so no hook, RPC, schedule or dashboard path was exercised live in a 0.19.0
+  client.
+- **Open improvement proposals:** recorded in [`__doc.md`](./__doc.md) §26.5 —
+  `ProviderIcon` in the target pickers, opening a run's agent or terminal *beside* the
+  history tab through the layout API, showing queued work with the new queue handle, an
+  `untrusted`-workspace gate on the MCP contribution, and `requirements.app`.
 
 ## Plugin 0.14.5 — Paseo 0.18.1 pass (2026-11-28)
 

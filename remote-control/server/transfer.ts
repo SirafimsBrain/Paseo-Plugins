@@ -40,6 +40,8 @@ const exportConnectionSchema = z.object({
   host: z.string().min(1),
   port: z.number().int().nullable().optional(),
   username: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  note: z.string().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   sortOrder: z.number().int().optional(),
   /** Semantic secret names → plaintext values, e.g. { password: "…" }. */
@@ -161,6 +163,8 @@ export async function buildExportBundle(
       host: connection.host,
       port: connection.port,
       username: connection.username,
+      tags: connection.tags ?? [],
+      note: connection.note ?? "",
       payload: stripSecretFields(connection.payload ?? {}, getProtocol(connection.protocol)?.secretFields ?? []),
       sortOrder: connection.sortOrder,
       secrets,
@@ -376,6 +380,10 @@ export async function importBundle(
     if (needsVault && !vault) throw new Error("secret storage is unavailable");
 
     const sortOrder = incoming.sortOrder ?? existing?.sortOrder ?? 0;
+    // Tags and notes travel with the bundle; a file written before they
+    // existed keeps whatever the row already carried.
+    const tags = incoming.tags ?? existing?.tags ?? [];
+    const note = incoming.note ?? existing?.note ?? "";
     if (existing) {
       store.updateConnection(id, {
         groupId,
@@ -384,6 +392,8 @@ export async function importBundle(
         host: incoming.host,
         port: incoming.port ?? null,
         username: incoming.username ?? "",
+        tags,
+        note,
         payload,
         secretRefs,
         sortOrder,
@@ -398,6 +408,8 @@ export async function importBundle(
         host: incoming.host,
         port: incoming.port ?? null,
         username: incoming.username ?? "",
+        tags,
+        note,
         payload,
         secretRefs,
         sortOrder,

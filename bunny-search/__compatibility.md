@@ -1,13 +1,60 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.9.9**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`.
-Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration
-needed and **no deprecated API in use**; see *Plugin 0.9.9 — Paseo 0.18.1 pass* first,
-then *Plugin 0.8.7 — the 0.17.x improvements*, *Plugin 0.7.7 — Paseo 0.17.1 pass*,
-*Plugin 0.7.6 — `agent.open.before` metadata fix*, *Plugin 0.7.5 —
-0.16.0 capabilities adopted* and *Plugin 0.6.5 — Paseo 0.16.0 pass* below.
+Current: plugin **0.9.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`.
+Verified against **Paseo 0.19.0 (2026-12-03)** — compatible, no API migration needed
+and **no deprecated API in use**; see *Plugin 0.9.10 — Paseo 0.19.0 pass* first, then
+*Plugin 0.9.9 — Paseo 0.18.1 pass*, *Plugin 0.8.7 — the 0.17.x improvements*,
+*Plugin 0.7.7 — Paseo 0.17.1 pass*, *Plugin 0.7.6 — `agent.open.before` metadata fix*,
+*Plugin 0.7.5 — 0.16.0 capabilities adopted* and *Plugin 0.6.5 — Paseo 0.16.0 pass*
+below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.9.10 — Paseo 0.19.0 pass (2026-12-03)
+
+Maintenance patch (0.9.9 → 0.9.10, third digit +1): the SDK pin and documentation only —
+**no source file changed, no new functionality, no behaviour change and no deprecated
+API found**. Release checked:
+[0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0); full evidence in
+[`__doc.md`](./__doc.md) §26.
+
+- **The three new deprecations do not reach this plugin.** 0.19.0 adds exactly three
+  `@deprecated` marks to 0.18.1's eighteen — `openPanel` on `PluginClientContext`, on
+  `PluginWorkspaceCommandContext` and on `PluginAgentCommandContext` — and removes none.
+  bunny-search has never called `openPanel`: it opens its screen with `openScreen` and
+  its agent panel is registered, not opened, by the plugin. The other eighteen marks
+  (the `client/react-native` entry with `useRevealedText`, `addSurface` /
+  `addSidebarItem` / `openSurface` / `PluginSidebarContribution`, the panel `context` /
+  `agentId` fields, `SettingsGroup`, `server.on` / `server.before`, the provider report
+  fields) stay unused.
+- **`@getpaseo/plugin` `0.18.1 → 0.19.0`: additive only.** New workspace layout API
+  (`workspaceLayout`, `useWorkspaceLayout`, `PluginWorkspaceLayout`), `ProviderIcon`,
+  the new `dist/server/tunnel.*` surface with `registerTunnelProvider`, `readonly
+  untrusted` on the lifecycle workspace/worktree snapshots, usage `retryAt` and `refresh`,
+  and ACP-only additions. Nothing was removed; every declaration this plugin compiles
+  against kept its shape (`addHook` ×2, `registerSettings`, `server.handle`,
+  `defineSubscription`, `defineAgentTool`, `addScreen` / `addSidebarHeaderItem` /
+  `addSettingsScreen` / `addCommandCenterItem` / `addComposerItem` / `addSlashCommand` /
+  `addAgentPanel`, `usePaseo` / `useRpc` / `useSettings` / `useSubscription` /
+  `useComposer`, `paseo.agents.ref()` — `refresh` / `reload` / `setMetadata`,
+  `SidebarRow`).
+- **The two hooks are untouched.** `agent.create.before` and `agent.open.before` keep
+  their payload and their allowed result fields (`env`, `tools`, `mcpServers`,
+  `appendSystemPrompt`); the new `untrusted` flag rides on the *workspace* and *worktree*
+  snapshots, not on these requests, so it cannot arrive unannounced.
+- **Floor unchanged (`requirements.paseo >=0.17.0`).** No 0.19.0 API is adopted, so the
+  floor keeps recording the API promise this plugin actually makes
+  (`appendSystemPrompt`, `focusHost`, `addAgentPanel`). The dev pin moved to `^0.19.0`
+  so the build type-checks against the current declarations; the host still supplies
+  the runtime instance.
+- **Verified:** `npm run typecheck` (`tsc -b`, server / client / tests projects) exit 0
+  and `npm test` **14 suites / 199 tests** pass (1 suite / 2 live-search tests skipped
+  without `BUNNY_LIVE=1`) against SDK 0.19.0. **Not verified:** a live daemon, a fresh
+  install of the 0.9.10 build, the hooks firing and the UI surfaces — no daemon was
+  started for this pass.
+- **Open improvement proposals:** recorded in [`__doc.md`](./__doc.md) §26.5 — an
+  `untrusted`-workspace gate for the injected MCP server, the agent panel opened *beside*
+  the chat through the layout API, and `requirements.app`.
 
 ## Plugin 0.9.9 — Paseo 0.18.1 pass (2026-11-28)
 

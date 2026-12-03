@@ -10,6 +10,7 @@ import {
   previewGhosttyImport,
 } from "./ghostty-config";
 import { bundleHasSecrets, buildExportBundle, importBundle, openBundle } from "./transfer";
+import { importMottyBackup } from "./import-motty";
 import { testSshConnection } from "./probe";
 import type { SshProbe } from "./probe";
 import { copyPublicKey } from "./key-copy";
@@ -591,6 +592,10 @@ export class ConsoleHttpServer {
                   ? null
                   : Number(b.port);
             const username = b.username ? String(b.username) : (source?.username ?? "");
+            const tags = Array.isArray(b.tags)
+              ? (b.tags as unknown[]).map(String)
+              : ((source?.tags ?? []) as string[]);
+            const note = typeof b.note === "string" ? b.note : (source?.note ?? "");
             // Payload is validated against the protocol schema *before* any
             // vault write, so a rejected create stores nothing (0.22.10).
             const payload = validatePayload(
@@ -656,7 +661,7 @@ export class ConsoleHttpServer {
               secretRefs = { ...secretRefs, gatewayPasswordSecret: secretName };
             }
             const conn = this.store!.createConnection({
-              id, groupId, name, protocol, host, port, username,
+              id, groupId, name, protocol, host, port, username, tags, note,
               payload,
               secretRefs,
             });
@@ -734,13 +739,15 @@ export class ConsoleHttpServer {
             const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
             const existing = this.store!.getConnection(id);
             if (!existing) { this.sendJson(res, 404, { error: "not found" }); return; }
-            const patch: { groupId?: string | null; name?: string; protocol?: string; host?: string; port?: number | null; username?: string; payload?: Record<string, unknown>; secretRefs?: Record<string, string> } = {};
+            const patch: { groupId?: string | null; name?: string; protocol?: string; host?: string; port?: number | null; username?: string; tags?: string[]; note?: string; payload?: Record<string, unknown>; secretRefs?: Record<string, string> } = {};
             if ("groupId" in b) patch.groupId = b.groupId === null ? null : String(b.groupId);
             if ("name" in b) patch.name = String(b.name);
             if ("protocol" in b) patch.protocol = String(b.protocol);
             if ("host" in b) patch.host = String(b.host);
             if ("port" in b) patch.port = b.port === null ? null : Number(b.port);
             if ("username" in b) patch.username = String(b.username);
+            if ("tags" in b) patch.tags = Array.isArray(b.tags) ? (b.tags as unknown[]).map(String) : [];
+            if ("note" in b) patch.note = String(b.note ?? "");
             if ("payload" in b) {
               const effectiveProtocol = "protocol" in b ? String(b.protocol) : existing.protocol;
               patch.payload = validatePayload(effectiveProtocol, b.payload);
@@ -871,6 +878,33 @@ export class ConsoleHttpServer {
           const bundle = openBundle(file, typeof b.passphrase === "string" ? b.passphrase : undefined);
           if (bundleHasSecrets(bundle)) this.requireOpenVault();
           const report = await importBundle(this.store!, this.vault, bundle, { mode });
+          this.sendJson(res, 200, { ok: true, ...report });
+        }).catch((cause) => {
+          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+        });
+        return;
+      }
+      // /api/import/motty — import ssh/rdp/vnc hosts from a Motty backup
+      // (`.mottybak`): Argon2id + AES-256-GCM envelope, mapped onto the
+      // plugin's bundle and applied with merge semantics (1.3.1).
+      if (url.pathname === "/api/import/motty") {
+        if (req.method !== "POST") { this.sendJson(res, 405, { error: "method not allowed" }); return; }
+        if (!this.store) { this.sendJson(res, 503, { error: "store unavailable" }); return; }
+        void this.readJsonBody(req).then(async (body) => {
+          const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+          const file = typeof b.file === "string" ? b.file : "";
+          if (file.length === 0) throw new Error("file is required");
+          const password =
+            typeof b.password === "string"
+              ? b.password
+              : typeof b.passphrase === "string"
+                ? b.passphrase
+                : "";
+          const mode = b.mode === "replace" ? ("replace" as const) : ("merge" as const);
+          const report = await importMottyBackup(this.store!, this.vault, file, password, {
+            mode,
+            pluginVersion: this.version,
+          });
           this.sendJson(res, 200, { ok: true, ...report });
         }).catch((cause) => {
           this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });

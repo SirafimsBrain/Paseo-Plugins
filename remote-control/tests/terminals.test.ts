@@ -78,6 +78,8 @@ function connection(overrides: Partial<Connection> = {}): Connection {
     host: "example.com",
     port: 2222,
     username: "alice",
+    tags: [],
+    note: "",
     payload: {},
     secretRefs: {},
     sortOrder: 0,

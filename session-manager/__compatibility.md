@@ -1,11 +1,102 @@
 # Compatibility — session-manager
 
-Current: plugin **0.8.2**, `requirements.paseo >=0.15.0`, `@getpaseo/plugin ^0.18.1`.
-Verified against **Paseo 0.18.1 (2026-11-28)** — compatible, no API migration,
-**no deprecated API in use**; see *Plugin 0.8.2 — Paseo 0.18.1 pass* first, then
-*Plugin 0.6.1 — Paseo 0.17.1 pass* below.
+Current: plugin **0.8.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`.
+Verified against **Paseo 0.19.0 (2026-12-03)** — compatible after **one deprecation
+migration** (`openPanel` → `workspaceLayout.open`), **no deprecated API left in use**;
+see *Plugin 0.8.3 — Paseo 0.19.0 pass* first, then *Plugin 0.8.2 — Paseo 0.18.1 pass*
+and *Plugin 0.6.1 — Paseo 0.17.1 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.8.3 — Paseo 0.19.0 pass (2026-12-03)
+
+Maintenance patch over 0.8.2 (third digit +1): the SDK pin, **one deprecation migration**
+and documentation. **No new functionality.** Release checked:
+[0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0); full evidence in
+[`__doc.md`](./__doc.md) §27.
+
+### The one deprecated API still called in this repository
+
+Paseo 0.19.0 marks `openPanel` `@deprecated` on all three contexts that expose it and
+replaces it with the new workspace layout API (removal announced for after
+**2027-05-01**):
+
+| Deprecated in 0.19.0 | Replacement shipped in 0.8.3 |
+| -------------------- | ---------------------------- |
+| `openPanel("session-manager")` in `/sessions` | `workspaceLayout.open({ panelId: "session-manager" })` |
+| `openPanel("session-manager")` in four Command Center items (open, older than 30 days, archived, refresh list) | `workspaceLayout.open({ panelId: "session-manager" })` |
+
+The id is passed bare, which the layout resolves to the calling plugin's own
+`session-manager` panel, so the qualified `session-manager/session-manager` form is not
+needed. `open` keeps what the callback did: an already open tab of the same panel is
+reused and focused, otherwise a tab is added to the focused pane.
+
+Two differences are the migration itself, not a side effect, and both are intentional:
+
+- **`open` can throw** `PluginWorkspaceUnavailableError` when this client does not know
+the workspace on the plugin's host (host workspaces not loaded yet, or the workspace was
+removed). The deprecated callback could not fail. A command that hits it now surfaces as
+a host error toast instead of doing nothing, which is the better outcome for "open the
+cleanup panel".
+- **`open` arranges but does not navigate.** Every call site runs from a Command Center
+item or a `/sessions` submission in a workspace the user is already looking at, which is
+precisely the case the reference describes as needing no `navigation.openWorkspace`.
+
+Both changes are confined to `index.client.tsx`; one small helper,
+`openSessionsPanel(layout)`, holds the call so the six sites cannot drift apart.
+
+### Floor `>=0.15.0` → `>=0.19.0`
+
+`workspaceLayout` / `useWorkspaceLayout` do not exist in `@getpaseo/plugin` before
+0.19.0 — checked, not assumed: `0.18.2` ships no `dist/client/workspace-layout.*` at all,
+and its `contracts.d.ts` still declares `openPanel` without a deprecation mark. A 0.18.x
+host would therefore fail on the first Command Center item, so the manifest gate has to
+move with the API. This is the first time this plugin's floor follows a **client** API;
+the three lifecycle hooks it registers (`agent.close.after`, `agent.archive.after`,
+`workspace.archive.after`) are unchanged by 0.19.0.
+
+### SDK diff `@getpaseo/plugin` `0.18.1 → 0.19.0`
+
+| Path | Kind | Content |
+| ---- | ---- | ------- |
+| `dist/client/workspace-layout.*` | **new** | `PluginWorkspaceLayout` (`open`/`focus`/`close`/`move`/`closePane`/`explorer`/`get`/`subscribe`), `useWorkspaceLayout`, `PluginWorkspaceLayoutState`, `PluginPane`, `PluginLayoutTab`, `PluginTabLocation`, `PluginPanelTarget`, `PluginTabPlacement`, `PluginOpenTabOptions`, `PluginWorkspaceUnavailableError` |
+| `dist/client/contracts.d.ts` | additive | `workspaceLayout(workspaceId)` on `PluginClientContext`; `workspaceLayout` on workspace and agent command contexts; `readonly id` on `PluginTab`; `PluginProviderIconProps` |
+| `dist/client/ui.d.ts` | additive | `ProviderIcon` |
+| `dist/server/tunnel.*` | **new** | `registerTunnelProvider` and the tunnel status/event types |
+| `dist/server/lifecycle.d.ts` | additive | `readonly untrusted` on the workspace and worktree snapshots |
+| `dist/server/usage.d.ts` | additive | `retryAt` on a failed report, `refresh: "automatic" \| "manual"` on a usage source |
+| `dist/server/acp*`, `provider.d.ts` | additive | `interruptGraceMs`, `interruptKillGraceMs`, `includeToolCall`, `turnEnd`, `parseProviderInput` / `parseProviderEvent`, `AcpFormElicitation` — provider authors only |
+| `dist/server/contracts.d.ts` | additive | `registerTunnelProvider` on `PluginServerContext` |
+
+Nothing was removed and no declaration this plugin compiles against changed shape.
+
+### Deprecated set
+
+0.19.0 adds exactly **three** `@deprecated` marks to 0.18.1's eighteen — the three
+`openPanel` declarations — and removes none. After this release the plugin references
+none of them: the unmigrated marks are `client/react-native` (and `useRevealedText`),
+`addSurface` / `addSidebarItem` / `openSurface` / `PluginSidebarContribution`, the panel
+`context` / `agentId` fields, `SettingsGroup`, `server.on` / `server.before` (removal
+after 2027-04-30) and the provider report fields.
+
+### Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (`tsc --noEmit`) against SDK 0.19.0 | **exit 0** |
+| `npm test` | **16 suites / 125 tests pass** |
+| Deprecated-API scan over `index.client.tsx`, `index.server.ts`, `client/`, `server/`, `shared/`, `tests/` | **no `openPanel` call left**; the two remaining matches in `client/sidebar-item.tsx` are the explanatory comment, rewritten to name the layout handle |
+| `paseo-plugin.json` | parses, `requirements.paseo` = `>=0.19.0` |
+| Live | not run — no daemon was started for this pass; nothing but the panel-open path changed, and it is covered by typecheck against the real 0.19.0 declarations |
+
+### What 0.19.0 changes for a user of this plugin
+
+- **The plugin approval prompt.** The app now asks once per host before running plugin
+code (#11717). The first activation of session-manager on a host shows that prompt; a
+General setting turns it off.
+- **Node.js 22.16.0 or later** is required by the CLI and the daemon (#11410). The
+plugin's subprocess runs on that Node, so this is now the effective runtime floor for
+`node:sqlite` compaction and the vendor CLI spawns. No source change was needed.
 
 ## Plugin 0.8.2 — Paseo 0.18.1 pass (2026-11-28)
 

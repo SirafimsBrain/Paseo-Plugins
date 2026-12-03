@@ -66,6 +66,18 @@ export class Store {
     } catch {
       // column already exists
     }
+    // 1.3.1: connection tags and note (imported from Motty and exported with
+    // the bundle). Stored as a JSON array / plain text, never a secret.
+    for (const statement of [
+      "ALTER TABLE connections ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+      "ALTER TABLE connections ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+    ]) {
+      try {
+        this.db.prepare(statement).run();
+      } catch {
+        // column already exists
+      }
+    }
   }
 
   schemaVersion(): number {
@@ -141,6 +153,8 @@ export class Store {
     host: string;
     port: number | null;
     username?: string;
+    tags?: string[];
+    note?: string;
     payload?: Record<string, unknown>;
     secretRefs?: Record<string, string>;
     sortOrder?: number;
@@ -148,7 +162,7 @@ export class Store {
     const now = Date.now();
     this.db
       .prepare(
-        "INSERT INTO connections (id, group_id, name, protocol, host, port, username, payload, secret_refs, sort_order, created_at, updated_at, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+        "INSERT INTO connections (id, group_id, name, protocol, host, port, username, tags, note, payload, secret_refs, sort_order, created_at, updated_at, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
       )
       .run(
         input.id,
@@ -158,6 +172,8 @@ export class Store {
         input.host,
         input.port,
         input.username ?? "",
+        JSON.stringify(input.tags ?? []),
+        input.note ?? "",
         JSON.stringify(input.payload ?? {}),
         JSON.stringify(input.secretRefs ?? {}),
         input.sortOrder ?? 0,
@@ -192,6 +208,8 @@ export class Store {
     host: string;
     port: number | null;
     username: string;
+    tags: string[];
+    note: string;
     payload: Record<string, unknown>;
     secretRefs: Record<string, string>;
     sortOrder: number;
@@ -212,6 +230,8 @@ export class Store {
     if (patch.host !== undefined) set("host", patch.host);
     if (patch.port !== undefined) set("port", patch.port);
     if (patch.username !== undefined) set("username", patch.username);
+    if (patch.tags !== undefined) set("tags", JSON.stringify(patch.tags));
+    if (patch.note !== undefined) set("note", patch.note);
     if (patch.payload !== undefined) set("payload", JSON.stringify(patch.payload));
     if (patch.secretRefs !== undefined) set("secret_refs", JSON.stringify(patch.secretRefs));
     if (patch.sortOrder !== undefined) set("sort_order", patch.sortOrder);
@@ -271,6 +291,8 @@ function rowToConnection(row: Record<string, unknown>): Connection {
     host: String(row.host),
     port: row.port === null ? null : Number(row.port),
     username: String(row.username ?? ""),
+    tags: safeJson<string[]>(row.tags, []).filter((tag): tag is string => typeof tag === "string"),
+    note: String(row.note ?? ""),
     payload: safeJson(row.payload, {}),
     secretRefs: safeJson(row.secret_refs, {}),
     sortOrder: Number(row.sort_order),

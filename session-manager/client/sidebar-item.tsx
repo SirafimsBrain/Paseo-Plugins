@@ -14,8 +14,9 @@ import { useHostTypography } from "./use-host-typography";
 /**
  * Sidebar footer item (0.5.0): a status/count entry point for the plugin.
  *
- * A sidebar item receives `openScreen` and `openPopover`, but no `openPanel`
- * (the host reserves `openPanel` for Command Center callbacks), so the row
+ * A sidebar item receives `openScreen` and `openPopover`, but no workspace
+ * layout handle (Paseo hands `workspaceLayout` to Command Center and slash
+ * callbacks only), so the row
  * cannot open the Agent sessions workspace panel itself. It therefore opens a
  * summary popover — per-provider counts, the whole-store sizes and the cleanup
  * due count — and points at the panel for the destructive flow.

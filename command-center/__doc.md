@@ -1564,3 +1564,134 @@ the required discriminants of `addCommandCenterItem`. **Nothing to replace.**
 | Deprecated-API scan over the plugin sources | **no hits** |
 | Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` with `[paseo] Plugin ready`, its `agent.open.before` hook fired on five real session opens, and no hook, scheduler-bridge or contribution error was logged |
 | Not verified | a fresh install of the 0.14.5 build in an isolated 0.18.1 daemon, a real schedule round trip, a real prompt/shell dispatch after the bump, and the UI |
+
+## 26. Paseo 0.19.0 — compatibility pass (2026-12-03, plugin 0.14.6)
+
+Maintenance patch (0.14.5 → 0.14.6, third digit +1): both SDK pins and documentation.
+Release checked: [0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0).
+**No source file changed.**
+
+### 26.1 Method — bottom-up and top-down
+
+Bottom-up: install `@getpaseo/plugin@0.19.0` and `@getpaseo/client@0.19.0` beside the
+0.18.1 pair, `diff -rq` over `dist/`, `diff -u` each changed declaration, extract both
+`@deprecated` sets, grep the plugin's sources for every deprecated spelling, then
+typecheck and test against the new declarations.
+
+Top-down: walk each user-facing surface back to its registration and host contract. That
+half matters here more than in the other three plugins, because command-center's surface
+is wide — six Command Center items, a screen with deep links, a composer item, a sidebar
+row, an agent panel, a workspace badge, a settings screen, an attachment source, `/cc`,
+an agent tool, a scheduler bridge and a dashboard.
+
+| Surface | Registration / entry | Host contract used | 0.19.0 status |
+| ------- | -------------------- | ------------------ | ------------- |
+| Command Center screen + deep links | `addScreen` with a param-driven title, `openScreen` | non-deprecated screen | unchanged |
+| Sidebar row | `addSidebarHeaderItem` + `SidebarRow` | non-deprecated sidebar item | unchanged |
+| ⌘K → open / dashboard / workspace | `addCommandCenterItem` ×3 (`global`, `global`, `workspace`) | `openScreen` | unchanged |
+| ⌘K → refresh tools | `addCommandCenterItem` (`agent`) | `rpc(agentReload)`, `agents.ref(id).reload()` | unchanged |
+| Composer *save as command* | `addComposerItem` | `useComposer()` | unchanged |
+| Attachment picker | `addAttachmentSource` + `rpc(searchCommandsForAttachment)` | attachment-source contract | unchanged |
+| Agent panel | `addAgentPanel` | `params.agentId` | unchanged |
+| Workspace row badge | `addWorkspaceRowBadgeItem` + `useRpc` | badge contract | unchanged |
+| Settings screen | `addSettingsScreen` + `registerSettings` | settings API | unchanged |
+| `/cc` | `addSlashCommand` (`context: "agent"`) | `rpc` ×4, `openScreen` | unchanged |
+| `command_center_run` agent tool | `defineAgentTool` | agent tool transport | unchanged |
+| MCP contribution | `addHook("agent.open.before")` | hook result: `tools`, `mcpServers`, `appendSystemPrompt` | unchanged |
+| Provenance instruction | `addHook("agent.open.before")` | `appendSystemPrompt` | unchanged |
+| Turn tracking, archives, workspace seeding | `addHook` ×3 (`agent.turn.after`, `agent.archive.after`, `workspace.create.after`) | lifecycle events | unchanged; the payloads only gained a field (`untrusted`), see 26.2 |
+| Commands, history, categories, schedules, run/batch, reload, export/import, files, attachment search | `server.handle` ×~25 | RPC transport | unchanged |
+| Live run feed | `defineSubscription` + `eventsStream` | subscription transport | unchanged |
+| Scheduler bridge | `createSchedule` / `updateSchedule` / `scheduleAction` / `listScheduleRuns` | `@getpaseo/client` schedule methods | unchanged |
+| Dashboard | `daemon-connection.ts` (`ws://127.0.0.1:6767/ws` default), loopback HTTP | daemon WebSocket | compatible — see 26.4 |
+
+Nothing in that table depends on a symbol 0.19.0 removed, renamed or marked deprecated.
+The one callback the release *changes* — `workspaceLayout` being added next to
+`openPanel` — is additional; this plugin used neither.
+
+### 26.2 SDK diff `@getpaseo/plugin` `0.18.1 → 0.19.0`
+
+| Addition | What it gives a plugin | Used here |
+| ------- | ---------------------- | --------- |
+| `PluginWorkspaceLayout`, `useWorkspaceLayout`, `client.workspaceLayout`, `workspaceLayout` in command contexts, `PluginTab.id` | Arrange panes and tabs; read the layout; place a panel beside, in a split or in the Explorer | no — recommendation 26.5 item 2 |
+| `ProviderIcon` (`client/ui`) | Paseo's provider icons, across hosts | no — recommendation 26.5 item 1 |
+| `registerTunnelProvider` (`server`) | Share a workspace service publicly through a tunnel | no — the dashboard is loopback-only by design |
+| `readonly untrusted` on `PluginHookWorkspace` / `PluginHookWorktree` | Distinguish a workspace from a fork change request | no — recommendation 26.5 item 4 |
+| usage `retryAt`, `refresh: "automatic" \| "manual"` | Usage-source authors only; this plugin registers no usage source | n/a |
+| ACP `interruptGraceMs` / `interruptKillGraceMs`, `includeToolCall`, `turnEnd`, `parseProviderInput` / `parseProviderEvent`, `AcpFormElicitation` | Provider authors only; this plugin registers no provider | n/a |
+
+`@getpaseo/client` 0.19.0 adds `PaseoAgentQueueHandle`
+(`paseo.agents.ref(id).queue`: `list` / `withdraw` / `promote` / `subscribe`),
+`backgroundWork`, the sync/resource collections, daemon-client snapshots and a
+`rewind` event variant. Nothing the plugin calls changed signature: the executor's
+`handle.send(prompt, { activeTurnBehavior })`, `waitForFinish`, `reload`,
+`workspaces.ref().agents.create`, the schedule methods and the terminal calls are all
+declared as before.
+
+### 26.3 Deprecated set
+
+0.19.0 adds exactly **three** marks to 0.18.1's eighteen — the three `openPanel`
+declarations, removal announced for after **2027-05-01** — and removes none. This plugin
+calls none of them and none of the older eighteen either, so nothing was migrated. The
+scan (`openPanel`, `openSurface`, `addSurface`, `addSidebarItem`, `SettingsGroup`,
+`useRevealedText`, `client/react-native`, `server.on(`, `server.before(`) over
+`index.client.tsx`, `index.server.ts`, `client/`, `server/`, `shared/` and `tests/` is
+clean.
+
+### 26.4 Verification
+
+| Check | Result |
+| ----- | ------ |
+| SDKs in `node_modules` | `@getpaseo/plugin 0.19.0`, `@getpaseo/client 0.19.0` |
+| `npm run typecheck` (`tsc --noEmit`) | **exit 0** |
+| `npm test` | **22 suites / 215 tests pass** |
+| Deprecated-API scan | **no hits** |
+| Dashboard WebSocket default | `ws://127.0.0.1:6767/ws` — inside the loopback set 0.19.0 now enforces (`localhost`, `127.0.0.1`, `::1`), so the #11686 restriction does not break it |
+| Loopback HTTP | the dashboard binds loopback; the release's `*.localhost` service-URL removal (#11490) does not touch it |
+| Live daemon | **not run** — no daemon was started, so no hook, RPC, schedule run or dashboard path was exercised against 0.19.0 |
+
+### 26.5 Recommendations for improvement (recorded, not implemented)
+
+1. **`ProviderIcon` in the provider pickers and the dashboard.** The run dialog, the
+   command editor and the dashboard name providers (`codex`, `claude`, …) as text. 0.19.0
+   ships `ProviderIcon` from `@getpaseo/plugin/client/ui`; one component replaces the text
+   badge per row and resolves the right icon per host, which is exactly what a list that
+   spans hosts needs.
+2. **Open a run's agent or terminal *beside* the history tab.** History rows and the
+   dashboard currently use `navigation.openAgent` / the host's default tab placement,
+   which leaves the Command Center. With the layout handle a row can place the target:
+   `workspaceLayout.open({ panelId: "paseo/agent", params: { agentId } }, { placement: { type: "beside" } })`
+   for agent runs, or `{ panelId: "paseo/terminal", params: { terminalId } }` for terminal
+   commands — the run list stays visible while the result is inspected, which is the
+   manual-review loop the history tab exists for.
+3. **Show queued work.** `agents.ref(id).queue` is new in 0.19.0. The executor already
+   sends `activeTurnBehavior` (`interrupt` / `steer` / `queue`), but a run queued behind a
+   long turn is indistinguishable in the history from one that started. Subscribing to
+   `queue` would let a run row say "queued, position 2" and offer `withdraw` / `promote`
+   without leaving the dashboard — and the queue now survives daemon restarts, so the
+   state is worth showing.
+4. **Gate the MCP contribution on `untrusted` workspaces.** The `agent.open.before` hook
+   injects MCP servers from command definitions into the agent's session. For a workspace
+   created from a fork change request, that means a third-party repository's agent runs
+   with servers a user configured for their own trusted projects. 0.19.0 exposes
+   `readonly untrusted` on the hook workspace/worktree snapshots (`workspace.create.after`,
+   `workspace.archive.after`, `worktree.create.after`); recording it in the plugin's
+   workspace metadata and skipping the contribution for those workspaces is a small,
+   data-only change.
+5. **Declare `requirements.app`.** 0.19.0 added a separate app floor (#11494). Not added
+   now: no 0.19.0 client API is adopted, so there is nothing for the key to guard.
+
+### 26.6 What 0.19.0 changes for users of this plugin
+
+- **Plugin approval prompt** (#11717): one prompt per host before plugin code runs. This
+  plugin contributes an agent tool and MCP servers, so the prompt is the intended check —
+  worth naming when explaining it.
+- **Node.js 22.16.0 or later** for the CLI and daemon (#11410). The plugin spawns vendor
+  CLIs and runs a loopback HTTP server inside the daemon subprocess; no code change, but
+  the floor is now explicit.
+- **Chat history and queues live on the host** (#11410). The dashboard's agent views read
+  the daemon's agent records and the SDK snapshots, not a local chat store, so the move is
+  transparent — and the queue now surviving restarts is the reason recommendation 3 is
+  worth doing at all.
+- **`paseo.json`, `paseo ls --json` and `paseo hub run` fixes** (#11768, #11423, #11408)
+  are host-side; the plugin calls the SDK, not the CLI, so none of them reaches it.

@@ -1324,3 +1324,156 @@ still returns no hit for `addSurface`, `addSidebarItem`, `openSurface`, `Setting
 | Deprecated-API scan over the plugin sources | **no hits** |
 | Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` with `[paseo] Plugin ready` and no hook or contribution error |
 | Not verified | a fresh install of the 0.8.2 build in an isolated 0.18.1 daemon, a hook firing after the bump (no agent was stopped or archived in that window), and the UI |
+
+## 27. Paseo 0.19.0 — compatibility pass (2026-12-03, plugin 0.8.3)
+
+Maintenance patch over 0.8.2 (third digit +1): the SDK pin, **one deprecation
+migration** and documentation. Release checked:
+[0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0).
+
+This pass was run top-down as well as bottom-up: every user-facing entry point of the
+plugin (`/sessions`, the four Command Center items, the workspace panel, the agent
+panel, the sidebar footer row, the settings screen, the export/compact RPCs) was walked
+back to the registration and the host contract behind it, instead of only grepping for
+removed symbols. That is what surfaced the one deprecation: the panel-open path is a
+*callback* (`openPanel`), not a registration, so a search driven by the registration
+table would have missed it.
+
+### 27.1 The migration
+
+Paseo 0.19.0 deprecated `openPanel` on `PluginClientContext`,
+`PluginWorkspaceCommandContext` and `PluginAgentCommandContext`, and added the workspace
+layout API that replaces it (removal announced for after **2027-05-01**):
+
+| Before (0.8.2) | After (0.8.3) |
+| -------------- | ------------- |
+| `onSubmit({ openPanel })` → `openPanel("session-manager")` | `onSubmit({ workspaceLayout })` → `openSessionsPanel(workspaceLayout)` |
+| `onSelect({ openPanel })` → `openPanel("session-manager")` (×3) | `onSelect({ workspaceLayout })` → `openSessionsPanel(workspaceLayout)` |
+| `onSelect({ agent, rpc, openPanel })` → `openPanel("session-manager")` | `onSelect({ agent, rpc, workspaceLayout })` → `openSessionsPanel(workspaceLayout)` |
+
+The helper itself is three lines and lives in `index.client.tsx`:
+
+```ts
+function openSessionsPanel(layout: PluginWorkspaceLayout): void {
+  layout.open({ panelId: PANEL_ID });
+}
+```
+
+`PANEL_ID` (`"session-manager"`) is now shared by the `addWorkspacePanel` registration
+and the opener, so a rename cannot desynchronise them. A bare panel id is resolved by
+the layout to the calling plugin's own panel — the qualified `session-manager/<id>` form
+is only needed to reach another plugin's or Paseo's own panel.
+
+**Behaviour preserved:** `workspaceLayout.open` with the default `reveal` intent reuses
+an open tab of the same panel and focuses it, otherwise adds one to the focused pane —
+which is what the deprecated callback did.
+
+**Behaviour changed, deliberately:**
+
+1. `open` throws `PluginWorkspaceUnavailableError` when this client does not know the
+   workspace on the plugin's host (host workspaces not loaded yet, workspace removed).
+   The callback could not fail. The host renders a thrown command as an error toast, so
+   the failure becomes visible instead of silent — the right trade for "open the cleanup
+   panel".
+2. `open` arranges and does not navigate; the deprecated path could also reveal the
+   workspace. Every call site is a Command Center item or a `/sessions` submission made
+   from a workspace the user is already viewing, so no `navigation.openWorkspace` is
+   needed. Were a global entry point added later, it would need one.
+
+### 27.2 Floor and pin
+
+`requirements.paseo` `>=0.15.0` → **`>=0.19.0`**; `@getpaseo/plugin` `^0.18.1` →
+`^0.19.0`.
+
+The layout handle is not a 0.18 API, and this was checked against the published
+packages rather than inferred from the docs:
+
+| SDK | `dist/client/workspace-layout.*` | `openPanel` deprecation mark |
+| --- | -------------------------------- | ---------------------------- |
+| 0.18.1 | absent | absent |
+| 0.18.2 | absent | absent |
+| 0.19.0 | present | present (×3) |
+
+A 0.18.x host would therefore load the bundle and then fail on the first Command Center
+item, which is exactly the failure class the manifest gate exists to prevent. It is the
+first time this plugin's floor is set by a *client* API — the three lifecycle hooks it
+registers (`agent.close.after`, `agent.archive.after`, `workspace.archive.after`) are
+untouched by 0.19.0.
+
+### 27.3 SDK diff `@getpaseo/plugin` `0.18.1 → 0.19.0`
+
+Both tarballs were installed and `diff -rq` / `diff -u` over `dist/`:
+
+| Path | Kind | Content |
+| ---- | ---- | ------- |
+| `dist/client/workspace-layout.*` | **new** | `PluginWorkspaceLayout` (`open`, `focus`, `close`, `move`, `closePane`, `explorer.show/hide/toggle`, `get`, `subscribe`), `useWorkspaceLayout`, `PluginWorkspaceLayoutState`, `PluginPane`, `PluginLayoutTab`, `PluginTabLocation`, `PluginPanelTarget`, `PluginTabPlacement`, `PluginOpenTabOptions`, `PluginWorkspaceUnavailableError` |
+| `dist/client/contracts.d.ts` | additive + 3 marks | `workspaceLayout(workspaceId)` on `PluginClientContext`; `workspaceLayout` on both command contexts; `readonly id` on `PluginTab`; `PluginProviderIconProps`; the three `openPanel` deprecations |
+| `dist/client/ui.d.ts`, `client/index.d.ts`, `client/host.d.ts` | additive | `ProviderIcon`, the new exports and the layout provider used by the host |
+| `dist/server/tunnel.*` | **new** | `TunnelProviderRegistration` and `PluginServerContext.registerTunnelProvider` |
+| `dist/server/lifecycle.d.ts` | additive | `readonly untrusted` on `PluginHookWorkspace` and `PluginHookWorktree` |
+| `dist/server/usage.d.ts` | additive | `retryAt` on a failed usage report; `refresh: "automatic" \| "manual"` on a usage source |
+| `dist/server/acp.d.ts`, `acp-internal/elicitation.*`, `provider.d.ts` | additive | `interruptGraceMs` / `interruptKillGraceMs`, `includeToolCall`, `turnEnd`, `parseProviderInput` / `parseProviderEvent`, `AcpFormElicitation` — provider authors only |
+
+Nothing was removed and no declaration this plugin compiles against changed shape.
+
+### 27.4 Deprecated set
+
+0.19.0 adds exactly **three** marks to 0.18.1's eighteen — the three `openPanel`
+declarations — and removes none. The unmigrated marks are the `client/react-native`
+entry (with `useRevealedText`), `addSurface` / `addSidebarItem` / `openSurface` /
+`PluginSidebarContribution`, the panel `context` / `agentId` fields, `SettingsGroup`,
+`server.on` / `server.before` (removal after 2027-04-30) and the provider report fields.
+This plugin references none of them.
+
+### 27.5 Verification
+
+| Check | Result |
+| ----- | ------ |
+| `npm run typecheck` (`tsc --noEmit`) against SDK 0.19.0 | **exit 0** |
+| `npm test` | **16 suites / 125 tests pass** |
+| Deprecated-API scan (`openPanel`, `openSurface`, `addSurface`, `addSidebarItem`, `SettingsGroup`, `useRevealedText`, `client/react-native`, `server.on(`, `server.before(`) over `index.client.tsx`, `index.server.ts`, `client/`, `server/`, `shared/`, `tests/` | **no call left**; the only `openPanel` matches are the comment in `client/sidebar-item.tsx`, rewritten to name the layout handle |
+| `paseo-plugin.json` | parses; `requirements.paseo` = `>=0.19.0` |
+| Live daemon | **not run** — no daemon was started for this pass. The migration is a client-side call swap covered by typecheck against the real 0.19.0 declarations and by the 125-test suite; the panel actually opening in a 0.19.0 client is unverified here |
+
+### 27.6 What 0.19.0 changes for users of this plugin
+
+- **Plugin approval prompt** (#11717): the app asks once per host before running plugin
+  code; a General setting turns it off. The first activation of session-manager on a host
+  shows that prompt. Worth one line in a support answer, nothing in code.
+- **Node.js 22.16.0 or later** is required by the CLI and daemon (#11410). The plugin
+  subprocess runs on that Node, so it is the effective runtime floor for the `node:sqlite`
+  compaction path and the vendor CLI spawns. No source change was needed.
+- **Chat history and queued messages now live on the host** (#11410, and the queue
+  survives restarts). This plugin scans session stores, not the Paseo chat store, so the
+  move does not affect it — but it does mean the daemon's own agent records are now the
+  only place a conversation lives, which is worth remembering before recommending a
+  "delete everything" cleanup.
+
+### 27.7 Recommendations for improvement (recorded, not implemented)
+
+1. **Open an agent beside the sessions panel.** The panel's "open agent" action goes
+   through `navigation.openAgent`, which navigates away and drops the list. With the
+   layout handle a row could instead call
+   `useWorkspaceLayout(workspaceId).open({ panelId: "paseo/agent", params: { agentId } }, { placement: { type: "beside" } })`
+   so the transcript and the session list are visible together — the workflow the panel
+   exists for (decide which old session to delete *while* reading it).
+2. **Use `requirements.app`.** 0.19.0 gives the manifest a separate `requirements.app`
+   floor (#11494). This plugin's client half now needs a 0.19.0 *app* even if a 0.19.0
+   daemon is present; declaring `"app": ">=0.19.0"` would state that explicitly instead
+   of over-constraining the daemon. Held back here because the key is only understood by
+   0.19.0+ hosts and the pass could not exercise an older host's manifest parser.
+3. **Show queued work on the "still running" hint.** 0.19.0 exposes
+   `paseo.agents.ref(id).queue` (`list`, `withdraw`, `promote`, `subscribe`). The
+   running/cleanup hints currently read the process and the store only; an agent with a
+   long queued backlog can look idle. Reading `queue.list()` would let the panel say
+   "running, 3 queued" and offer to withdraw them before deleting a session.
+4. **Notify when a long compaction finishes.** `server.notifications.send()` (0.18.0) is
+   unadopted; the store compaction is the one operation long enough for a user to
+   navigate away from the settings screen mid-run.
+5. **Respect `untrusted` workspaces in export.** 0.19.0 adds `readonly untrusted` to the
+   `PluginHookWorkspace` / `PluginHookWorktree` snapshots (available in
+   `workspace.create.after`, `workspace.archive.after` and `worktree.create.after`, not
+   on the per-agent hooks this plugin uses). A workspace created from a fork change
+   request carries transcript paths and provider CLIs a user may not want exported by a
+   one-click action; recording the flag at creation and warning on export is a cheap
+   guard.

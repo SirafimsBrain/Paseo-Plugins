@@ -1629,3 +1629,131 @@ repository needed happened in 0.5.3 (`server.before` → `server.addHook`) and 0
 | Deprecated-API scan over the plugin sources | **no hits** |
 | Live daemon | **0.18.1** on this machine; the installed HEAD revision is `running` (`[paseo] Plugin ready`, settings mirror written) and `agent.open.before` fired on five real session opens with no hook, boundary or contribution error |
 | Not verified | a fresh install of the 0.9.9 build in an isolated 0.18.1 daemon, a live `agent.create.before` firing after the bump, and the UI surfaces |
+
+## 26. Paseo 0.19.0 — compatibility pass (2026-12-03, plugin 0.9.10)
+
+Maintenance patch (0.9.9 → 0.9.10, third digit +1): the dev pin and documentation.
+Release checked: [0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0).
+**No source file changed.**
+
+### 26.1 Method — bottom-up and top-down
+
+The bottom-up half was the usual one: install `@getpaseo/plugin@0.19.0` beside `0.18.1`,
+`diff -rq` over `dist/`, `diff -u` each changed declaration, extract both `@deprecated`
+sets, grep the plugin's sources for every deprecated spelling, then typecheck and test
+against the new declarations.
+
+The top-down half walked every user-facing surface of the plugin back to the code and the
+host contract behind it, because a symbol-level diff only finds removals and renames, not
+*usage patterns* the release changes underneath. Each row below is one surface a user can
+reach.
+
+| Surface | Registration / entry | Host contract used | 0.19.0 status |
+| ------- | -------------------- | ------------------ | ------------- |
+| Sidebar row with connection dot | `addSidebarHeaderItem` + `useSubscription` | non-deprecated sidebar item | unchanged |
+| Bunny Search screen | `addScreen` + `openScreen` | non-deprecated screen | unchanged |
+| ⌘K → settings screen | `addCommandCenterItem` (`context: "global"`) | `openScreen` | unchanged |
+| ⌘K → *Search the web for this agent's task* | `addCommandCenterItem` (`context: "agent"`) | `agent.title`, `openScreen` with params | unchanged |
+| ⌘K → *Repair search tools* | `addCommandCenterItem` (`context: "agent"`) | `rpc(agentReload)`, `paseo.agents.ref(id).reload()` | unchanged |
+| Composer *Search* control | `addComposerItem` + `useComposer()` | host `Action`, `insertText` | unchanged |
+| `/bunny-search <query>` | `addSlashCommand` (`context: "agent"`) | `rpc(runSearch)`, `composers({ agentId })` | unchanged |
+| Agent panel | `addAgentPanel` | `params.agentId`, `useComposer` | unchanged (registration only — the plugin never opens it, see 26.5) |
+| Settings screen | `addSettingsScreen` + `registerSettings` | settings API | unchanged |
+| MCP injection | `addHook("agent.create.before")`, `addHook("agent.open.before")` | hook request/result: `tools`, `mcpServers`, `appendSystemPrompt` | unchanged |
+| Agent tool `bunny_web_search` | `defineAgentTool` / `defineAgentTool`-backed reload | agent tool transport | unchanged |
+| Status stream, connection test/status, search | `defineSubscription` + `server.handle` ×5 | RPC + subscription transport | unchanged |
+
+No surface depends on a callback that 0.19.0 changed. The one new callback in the
+release — `workspaceLayout` on the command contexts — is *additional*, not a replacement
+for anything this plugin uses.
+
+### 26.2 SDK diff `@getpaseo/plugin` `0.18.1 → 0.19.0`
+
+`diff -rq` over the two unpacked tarballs reports changed files only in
+`dist/client/{contracts,host,index,ui,runtime-context-bridge}`, `dist/contracts.d.ts`,
+`dist/server/{acp*,contracts,index,lifecycle,provider,usage}` and `package.json`, plus
+three new files: `dist/client/workspace-layout.*`, `dist/server/tunnel.*` and
+`dist/server/acp-internal/elicitation.*`.
+
+| Addition | What it gives a plugin |
+| ------- | ---------------------- |
+| `PluginWorkspaceLayout`, `useWorkspaceLayout`, `client.workspaceLayout(workspaceId)` | Open, focus, close, move and split workspace panes and tabs from plugin code; read the layout; `workspaceLayout` is also in the workspace and agent command contexts |
+| `readonly id` on `PluginTab` | A panel can name its own tab in the layout |
+| `ProviderIcon` (`client/ui`, `PluginProviderIconProps`) | Paseo's own provider icons in plugin UI, including across hosts |
+| `registerTunnelProvider` (`server`) | Share a workspace service through a tunnel, with status and event reporting |
+| `readonly untrusted` on `PluginHookWorkspace` / `PluginHookWorktree` | Tell a workspace that came from a fork change request from a trusted one |
+| usage `retryAt`, `refresh: "automatic" \| "manual"` | Provider/usage-source authors only |
+| ACP `interruptGraceMs`, `interruptKillGraceMs`, `includeToolCall`, `turnEnd`, `AcpFormElicitation`, `parseProviderInput` / `parseProviderEvent` | Provider/authors only — this plugin registers no provider |
+
+Nothing was removed, and every declaration listed in 26.1 kept its signature.
+
+### 26.3 Deprecated set
+
+0.19.0 adds exactly **three** `@deprecated` marks to 0.18.1's eighteen and removes none.
+They are the three `openPanel` declarations (`PluginClientContext`,
+`PluginWorkspaceCommandContext`, `PluginAgentCommandContext`), all pointing at
+`workspaceLayout.open(...)`, removal announced for after **2027-05-01**.
+
+This plugin calls none of them, and none of the eighteen older marks either. The
+`openSurface` / `addSurface` matches in the tree are prose — the migration notes in this
+file, §11 and §12, plus `README.md` — and nothing in `client/`, `server/`, `shared/` or
+`tests/`.
+
+The plugin is therefore unaffected by the deprecation, as are `command-center` and
+`remote-control`, which also never call `openPanel`. `session-manager` did call it, and
+its 0.8.3 records the replacement (`workspaceLayout.open({ panelId })`).
+
+### 26.4 Verification
+
+| Check | Result |
+| ----- | ------ |
+| SDK in `node_modules` at the time of the run | `@getpaseo/plugin 0.19.0` |
+| `npm run typecheck` (`tsc -b` — server, client and tests projects) | **exit 0** |
+| `npm test` (`pretest` rebuilds `dist/mcp-server.js`) | **14 suites / 199 tests pass**, 1 suite / 2 tests skipped (live search without `BUNNY_LIVE=1`) |
+| Deprecated-API scan over `index.client.tsx`, `index.server.ts`, `client/`, `server/`, `shared/`, `tests/` | **no hits** for `openPanel`, `openSurface`, `addSurface`, `addSidebarItem`, `SettingsGroup`, `useRevealedText`, `client/react-native`, `server.on(`, `server.before(` |
+| Manifest | `requirements.paseo` stays `>=0.17.0`; the build still lists `npm ci` + `npm run bundle` |
+| Live daemon | **not run** — no daemon was started for this pass. The hooks firing, the MCP server reaching an agent turn and the UI surfaces are unverified here; the decision matrix is covered by `tests/agent-hooks.test.ts` |
+
+### 26.5 Recommendations for improvement (recorded, not implemented)
+
+1. **Gate injection on `untrusted` workspaces.** 0.19.0 adds `readonly untrusted` to the
+   lifecycle workspace and worktree snapshots. This plugin injects an MCP server (or the
+   `bunny_web_search` tool plus an `appendSystemPrompt` instruction) into *every* agent
+   when `injectIntoAgents` is on, including agents in a worktree cut from a fork change
+   request — attacker-controlled repository content that the agent will read with a live
+   web-search tool. The flag is not on the `agent.create.before` / `agent.open.before`
+   requests this plugin handles, so the work is a lookup: record `untrusted` in the
+   plugin's own agent metadata during `workspace.create.after` / `worktree.create.after`,
+   then skip injection for those agents unless a setting re-enables it. Section 16.3's
+   OpenCode guard shows the shape of such a gate — this one would be simpler, because the
+   decision is data, not a probe.
+2. **Open the agent panel *beside* the chat.** *Search the web for this agent's task*
+   currently calls `openScreen` with `{ q: agent.title }`, which navigates away from the
+   conversation to a full screen; *Repair search tools* and `/bunny-search` stay in the
+   composer. With 0.19.0 the Command Center item could open the already-registered agent
+   panel next to the chat instead:
+   `workspaceLayout.open({ panelId: "bunny-search-agent", params: { agentId: agent.id } }, { placement: { type: "beside" } })`.
+   The results would land in view without losing the transcript — the one workflow the
+   screen cannot offer.
+3. **Declare `requirements.app`.** 0.19.0 added a separate app floor (#11494). Once this
+   plugin adopts a client API newer than its daemon floor, `"app": ">=0.19.0"` would say
+   so without over-constraining the daemon (which only needs 0.17.0 today). Not added now:
+   it is unused, and an unused manifest key is a claim nothing verifies.
+4. **Surface provider health with `ProviderIcon`.** The *Recent agents* list and the
+   settings screen name providers as text. `ProviderIcon` is a drop-in for a badge per
+   row, and it resolves the icon on the right host.
+
+### 26.6 What 0.19.0 changes for users of this plugin
+
+- **Plugin approval prompt** (#11717): one prompt per host before plugin code runs. The
+  first activation of bunny-search shows it; the MCP server it installs is the kind of
+  trust that prompt exists for, so it is worth mentioning when answering "why did Paseo
+  ask me this?".
+- **Node.js 22.16.0 or later** for the CLI and daemon (#11410). The plugin spawns
+  `process.execPath` for the MCP server and discovers a separate `ddgs` Python, so the
+  daemon's Node is also the MCP server's Node — nothing to change, but it is now the
+  documented floor.
+- **Services open at `localhost:<port>` and `*.localhost` service URLs are removed**
+  (#11490). The plugin's `searxngBaseUrl` default is `http://127.0.0.1:8888/search` and
+  its proxy examples use `127.0.0.1`, so no stored setting can reference a removed
+  `*.localhost` form.

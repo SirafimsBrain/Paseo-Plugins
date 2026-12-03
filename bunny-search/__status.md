@@ -1,7 +1,7 @@
 # Status — bunny-search
 
-Current: plugin **0.9.9**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.18.1`,
-verified against **Paseo 0.18.1 (2026-11-28)** — **compatible**.
+Current: plugin **0.9.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`,
+verified against **Paseo 0.19.0 (2026-12-03)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -10,7 +10,19 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 ## Verdict
 
-Compatible; additive-only SDK diff and no deprecated API in use.
+Compatible; additive-only SDK diff and no deprecated API in use. The one API 0.19.0
+deprecates (`openPanel`) was never called here — the plugin opens its screen with
+`openScreen` and registers its agent panel instead of opening it.
+
+## Release notes
+
+- **0.9.10** — the Paseo 0.19.0 verification release (third digit +1): the dev pin moves
+  to `^0.19.0` and the 0.18.1 → 0.19.0 diff, the deprecated-set comparison and the
+  test evidence are recorded in [`__compatibility.md`](./__compatibility.md) and
+  [`__doc.md`](./__doc.md) §26. No code change, no behaviour change, no deprecated API
+  found. The floor stays `>=0.17.0` because nothing newer is adopted.
+- **0.9.9** — the Paseo 0.18.1 verification release (pin only).
+- **0.9.8** — provider verification snapshot (documentation only).
 
 ## Provider verification (2026-11-24, this machine)
 

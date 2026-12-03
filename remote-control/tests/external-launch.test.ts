@@ -24,6 +24,8 @@ function connection(overrides: Partial<Connection> = {}): Connection {
     host: "10.0.0.7",
     port: null,
     username: "alice",
+    tags: [],
+    note: "",
     payload: {},
     secretRefs: {},
     sortOrder: 0,

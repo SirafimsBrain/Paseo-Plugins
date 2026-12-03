@@ -1,8 +1,8 @@
 # Status — remote-control
 
-Current: plugin **1.2.1**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.18.1`
+Current: plugin **1.3.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
-`@getpaseo/relay` at the same version), verified against **Paseo 0.18.1 (2026-11-28)**
+`@getpaseo/relay` at the same version), verified against **Paseo 0.19.0 (2026-12-03)**
 — **compatible as-is**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -13,10 +13,21 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 ## Verdict
 
 Compatible as-is; no deprecated or removed API used, no lifecycle hook registered, every
-RPC answers on 0.18.1.
+RPC answers on 0.19.0. The API 0.19.0 deprecates (`openPanel`) was never called here.
 
 ## Release notes
 
+- **1.3.2** — the Paseo 0.19.0 verification release (third digit +1): the dev pin moves to
+  `^0.19.0` (which also moves the transitively installed `@getpaseo/client` / `protocol` /
+  `relay`), and the 0.18.1 → 0.19.0 diff, the deprecated-set comparison and the test
+  evidence are recorded in [`__compatibility.md`](./__compatibility.md) and
+  [`__doc.md`](./__doc.md). No code change, no behaviour change, no deprecated API found.
+  The 0.19.0 loopback-origin restriction, the removal of `*.localhost` service URLs and
+  the block on client file access to the daemon's state were checked against the URLs and
+  paths this plugin actually uses — all compatible. This entry also corrects the version
+  line above, which still read 1.2.1 after 1.3.1 shipped.
+- **1.3.1 / 1.3.0** — Motty backup import (customer-requested, 2026-12-02); 1.3.1 is the
+  released build.
 - **1.2.1** — the Paseo 0.18.1 verification release (third digit +1): the dev pin and the
   lockfile move to `^0.18.1` (which also moves the transitively installed
   `@getpaseo/client` / `protocol` / `relay`), and the 0.17.1 → 0.18.1 diff, the

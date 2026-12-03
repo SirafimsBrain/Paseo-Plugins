@@ -28,6 +28,10 @@ export const connectionSchema = z.object({
   host: z.string().min(1),
   port: z.number().int().min(1).max(65535).nullable(),
   username: z.string(),
+  /** Free-form labels (Motty tags arrive here on import). */
+  tags: z.array(z.string()),
+  /** Free-form note shown with the row (Motty notes arrive here on import). */
+  note: z.string(),
   payload: z.record(z.string(), z.unknown()),
   secretRefs: z.record(z.string(), z.string()),
   sortOrder: z.number().int(),
@@ -51,6 +55,8 @@ export const newConnectionInputSchema = z.object({
   host: z.string().min(1),
   port: z.number().int().min(1).max(65535).nullable().optional(),
   username: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  note: z.string().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   secretRefs: z.record(z.string(), z.string()).optional(),
 });

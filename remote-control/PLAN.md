@@ -1,5 +1,17 @@
 # remote-control — план разработки (атомарные этапы)
 
+> **Статус 1.3.1 — этап 1.3.0: импорт подключений из бэкапа Motty (2026-12-02):**
+> заказчик явно снял заморозку 1.0.0 ради одной функции — импорта ssh/rdp/vnc
+> подключений из файла `.mottybak` (Motty, `t8y2/motty`); вторая цифра поднята
+> по его решению (`1.2.1` → `1.3.1`, тег `remote-control@1.3.1`). Плагин получил
+> поля подключения **tags** и **note**, отдельный маршрут `POST /api/import/motty`
+> и модуль `server/import-motty.ts`: конверт Motty (Argon2id + AES-256-GCM, AAD —
+> читаемый заголовок конверта вместе с солью) открывается через
+> `node:crypto.argon2` (только callback → promisify), документ маппится в
+> собственный `ExportBundle` и применяется существующим `importBundle()`
+> (merge по protocol+host+port+username+name). Подробности — `__doc.md`,
+> раздел «Stage 1.3.0 — Motty backup import».
+>
 > **Статус 1.0.0 — релиз и режим bugfix (2026-11-08):** по слову «release»
 > первая цифра поднята с обнулением остальных (`0.29.11` → `1.0.0`, тег
 > `remote-control@1.0.0`). Плагин переходит в **эксплуатацию**: добавление
@@ -1126,6 +1138,38 @@ GET  /api/ghostty/import      preview   POST /api/ghostty/import (apply)
   живой sync/backup/отказ на чужой alias и `Connection refused` при
   отсутствии sshd; «запуск по `ssh <alias>`» живьём не проверялся — на этой
   машине нет ssh-хоста.
+
+**1.3.0. Импорт подключений из бэкапа Motty** → `1.3.1` *(выполнено 2026-12-02 по явному снятию заморозки заказчиком)*
+- Запрос: импортировать ssh/rdp/vnc из `.mottybak` (Motty, Backup & sync →
+  Export), всё что есть в бэкапе — как есть, остальное — значениями плагина;
+  пароли и вложенные группы (Motty вкладывает папки через `a/b`); приоритет
+  merge, дубликат — protocol+host+port+user+name; теги да, заметки Motty
+  сохранять, jump-хосты только задокументировать; отдельный маршрут, чтобы не
+  перегружать `/api/import`.
+- Формат (по исходникам `internal/backup`): `{format:"motty-backup", version:2,
+  kdf:{name:"argon2id", time, memory_kib, threads, salt}, nonce, data}`;
+  ключ — `argon2id(password, salt, …, 32)`, `data` — AES-256-GCM
+  (ciphertext‖tag), AAD — `format/version/kdf/time/memory_kib/threads/` + соль;
+  лимит 64 МиБ, `version > 2` — отказ.
+- Сделано: `server/import-motty.ts` (конверт, дешифровка, парсинг документа,
+  маппинг в `ExportBundle`), `POST /api/import/motty`, кнопка *Import Motty* в
+  консоли, поля `tags`/`note` в модели, SQLite (`ALTER TABLE … ADD COLUMN`) и
+  бандле экспорта/импорта, колонка Tags и поля формы в консоли.
+- Пароли: `credential:<id>` → `host:<catalog id>:password` →
+  `host:<id>:vnc-system-password:<user>` → legacy
+  `password:<account>@<address>:<port>`.
+- Не переносится (задокументировано): jump/tunnel (`via_ssh`, маршруты Motty),
+  приватные ключи и отпечатки, OTP и пароли ключей, сниппеты, заметки-страницы,
+  форварды, сессии, `known_hosts`, цвета/иконки, `login_command`, idle
+  keepalive, RDP console/CredSSP-твики; telnet/serial/WSL пропускаются со
+  счётчиком `skipped`.
+- Приёмка: `tsc` оба проекта, `npm test` — **22 файла / 237 тестов**; новый
+  `tests/import-motty.test.ts` (5) запечатывает бэкап ровно как Motty (реальный
+  Argon2id, AAD, ciphertext‖tag) и проверяет дешифровку, ошибки пароля/формата/
+  версии, маппинг ssh/rdp/vnc, вложенные группы, теги/заметки, три источника
+  паролей, пропуск telnet/tombstone, дефолтные порты и идемпотентность merge.
+  Реальный `.mottybak` и кнопка в UI — отдельная задача отладки (заказчик даст
+  файл).
 
 ---
 

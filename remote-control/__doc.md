@@ -1845,3 +1845,232 @@ differing only in line numbers — so 0.18 introduces no deprecation. The marks 
 Patch bump because nothing is new: the development pin is now `^0.18.1`,
 `requirements.paseo` stays `>=0.16.0` (nothing 0.17-only or 0.18-only is adopted), and
 the change is tagged `remote-control@1.2.1`.
+
+## Stage 1.3.0 — Motty backup import (2026-12-02, plugin 1.3.1)
+
+The customer lifted the 1.0.0 freeze for one feature (response to the analysis of
+`t8y2/motty`): import ssh/rdp/vnc connections from a Motty backup file. The
+requested shape, in their words: all options that exist in the backup, defaults
+for the rest; passwords and nested groups; merge first, create when nothing
+matches (protocol+host+port+user+name, unchanged); tags yes, motty notes kept,
+jump hosts documented but not implemented; a separate `POST /api/import/motty`
+route so the existing import code is not overloaded. Second digit bumped by the
+customer's decision even though import already existed: 1.2.1 → 1.3.1.
+
+### What the file is (read from the Motty sources, `internal/backup`)
+
+```jsonc
+{
+  "format": "motty-backup",
+  "version": 2,                       // > 2 → "made by a newer version"
+  "kdf": { "name": "argon2id", "time": 3, "memory_kib": 65536,
+           "threads": 4, "salt": "<base64, 16 bytes>" },
+  "nonce": "<base64, 12 bytes>",
+  "data": "<base64>"                  // AES-256-GCM ciphertext || 16-byte tag
+}
+```
+
+- Key = `argon2id(password, salt, time, memory_kib, threads, 32)`; the GCM
+  additional data is the readable header itself:
+  `"<format>/<version>/<kdf.name>/<time>/<memory_kib>/<threads>/"` + salt bytes.
+  So editing the costs or the salt fails to open instead of opening something
+  else.
+- Bounds Motty enforces and this importer re-checks before the KDF: file ≤ 64
+  MiB, `time` 1..16, `memory_kib` 8..1 MiB, `threads` 1..16, salt ≥ 8 bytes.
+- Node has no synchronous Argon2; `node:crypto.argon2` is callback-only (it
+  returns nothing when called without one, so the plugin promisifies it). Node
+  24, present in the Paseo runtime and verified against Motty's own
+  Argon2id vector: password `password`, salt `somesalt`, m=65536, t=2, p=1 →
+  `09316115…93cf7`). It is reached through a narrow cast because the pinned
+  `@types/node` predates it; a missing function is a readable error, not a
+  crash.
+
+### The plaintext document
+
+`{ created, device, format, writer, records[], known_hosts, secrets[],
+shortcut_preferences }`. Each record is
+`{ kind, id, stamp, deleted?, payload: { o?, d } }` and `d` is the saved object:
+
+| kind | id | fields used here |
+| --- | --- | --- |
+| `host` | `host_<hex>` (catalog id) | `label, group, tags, notes, address, user, port, protocol, credential`, the RDP/VNC transport flags |
+| `group` | the folder path (`Work/Prod`) | `name` (same path) |
+| `credential` | `cred_<hex>` | `name, user` |
+
+`protocol` is empty for SSH; `telnet`, `serial`, `vnc`, `rdp`, `wsl` otherwise.
+`secrets[]` are `{ name, value, stamp, deleted }` with the value in the clear.
+
+### Mapping
+
+| Motty | plugin |
+| --- | --- |
+| `label` | `name` (falls back to `address`) |
+| `address`, `port` | `host`, `port` (`0` → `null`, the row's default port, so a merge can match) |
+| `user` | `username`; an RDP `CORP\alice` is split into `username: "alice"` + `payload.domain: "CORP"`; an empty user falls back to the credential's user |
+| `group` path | nested groups: every prefix of `a/b/c` is a group, `parentId` from the prefix above |
+| `tags`, `notes` | `tags`, `note` (new columns, see below) |
+| `protocol` | `ssh` / `rdp` / `vnc`; anything else skipped and counted |
+| RDP `clipboard, microphone, all_monitors, no_audio` | `clipboard, microphone, multimon, sound: "2"` (`sound: "0"` when audio is on) |
+| RDP `color_depth`, `desktop_width/height` | `bpp`, `width`, `height` (only values the FreeRDP field enum accepts) |
+| RDP `standard_security` / `tls_only` | `sec: "rdp"` / `sec: "tls"` |
+| VNC `clipboard`, `color_depth`, `desktop_encoding` | `acceptClipboard`+`sendClipboard`, `colorDepth`, `encoding` (matched against the viewer enum) |
+| password | see below |
+
+Passwords are looked up most-specific first:
+`credential:<id>` → `host:<catalog id>:password` →
+`host:<catalog id>:vnc-system-password:<user>` →
+`password:<account>@<address>:<port>` (accounts `user`, `rdp:user`, `vnc:user`,
+`vnc`; ports the row's and the protocol default). The first non-empty value
+becomes the bundle's `secrets.password` and `importBundle()` writes it into this
+machine's vault under the new connection id.
+
+### Not imported (documented, by the customer's decision for jump hosts)
+
+Jump/tunnel hops (`via_ssh`, Motty's routes/proxies), private keys and
+fingerprints, OTP secrets and key passphrases, snippets, notes pages, forwards,
+sessions, `known_hosts`, `shortcut_preferences`, colours/icons/system hints,
+`login_command`, idle keepalive, X11/agent forwarding, Motty's `console`/CredSSP
+tweaks and `effects`. Tombstones (`deleted: true`) are dropped; hosts whose
+protocol is telnet/serial/WSL or that have no address are skipped. The report's
+`skipped` counts tombstones + unsupported/invalid hosts.
+
+### Schema and bundle changes
+
+- `Connection` gained `tags: string[]` and `note: string` (`shared/connections.ts`),
+  stored as `connections.tags` (JSON array) and `connections.note` (text) with
+  the same `ALTER TABLE … ADD COLUMN` migration style as `groups.color`. The
+  export bundle carries both as optional fields; `importBundle()` keeps the
+  row's existing values when an older file omits them.
+- `POST /api/connections` and `PATCH /api/connections/:id` accept `tags` /
+  `note`; a duplicate inherits them from its source.
+- Console: a Tags column (plain text, not `innerHTML`) plus Tags/Note form
+  fields, the note as the row tooltip.
+
+### Contract
+
+```text
+POST /api/import/motty  { file, password?, passphrase?, mode?: "merge"|"replace" }
+  → 200 { ok, mode, groups: {created, reused}, connections: {created, updated},
+          passwords, skipped, source: {hosts, groups} }
+```
+
+400 with a readable message for: not JSON, not a Motty backup, a newer format
+version, a missing/wrong password, a tampered file. `importBundle()` still
+refuses secrets while the storage is closed, so the route answers the same
+panel-pointing 400 as `/api/import`. Merge is the only mode the console offers.
+
+### Verification
+
+`server/import-motty.ts` is covered by `tests/import-motty.test.ts`, which seals
+a backup exactly as Motty does (real Argon2id through `node:crypto.argon2`,
+AES-256-GCM with the header as AAD, ciphertext||tag) and checks: round-trip
+decryption, wrong password / foreign file / newer version / empty password, the
+ssh/RDP/VNC mapping, nested groups, tags and notes de-duplication, the three
+password sources, skipped telnet + tombstone records, default ports, merge
+idempotency and store contents. The real `.mottybak` sample and the console
+button are exercised in the separate UI debugging pass the customer announced.
+
+## Paseo 0.19.0 — compatibility pass (2026-12-03, plugin 1.3.2)
+
+Maintenance patch (1.3.1 → 1.3.2, third digit +1): the development pin and documentation.
+Release checked: [0.19.0](https://github.com/getpaseo/paseo/releases/tag/v0.19.0).
+**No source file changed.**
+
+### Method
+
+The bottom-up half was the usual one: `@getpaseo/plugin` `0.18.1` and `0.19.0` unpacked
+from npm, `diff -rq` over `dist/`, `diff -u` per changed declaration, both `@deprecated`
+sets extracted and compared, the plugin's sources grepped for every deprecated spelling,
+then both TypeScript projects and the whole suite run against the 0.19.0 declarations.
+
+The top-down half walked the feature set back to the code and then to the *host
+behaviour* the release changed, because 0.19.0 changes three things that a symbol diff
+cannot see: loopback origin matching (#11686), service URLs (#11490) and client access to
+the daemon's state directory (#11452). Each of them is checked against the URL or path
+this plugin actually produces, not against an assumption.
+
+| Surface | Registration / entry | 0.19.0 status |
+| ------- | -------------------- | ------------- |
+| Explorer panel (connection list, launch actions) | `addWorkspacePanel` (`locations: ["explorer"]`) | unchanged |
+| Workspace tab (settings) | `addWorkspacePanel` (`locations: ["workspace"]`) | unchanged |
+| Agent panel | `addAgentPanel` | unchanged |
+| Console sidebar row | `addSidebarHeaderItem` | unchanged |
+| Sidebar view | `addSidebarView` | unchanged |
+| Workspace row badge | `addWorkspaceRowBadgeItem` | unchanged |
+| Composer "connect to host" | `addComposerItem` | unchanged |
+| New-workspace host field | `addNewWorkspaceItem` | unchanged |
+| Console screen + three Command Center items | `addScreen`, `addCommandCenterItem` ×3 | unchanged |
+| `/remote console \| new \| lock` | `addSlashCommand` | unchanged |
+| SSH launch | `paseo.terminals.create` (+ `capture`, `kill`) | unchanged; another plugin's `terminal.create.before` may still wrap it |
+| Console HTTP API | loopback server, `HttpOnly` session cookie | **re-checked**, see below |
+| Eleven RPCs, activity subscription | `server.handle` ×11, `defineSubscription` | unchanged |
+
+### The three 0.19.0 behaviour changes, checked
+
+| Change | What the plugin does | Verdict |
+| ------ | -------------------- | ------- |
+| **Loopback origin matching restricted to `localhost`, `127.0.0.1` and `::1`** (#11686) | `DEFAULT_CONSOLE_HOST = "127.0.0.1"`; every URL it builds is `http://127.0.0.1:<port>`; `ssh-config` / `probe` / `vault` read local files, not daemon origins | compatible |
+| **Services open at `localhost:<port>`; `*.localhost` service URLs removed** (#11490) | no `*.localhost` anywhere; console URLs are explicit `host:port`, and ssh/rdp/vnc targets are user hosts | compatible |
+| **Client file access to the daemon's state under `$PASEO_HOME` blocked; a changed daemon key is warned about** (#11452) | the plugin reads `$PASEO_HOME/config.json`, `$PASEO_HOME/agents/**` and its own `$PASEO_HOME/plugins/remote-control` store **server-side**, inside the daemon subprocess — not from a client | compatible; the restriction is aimed at client code, and nothing here runs in the client |
+
+### SDK diff `@getpaseo/plugin` `0.18.1 → 0.19.0`
+
+| Addition | What it gives a plugin | Relevant here |
+| ------- | ---------------------- | ------------- |
+| `PluginWorkspaceLayout`, `useWorkspaceLayout`, `client.workspaceLayout`, `workspaceLayout` in command contexts | Arrange panes and tabs; place a tab beside, in a split or in the Explorer | yes — see recommendation 3 |
+| `ProviderIcon` (`client/ui`) | Provider icons | no — the plugin lists connections, not agent providers |
+| `registerTunnelProvider` (`server`) + `TunnelProviderRegistration`, status and event types | Share a workspace service at a public URL through a tunnel | yes — see recommendation 1 |
+| `readonly untrusted` on `PluginHookWorkspace` / `PluginHookWorktree` | Distinguish a fork-PR workspace | no — the plugin registers no lifecycle hook and its launches are user-initiated |
+| usage `retryAt`, `refresh` | Usage-source authors only | n/a |
+| ACP additions (`interruptGraceMs`, `includeToolCall`, `turnEnd`, `AcpFormElicitation`, `parseProviderInput` / `parseProviderEvent`) | Provider authors only | n/a |
+
+Nothing was removed, and no declaration this plugin compiles against changed shape — the
+eleven RPCs, both panels, the agent panel, the sidebar view, the badge, the composer item,
+the New-workspace item, `addScreen`, the three Command Center items, `/remote`, the
+`HttpOnly` cookie exchange and the binary export payload all kept their signatures.
+
+### Deprecated set
+
+0.19.0 adds exactly **three** `@deprecated` marks to 0.18.1's eighteen — `openPanel` on
+`PluginClientContext`, `PluginWorkspaceCommandContext` and `PluginAgentCommandContext`,
+removal announced for after **2027-05-01** — and removes none.
+
+This plugin references none of the twenty-one: no `openPanel` (console entries open a
+*screen*), no `openSurface` / `addSurface` / `addSidebarItem`, no `SettingsGroup`, no
+`useRevealedText`, no `client/react-native`, no `server.on` / `server.before` (the plugin
+registers no lifecycle hook at all), no deprecated panel `context` / `agentId`, no
+provider report fields. The two `server.on(` matches in `server/http-server.ts` are the
+plugin's own `node:http` listeners (`error`, `clientError`).
+
+### Verification
+
+| Check | Result |
+| ----- | ------ |
+| SDKs in `node_modules` | `@getpaseo/plugin 0.19.0`, with `@getpaseo/client` / `protocol` / `relay` 0.19.0 transitively |
+| `npm run typecheck` (plugin project + `console/tsconfig.json`) | **exit 0** |
+| `npm test` (`pretest` rebuilds both bundles) | **22 suites / 237 tests pass** |
+| Deprecated-API scan | **no hits** |
+| Live daemon | **not run** — no daemon was started, so no SSH/RDP/VNC launch, console route or panel render was exercised against 0.19.0. The console's HTTP surface, cookie trade and command builders remain covered by the 22 suites |
+
+### Recommendations for improvement (recorded, not implemented)
+
+1. **Register a tunnel provider for the console.** 0.19.0 adds
+   `server.registerTunnelProvider(...)` and, with it, "Share services through tunnels" in
+   the Scripts menu. The plugin already runs a real HTTP application on loopback — the one
+   thing that endpoint lacks is reachability from another device. A
+   `TunnelProviderRegistration` (`status()`, `open(target, context)` reporting
+   `connecting` / `ready(url)` / `reconnecting` / `error` / `closed`) would let a user open
+   the console from a phone without exposing a port by hand, and would keep the `HttpOnly`
+   cookie flow intact because the tunnel only proxies. This is the largest of the
+   opportunities the release opens up.
+2. **Notify on a finished session.** `server.notifications.send()` (0.18.0) is unadopted.
+   An SSH tab whose command exits, or a vault that auto-locks after the inactivity window,
+   are exactly the events a user away from the app wants one notification for.
+3. **Place an SSH tab beside the connection list.** The launch RPC creates a terminal and
+   leaves placement to the host. With the layout handle, `paseo/terminal` can be opened
+   deliberately — `workspaceLayout.open({ panelId: "paseo/terminal", params: { terminalId } }, { placement: { type: "beside" } })`
+   — so the connection list stays visible while working in the session, and
+   `move` / `focus` can bring an already open session forward instead of creating another.
+4. **Say which session is which in the tab title.** Related to 3: several SSH tabs to the
+   same host are indistinguishable today. The layout state exposes `title` and `modified`
+   per tab, which is enough to detect a duplicate before opening a third one.

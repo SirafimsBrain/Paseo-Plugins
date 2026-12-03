@@ -884,6 +884,12 @@ function openConnectionForm(initial: any | null, opts: { duplicateOf?: string } 
   const hostI = input(initial?.host ?? "", "text", "host");
   const portI = input(initial?.port ? String(initial.port) : "", "text", "port (empty=default)");
   const userI = input(initial?.username ?? "", "text", "username");
+  const tagsI = input(
+    Array.isArray(initial?.tags) ? initial.tags.join(", ") : "",
+    "text",
+    "tags, comma separated",
+  );
+  const noteI = input(initial?.note ?? "", "text", "note");
   const passI = input(
     "",
     "password",
@@ -932,6 +938,8 @@ function openConnectionForm(initial: any | null, opts: { duplicateOf?: string } 
       field("Host", hostI),
       field("Port", portI),
       field("Username", userI),
+      field("Tags", tagsI),
+      field("Note", noteI),
       field(isNew ? "Password" : "New password", passI),
       ssh.element,
       rdp.element,
@@ -966,6 +974,11 @@ function openConnectionForm(initial: any | null, opts: { duplicateOf?: string } 
           host: hostI.value,
           port,
           username: userI.value,
+          tags: tagsI.value
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter((tag) => tag.length > 0),
+          note: noteI.value.trim(),
         };
         if (passI.value !== "") {
           body.password = passI.value;
@@ -1064,7 +1077,7 @@ function connectionsView(main: HTMLElement): void {
   newConnBtn.textContent = "New connection";
   newConnBtn.addEventListener("click", () => openConnectionForm(null));
   row.append(newGroupBtn, newConnBtn);
-  row.append(openExportButton(), openImportButton());
+  row.append(openExportButton(), openImportButton(), openImportMottyButton());
   main.append(row);
 
   // 0.21.10: rows are split into per-group sections so it is visible which
@@ -1113,7 +1126,7 @@ function connectionsView(main: HTMLElement): void {
       continue;
     }
     const table = document.createElement("table");
-    table.innerHTML = "<thead><tr><th>Name</th><th>Protocol</th><th>Target</th><th>Auth</th><th>Actions</th></tr></thead>";
+    table.innerHTML = "<thead><tr><th>Name</th><th>Protocol</th><th>Target</th><th>Auth</th><th>Tags</th><th>Actions</th></tr></thead>";
     const tbody = document.createElement("tbody");
     for (const c of section.connections) {
       tbody.append(connectionRow(c));
@@ -1231,6 +1244,7 @@ function connectionRow(c: any): HTMLTableRowElement {
   const tr = document.createElement("tr");
   const auth = authLabel(c);
   tr.innerHTML = `<td>${c.name}</td><td>${c.protocol}</td><td class="mono">${c.username ? c.username + "@" : ""}${c.host}${c.port ? ":" + c.port : ""}</td><td class="mono${auth === "unknown" ? " muted" : ""}">${auth}</td>`;
+  if (typeof c.note === "string" && c.note.length > 0) tr.title = c.note;
   const actions = document.createElement("td");
   if (c.protocol === "ssh") {
     const launchBtn = document.createElement("button");
@@ -1332,6 +1346,10 @@ function connectionRow(c: any): HTMLTableRowElement {
   });
   actions.append(delBtn);
   tr.append(actions);
+  const tagsCell = document.createElement("td");
+  tagsCell.className = "mono muted";
+  tagsCell.textContent = Array.isArray(c.tags) ? c.tags.join(", ") : "";
+  tr.insertBefore(tagsCell, actions);
   return tr;
 }
 
@@ -1463,6 +1481,77 @@ function importModal(filename: string, fileText: string): void {
       } catch (e) {
         err.textContent = String(e);
         err.style.display = "";
+      }
+    });
+    actions.append(cancel, ok);
+    m.append(actions);
+    return m;
+  });
+}
+
+/**
+ * Import ssh/rdp/vnc hosts from a Motty backup (`.mottybak`). The file is
+ * Argon2id + AES-256-GCM sealed and carries the passwords in the clear once
+ * opened, so the password is typed here and the storage must be open. Merge is
+ * the only mode: a connection matching protocol+host+port+login+name is
+ * updated, everything else is created.
+ */
+function openImportMottyButton(): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.textContent = "Import Motty";
+  btn.title = "Import ssh/rdp/vnc connections from a Motty backup (.mottybak)";
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".mottybak,application/json";
+  picker.style.display = "none";
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    picker.value = "";
+    if (!file) return;
+    void file.text().then((text) => importMottyModal(file.name, text));
+  });
+  btn.addEventListener("click", () => picker.click());
+  btn.after(picker);
+  return btn;
+}
+
+function importMottyModal(filename: string, fileText: string): void {
+  const passI = input("", "password", "Motty backup password");
+  openModal((close) => {
+    const m = document.createElement("div");
+    m.innerHTML = "<h3>Import from Motty</h3>";
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = `File: ${filename}. ssh, rdp and vnc hosts come across with their groups, tags, notes and stored passwords. Existing connections are kept; matches (protocol, host, port, login, name) are updated, the rest are created. The secret storage must be open.`;
+    const err = document.createElement("p");
+    err.style.color = "#ef4444";
+    err.style.fontSize = "0.85rem";
+    err.style.display = "none";
+    m.append(note, field("Password", passI), err);
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const cancel = document.createElement("button");
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", close);
+    const ok = document.createElement("button");
+    ok.className = "primary";
+    ok.textContent = "Import";
+    ok.addEventListener("click", async () => {
+      ok.disabled = true;
+      try {
+        const report = await api("/api/import/motty", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file: fileText, password: passI.value, mode: "merge" }),
+        });
+        const skipped = report.skipped > 0 ? `, ${report.skipped} skipped (other protocols or deleted)` : "";
+        state.notice = `Motty import (merge): ${report.connections.created} created, ${report.connections.updated} updated, ${report.groups.created} groups created, ${report.groups.reused} reused, ${report.passwords} passwords restored${skipped}.`;
+        close();
+        await refreshConnections();
+      } catch (e) {
+        err.textContent = String(e);
+        err.style.display = "";
+        ok.disabled = false;
       }
     });
     actions.append(cancel, ok);

@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 import { AgentSessionsPanel } from "./client/agent-sessions-panel";
 import { SessionManagerPanel } from "./client/session-manager-panel";
 import { parseSessionArgs } from "./client/session-slash";
@@ -8,10 +8,25 @@ import { SessionManagerSidebarItem } from "./client/sidebar-item";
 import { refreshSession } from "./shared/session-manager";
 
 const SETTINGS_SCREEN_ID = "session-manager-settings";
+const PANEL_ID = "session-manager";
+
+/**
+ * Opens the sessions panel through the workspace layout (Paseo 0.19.0).
+ *
+ * Replaces the `openPanel(id)` callback that Paseo deprecated in 0.19.0 (removal
+after 2027-05-01): `workspaceLayout.open` reuses an open tab of the same panel
+and focuses it, otherwise it adds one to the focused pane — the behaviour the
+callback had. The layout handle throws `PluginWorkspaceUnavailableError` when
+this client does not know the workspace, so a panel opened from a workspace the
+client has already dropped is reported as a toast instead of a silent no-op.
+ */
+function openSessionsPanel(layout: PluginWorkspaceLayout): void {
+  layout.open({ panelId: PANEL_ID });
+}
 
 export default function contribute(client: PluginClientContext) {
   client.addWorkspacePanel({
-    id: "session-manager",
+    id: PANEL_ID,
     title: "Agent Sessions",
     icon: "Database",
     locations: ["workspace", "explorer"],
@@ -33,14 +48,14 @@ export default function contribute(client: PluginClientContext) {
     description: "Open the agent session cleanup panel, filtered",
     argumentHint: "[old [days]] | archived | settings",
     context: "workspace",
-    onSubmit({ args, openPanel, openSettings }) {
+    onSubmit({ args, workspaceLayout, openSettings }) {
       const parsed = parseSessionArgs(args);
       if (parsed.openSettings) {
         openSettings(SETTINGS_SCREEN_ID);
         return;
       }
       if (parsed.intent) setSessionManagerIntent(parsed.intent);
-      openPanel("session-manager");
+      openSessionsPanel(workspaceLayout);
     },
   });
   client.addSettingsScreen({
@@ -64,8 +79,8 @@ export default function contribute(client: PluginClientContext) {
     icon: "Database",
     keywords: ["session", "delete", "cleanup", "history"],
     context: "workspace",
-    onSelect({ openPanel }) {
-      openPanel("session-manager");
+    onSelect({ workspaceLayout }) {
+      openSessionsPanel(workspaceLayout);
     },
   });
   client.addCommandCenterItem({
@@ -74,9 +89,9 @@ export default function contribute(client: PluginClientContext) {
     icon: "Database",
     keywords: ["session", "cleanup", "old", "delete"],
     context: "workspace",
-    onSelect({ openPanel }) {
+    onSelect({ workspaceLayout }) {
       setSessionManagerIntent({ ageDays: 30, selectShown: true });
-      openPanel("session-manager");
+      openSessionsPanel(workspaceLayout);
     },
   });
   client.addCommandCenterItem({
@@ -85,9 +100,9 @@ export default function contribute(client: PluginClientContext) {
     icon: "Database",
     keywords: ["session", "archived", "cleanup", "delete"],
     context: "workspace",
-    onSelect({ openPanel }) {
+    onSelect({ workspaceLayout }) {
       setSessionManagerIntent({ archivedOnly: true, selectShown: true });
-      openPanel("session-manager");
+      openSessionsPanel(workspaceLayout);
     },
   });
   // Refresh action (0.3.3): reopen the selected agent's provider session so
@@ -101,13 +116,13 @@ export default function contribute(client: PluginClientContext) {
     icon: "RefreshCw",
     keywords: ["session", "refresh", "reload", "reopen", "stale", "runtime", "list"],
     context: "agent",
-    async onSelect({ agent, rpc, openPanel }) {
+    async onSelect({ agent, rpc, workspaceLayout }) {
       const result = await rpc(refreshSession, { agentId: agent.id });
       if (!result.ok) {
         throw new Error(result.error ?? "Could not reopen the agent session.");
       }
       setSessionManagerIntent({ refresh: true });
-      openPanel("session-manager");
+      openSessionsPanel(workspaceLayout);
     },
   });
   client.addCommandCenterItem({

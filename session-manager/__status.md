@@ -1,7 +1,8 @@
 # Status — session-manager
 
-Current: plugin **0.8.2**, `requirements.paseo >=0.15.0`, `@getpaseo/plugin ^0.18.1`,
-verified against **Paseo 0.18.1 (2026-11-28)** — **compatible**.
+Current: plugin **0.8.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`,
+verified against **Paseo 0.19.0 (2026-12-03)** — **compatible after one deprecation
+migration**, no deprecated API left in use.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -10,10 +11,20 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 ## Verdict
 
-Compatible; additive-only SDK diff and no deprecated API in use.
+Compatible after **one deprecation migration**: `openPanel` (deprecated in 0.19.0) is
+replaced by the workspace layout API, and the manifest floor moved to `>=0.19.0` with
+it. Nothing else in the plugin needed a change.
 
 ## Release notes
 
+- **0.8.3** — the Paseo 0.19.0 compatibility pass (third digit +1): the six
+  `openPanel("session-manager")` calls in `index.client.tsx` (the `/sessions` command and
+  four Command Center items) now go through one `openSessionsPanel(workspaceLayout)`
+  helper that calls `workspaceLayout.open({ panelId })` — the API that replaces the
+  deprecated callback, removal after 2027-05-01. `requirements.paseo` `>=0.15.0 →
+  >=0.19.0` because the layout handle does not exist in an earlier SDK, and the pin moved
+  to `^0.19.0`. No new functionality, no other source change. Evidence:
+  [`__compatibility.md`](./__compatibility.md), [`__doc.md`](./__doc.md) §27.
 - **0.8.2** — the Paseo 0.18.1 verification release (third digit +1): the SDK pin
   moves to `^0.18.1`, and the 0.17.1 → 0.18.1 diff plus the deprecated-set comparison
   are recorded in [`__compatibility.md`](./__compatibility.md) and
