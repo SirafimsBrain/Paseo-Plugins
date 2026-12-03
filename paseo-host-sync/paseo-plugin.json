@@ -1,0 +1,7 @@
+{
+  "id": "paseo-host-sync",
+  "requirements": {
+    "paseo": ">=0.19.0",
+    "app": ">=0.19.0"
+  }
+}

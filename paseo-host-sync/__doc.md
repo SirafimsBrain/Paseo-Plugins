@@ -1,0 +1,176 @@
+# paseo-host-sync — technical documentation
+
+## 1. Problem statement
+
+Paseo stores host information in two independent subsystems, and only one of them is
+meant for orchestration.
+
+| Subsystem | Storage | Owner | Reader |
+| --------- | ------- | ----- | ------ |
+| App connection list | `@paseo:daemon-registry` in the Paseo app's local storage | Paseo app (Desktop / web / mobile) | App UI, `useHosts()`, `getPaseoClient(serverId)` |
+| Daemon host registry | `$PASEO_HOME/hosts.json` (default `~/.paseo/hosts.json`) | The daemon process | Daemon routing, the Paseo SDK `client.hosts`, agent tools (`paseo_list_hosts`, `paseo host ls --json`) |
+
+Adding a host in the UI writes only to the app list. The UI has no code path that writes
+the daemon registry, so `paseo host ls --json` keeps returning an empty list and an agent
+never receives a `serverId` for the new host.
+
+The daemon registry is the authoritative list for agent orchestration:
+
+```bash
+paseo --host localhost:6767 host add 'ssh://centurion' --label centurion-prod
+```
+
+This plugin exposes both lists, matches them, and performs the same registration (and the
+reverse removal) from the app.
+
+## 2. Interfaces used
+
+Everything is client-side; the plugin ships **no server entry** and therefore starts no
+daemon subprocess.
+
+| Interface | Import | Purpose |
+| --------- | ------ | ------- |
+| `useHosts()` | `@getpaseo/plugin/client` | Live app-known hosts: `{ serverId, label, status }` |
+| `usePaseo().hosts.list()` | `@getpaseo/plugin/client` | Daemon host registry (`HostDirectory`) |
+| `usePaseo().hosts.add(input)` | same | `{ connection, label?, metadata?, sourceKey? }` → `HostSummary` |
+| `usePaseo().hosts.remove(registrationId)` | same | Deletes one registration |
+| `addWorkspacePanel` | `PluginClientContext` | Registers the panel in `workspace` + `explorer` locations |
+| `copyText` | `@getpaseo/plugin/client/ui` | Clipboard write for the host id |
+| `useToast` | `@getpaseo/plugin/client/ui` | Success and failure feedback |
+
+`usePaseo()` is the selected host's API, so the panel always reads the registry of the
+daemon the app is currently pointing at; the host picker switches it.
+
+### Why not edit `hosts.json` directly
+
+The daemon owns the file: it rewrites it on connection changes, validates the connection
+strings, mints `registrationId`s and keeps `serverId`s in step with live sessions. Writing
+the file behind the daemon's back would race the daemon's own writes and can be undone by
+the next connection event. `paseo.hosts.*` performs exactly the same operation the CLI
+does, so the panel and `paseo host add/rm` stay consistent.
+
+## 3. Data model (`shared/host-sync.ts`)
+
+Runtime-neutral (no React, no Node, no I/O) so it is unit-testable.
+
+```ts
+UiHost      { serverId, label, status }                  // from useHosts()
+DaemonHost  { registrationId, serverId|null, label|null,
+              sourceId, sourceKey, status, enabled,
+              targetDescription, error }                 // flattened HostSummary
+SyncRow     { key, state, serverId, label, uiHost, daemonHost, matchedBy }
+SyncState   "synced" | "missing" | "orphan"
+```
+
+`DaemonHost` flattens the protocol's nested `source: { id, key }` and
+`error: { code, message }` so the module has no dependency on the protocol package.
+The panel maps `HostSummary` (arriving through the SDK's return type) onto it.
+
+## 4. Matching algorithm
+
+`buildSyncRows(uiHosts, daemonHosts)` walks the app hosts and consumes at most one
+registration each, in decreasing order of confidence:
+
+1. **`serverId`** — `registration.serverId === uiHost.serverId`. Exact identity; available
+   once the daemon has reached the destination at least once.
+2. **Source key** — the registration's `source.key` equals `identityKey(uiHost.serverId)`,
+   the raw `serverId` or the slugified label. `identityKey` strips the `srv` prefix the
+   daemon mints and normalizes punctuation, so `srv_build_box` matches `build-box`. This is
+   what pairs a registration that has never connected (its `serverId` is still `null`).
+3. **Label** — slugified label equality, the last resort for hand-made registrations.
+
+Constraints:
+
+- a registration is used **once**; a second registration pointing at the same destination
+  therefore surfaces as a `registry only` row, which is what the user must clean up;
+- every unmatched registration becomes `orphan` (removable);
+- every unmatched app host becomes `missing` (registrable);
+- rows are sorted problems-first (`missing`, `orphan`, `synced`), then by label.
+
+`canRegister(row)` is true only for `missing` rows with an app host; `canRemove(row)` only
+for `orphan` rows with a registration. The panel renders actions from these predicates, so
+a mismatched state can never offer the wrong action.
+
+## 5. Registration flow and the connection field
+
+The app's connection list does **not** expose the stored target: `useHosts()` returns only
+`serverId`, `label` and `status`, and the registry itself lives in app-local storage that
+plugin code cannot read. The daemon's `hosts.add` call requires a connection string
+(`ssh://user@host[:port]`, `tcp://…`, `relay:…`).
+
+Therefore the panel does not register a guessed target silently:
+
+1. pressing **Register** opens an inline form for that row;
+2. the connection field is prefilled with `suggestConnection(host)` =
+   `ssh://<identityKey(serverId) || slug(label)>` — a hint, not a truth;
+3. the label field is prefilled with the app label;
+4. **Confirm** submits `paseo.hosts.add({ connection, label })`; an empty connection is
+   rejected in the panel with a toast;
+5. success invalidates the registry query, so the row flips to *Registered* (matched by
+   `serverId` if the daemon connected instantly, otherwise by `source.key`).
+
+`sourceKey` is deliberately not sent: the daemon derives it from the connection string, and
+a stale hand-written key could later pair the registration with the wrong app host.
+
+## 6. Removal flow
+
+A `registry only` row shows **Remove**. The first press arms the row (*Confirm removal*)
+and offers *Cancel*; the second press calls `paseo.hosts.remove(registrationId)`. Removal
+is not offered for registered hosts, because the app would reconnect to the destination
+anyway and the registration would simply come back.
+
+## 7. Panel behaviour
+
+- Registered with `addWorkspacePanel({ id: "host-sync", locations: ["workspace", "explorer"] })`.
+  `workspace` puts it in the right-hand tab strip of every workspace; `explorer` makes it
+  reachable from the Explorer panel. Registration is global, so it appears for every project
+  and workspace on the selected host.
+- Reads: React Query key `["paseo-host-sync", host.id]`; the app list arrives live from the
+  hook, so no polling is used. **Refresh** refetches the registry.
+- States: loading (`ActivityIndicator`), read failure (banner with the daemon's message —
+  e.g. a daemon without the connected-hosts capability), empty (both lists empty), and the
+  row list.
+- Failure feedback: registration/removal errors go through `toast.error`; the mutation stays
+  retryable.
+- Copy: `copyText(serverId)`; a rejected promise (clipboard denied/unavailable) reports a
+  toast instead of failing silently.
+- Typography: `shared/host-fonts.ts` reads the host Appearance settings from page storage
+  (`client/web.ts`, the only module allowed to touch a DOM global), and every font size is
+  scaled with `scaledFont`. All colors come from `theme.colors`.
+- Cross-platform: React Native primitives only (`View`, `Text`, `Pressable`, `ScrollView`,
+  `TextInput`), no HTML, no `className`, no `onClick`.
+
+## 8. File layout
+
+```
+paseo-host-sync/
+  paseo-plugin.json          # id + requirements (paseo/app >=0.19.0)
+  package.json               # version, typecheck/test scripts, dev dependencies
+  index.client.tsx           # panel registration
+  client/
+    host-sync-panel.tsx      # the panel
+    use-host-typography.ts   # resolves the host Appearance settings
+    web.ts                   # the only DOM-global module (localStorage read)
+  shared/
+    host-sync.ts             # matching, summary, action predicates (pure)
+    host-fonts.ts            # typography helpers
+  tests/
+    host-sync.test.ts        # 13 unit tests over the matching logic
+```
+
+## 9. Verification
+
+- `npm run typecheck` — passes.
+- `npm test` — 13 tests over `shared/host-sync.ts` (pairing by serverId / source key /
+  label, missing and orphan detection, duplicate registrations, ordering, summary counts).
+- The panel is not covered by automated UI tests; it was not exercised in a running Paseo
+  window during development of 0.1.0.
+
+## 10. Known limits
+
+- The app's stored connection target is unreadable from plugin code, so registration always
+  needs a confirmed (prefilled) connection string.
+- Removing a registration only affects the daemon registry; the host stays in the app list,
+  because the app list is app-owned and has no plugin-facing write API.
+- One hop only: the registry read is the registry of the daemon selected in the host picker.
+- Linux is the development target; macOS and Windows are planned for the future.

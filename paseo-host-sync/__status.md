@@ -1,0 +1,33 @@
+# Status — paseo-host-sync
+
+Current: plugin **0.1.0**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
+`@getpaseo/plugin ^0.19.0`, verified against **Paseo 0.19.0 (2026-12-03)**.
+
+This file carries the status notes that the *Status* column of the root `README.md` only
+summarises. Compatibility evidence lives in [`__compatibility.md`](./__compatibility.md),
+technical detail in [`__doc.md`](./__doc.md).
+
+## Verdict
+
+Compatible with Paseo 0.19.0. `npm run typecheck` and `npm test` (13 tests) pass.
+
+## Release notes
+
+- **0.1.0** — first version. A workspace panel (registered for the `workspace` and
+  `explorer` locations, so it is available for every project and workspace) that shows the
+  app's host list next to the daemon's host registry, with a state badge per host, a
+  **Copy id** action for the `serverId` an agent needs, **Register** for a host that exists
+  only in the app (prefilled connection field, `paseo.hosts.add`), and a two-step
+  **Remove** for a registration with no app host (`paseo.hosts.remove`).
+
+## Known gaps
+
+- The registration target cannot be derived from the app list (the app does not expose the
+  connection it stores), so the panel asks for confirmation of a prefilled connection
+  string.
+- The app list has no plugin-facing write API, so **Remove** cannot delete the host from
+  Paseo's own settings — only from the daemon registry.
+- Only the registry of the currently selected daemon is read (one hop).
+- Linux is the development target; macOS and Windows are planned for the future.
+- The panel has not been exercised in a running Paseo window yet; see
+  [`__doc.md`](./__doc.md) §9.
