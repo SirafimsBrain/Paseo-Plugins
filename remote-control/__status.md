@@ -1,6 +1,6 @@
 # Status — remote-control
 
-Current: plugin **1.3.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
 `@getpaseo/relay` at the same version), verified against **Paseo 0.19.0 (2026-12-03)**
 — **compatible as-is**.
@@ -17,6 +17,16 @@ RPC answers on 0.19.0. The API 0.19.0 deprecates (`openPanel`) was never called 
 
 ## Release notes
 
+- **1.4.2** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
+  functionality). A **tunnel provider** (`server/tunnel.ts`) publishes the loopback
+  console through `cloudflared`'s quick tunnel and reports itself `unavailable` with an
+  install link when the binary is missing, instead of failing the share action;
+  **notifications** announce a locked vault and an ended RDP/VNC session
+  (`server.notifications.send()`, one per session, opening the plugin's screen); an SSH
+  launch now opens `paseo/terminal` **beside** the console rather than in the focused
+  pane, and the default `reveal` intent means re-launching a connection focuses its tab
+  instead of adding a duplicate. `requirements.paseo` and `requirements.app` are both
+  `>=0.19.0` (the tunnel API does not exist earlier). Tests: 23 files / 241 tests.
 - **1.3.2** — the Paseo 0.19.0 verification release (third digit +1): the dev pin moves to
   `^0.19.0` (which also moves the transitively installed `@getpaseo/client` / `protocol` /
   `relay`), and the 0.18.1 → 0.19.0 diff, the deprecated-set comparison and the test

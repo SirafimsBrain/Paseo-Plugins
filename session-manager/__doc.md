@@ -1477,3 +1477,42 @@ This plugin references none of them.
    request carries transcript paths and provider CLIs a user may not want exported by a
    one-click action; recording the flag at creation and warning on export is a cheap
    guard.
+
+## 28. Plugin 0.9.3 — untrusted workspaces, queue depth, beside-open (2026-12-03)
+
+The four recommendations recorded in §27, implemented. The version moves to **0.9.3**
+(second digit +1: new functionality); `requirements.app` is `>=0.19.0`.
+
+### 28.1 A trust ledger, because the flag is not on the panel's inputs
+
+Paseo 0.19.0 sets `untrusted` on the workspace and worktree snapshots it hands to the
+`workspace.create.after` and `worktree.create.after` hooks. Nothing the panel reads
+carries it. `server/untrusted.ts` therefore records the flag when Paseo publishes it
+(ids and resolved paths in `~/.paseo/plugins/session-manager/workspace-trust.json`,
+mode `0600`, oldest paths dropped past 2000 entries), and `isUntrusted()` looks it up
+for a workspace id or a `cwd` (a `cwd` inside an untrusted worktree inherits the flag,
+because a provider's `cwd` is often a package directory rather than the worktree root).
+An unrecorded workspace is **trusted**: the ledger only covers workspaces created while
+the plugin was running. `workspace.archive.after` drops the id. Every failure — no
+file, unreadable file, unwritable home — degrades to "unknown", which is trusted.
+
+### 28.2 Queued messages
+
+`listAgentSessions(input, queueProbe)` takes an optional probe and fills `queued` on
+every session; `attachQueueDepth()` calls `agents.ref(id).queue.list()` for at most 25
+agents with a 1500 ms timeout each, in parallel, and leaves the field unset when the
+daemon does not answer — unknown, not zero. The panel appends `· N queued` and the
+export confirmation names the queue.
+
+### 28.3 Beside, not instead
+
+`openLinkedAgent()` calls `useWorkspaceLayout(workspaceId).open({ panelId:
+"paseo/agent", params: { agentId } }, { placement: { type: "beside" } })` and falls
+back to `navigation.openAgent` when the handle throws (a workspace the client does not
+know on this host) or the panel is not available.
+
+### 28.4 Untrusted export
+
+Exporting from a workspace the ledger marks untrusted asks twice: the first press
+explains that the archive carries conversation transcripts, the second one writes it.
+A trusted workspace keeps the single press.

@@ -1,6 +1,6 @@
 # Status — bunny-search
 
-Current: plugin **0.9.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`,
+Current: plugin **0.10.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`,
 verified against **Paseo 0.19.0 (2026-12-03)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -16,6 +16,15 @@ deprecates (`openPanel`) was never called here — the plugin opens its screen w
 
 ## Release notes
 
+- **0.10.10** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
+  functionality). `skipUntrustedWorkspaces` (default **on**) keeps the `web_search`
+  MCP server and the `bunny_web_search` tool out of an agent whose workspace Paseo
+  marks `untrusted` — the trust ledger (`server/untrusted.ts`) is filled from
+  `workspace.create.after` / `worktree.create.after`, since 0.19.0 publishes the flag
+  only on lifecycle snapshots. A `search-for-agent` Command Center item now opens the
+  search panel **beside** the agent (`workspaceLayout.open` + `placement: beside`, with
+  `openScreen` as the fallback) and seeds it with the query it was given.
+  `requirements.app` `>=0.19.0`. Tests: 14 files / 199 tests, 2 skipped.
 - **0.9.10** — the Paseo 0.19.0 verification release (third digit +1): the dev pin moves
   to `^0.19.0` and the 0.18.1 → 0.19.0 diff, the deprecated-set comparison and the
   test evidence are recorded in [`__compatibility.md`](./__compatibility.md) and

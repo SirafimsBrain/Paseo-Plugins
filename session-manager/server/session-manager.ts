@@ -1,5 +1,27 @@
 import type { AgentSession, ProviderStatus, SessionTarget } from "../shared/session-manager";
 import { readPaseoAgentLinks } from "./paseo-agents";
+import { isUntrusted } from "./untrusted";
+
+/**
+ * The slice of the daemon client the queue probe needs. Declared structurally
+ * instead of importing `@getpaseo/client`: that package is not a host-supplied
+ * module for plugin bundles, so a runtime import would make the install need
+ * `node_modules`.
+ */
+export interface AgentQueueProbe {
+  agents: {
+    ref(agentId: string): {
+      queue: {
+        list(options?: { timeout?: number }): Promise<{ items: readonly unknown[] }>;
+      };
+    };
+  };
+}
+
+/** Per-running-session queue reads; a large cleanup listing must not fan out. */
+const MAX_QUEUE_PROBES = 25;
+/** Each probe is bounded, so one unreachable agent cannot stall the listing. */
+const QUEUE_PROBE_TIMEOUT_MS = 1_500;
 import { providerById, providers } from "./providers/registry";
 import type { ProviderAdapter, ProviderListResult, ProviderSession } from "./providers/types";
 
@@ -98,7 +120,10 @@ async function collect(options: { refresh?: boolean } = {}): Promise<ProviderSna
   );
 }
 
-export async function listAgentSessions(input: { refresh?: boolean } = {}) {
+export async function listAgentSessions(
+  input: { refresh?: boolean } = {},
+  queueProbe: AgentQueueProbe | null = null,
+) {
   const snapshots = await collect({ refresh: input.refresh === true });
   const links = readPaseoAgentLinks();
 
@@ -117,6 +142,8 @@ export async function listAgentSessions(input: { refresh?: boolean } = {}) {
         updatedAt: session.updatedAt,
         sizeBytes: session.sizeBytes,
         running: session.running,
+        queued: null,
+        untrusted: isUntrusted({ cwd: session.cwd }),
         paseoAgent: link
           ? { id: link.id, title: link.title, archived: link.archived }
           : null,
@@ -136,8 +163,43 @@ export async function listAgentSessions(input: { refresh?: boolean } = {}) {
   }
 
   sessions.sort((a, b) => timestampOf(b.updatedAt) - timestampOf(a.updatedAt));
+  await attachQueueDepth(sessions, queueProbe);
 
   return { sessions, providers: statuses, scannedAt: new Date().toISOString() };
+}
+
+/**
+ * Fills `queued` for the sessions a queue can exist for (0.9.3, Paseo 0.19.0
+ * `agents.ref(id).queue`).
+ *
+ * A running agent is not necessarily busy: since 0.19.0 the queue is stored on the
+ * host and survives restarts, so a session can sit idle with work waiting behind it
+ * — which is exactly the case a cleanup decision needs to see before offering
+ * "delete". Every failure leaves `null` (unknown) rather than `0` (proven empty).
+ */
+async function attachQueueDepth(
+  sessions: AgentSession[],
+  probe: AgentQueueProbe | null,
+): Promise<void> {
+  if (probe === null) return;
+  const candidates = sessions
+    .filter((session) => session.running && session.paseoAgent !== null)
+    .slice(0, MAX_QUEUE_PROBES);
+  if (candidates.length === 0) return;
+
+  await Promise.all(
+    candidates.map(async (session) => {
+      const agentId = session.paseoAgent!.id;
+      try {
+        const result = await probe.agents.ref(agentId).queue.list({
+          timeout: QUEUE_PROBE_TIMEOUT_MS,
+        });
+        session.queued = Array.isArray(result.items) ? result.items.length : null;
+      } catch {
+        session.queued = null;
+      }
+    }),
+  );
 }
 
 function timestampOf(value: string | null): number {

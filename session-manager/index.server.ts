@@ -8,6 +8,7 @@ import {
   compactStore,
 } from "./shared/session-manager";
 import { sessionManagerSettings } from "./shared/settings";
+import { formatBytes } from "./shared/session-summary";
 import {
   invalidateListing,
   listAgentSessions,
@@ -16,10 +17,17 @@ import {
 } from "./server/session-manager";
 import { exportAgentSession } from "./server/exports";
 import { compactAgentStores } from "./server/compact";
+import {
+  forgetWorkspaceTrust,
+  recordPathTrust,
+  recordWorkspaceTrust,
+} from "./server/untrusted";
 
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(sessionManagerSettings);
-  server.handle(listSessions, listAgentSessions);
+  // The listing answers with the daemon in reach so a running session can report its
+  // queue depth (0.9.3, Paseo 0.19.0). The handler context carries the SDK.
+  server.handle(listSessions, (input, { paseo }) => listAgentSessions(input, paseo));
   server.handle(deleteSession, deleteAgentSession);
   server.handle(deleteSessions, deleteAgentSessionsBatch);
   server.handle(exportSession, exportAgentSession);
@@ -35,6 +43,22 @@ export default function contribute(server: PluginServerContext) {
         result.ok ? `${result.before ?? 0} -> ${result.after ?? 0} bytes` : result.error
       }`,
     );
+    // One closure-supplied notification per finished compaction (0.9.3, §27.7 item 4):
+    // a `VACUUM` over a large store runs for minutes, and the settings screen it was
+    // started from is easy to navigate away from. Sending is best-effort — a client
+    // that never asks for notifications, or a daemon without the API, must not turn a
+    // successful compaction into a failed RPC.
+    void server.notifications
+      .send({
+        title: "Agent session store compacted",
+        body: result.ok
+          ? `${input.provider}: ${formatBytes(result.before)} -> ${formatBytes(result.after)}` +
+            (result.freed !== null ? ` (${formatBytes(result.freed)} freed)` : "")
+          : `${input.provider}: ${result.error ?? "compaction failed"}`,
+        key: `compact:${input.provider}`,
+        open: { type: "screen", screenId: "session-manager-settings" },
+      })
+      .catch(() => undefined);
     return result;
   });
 
@@ -71,6 +95,7 @@ export default function contribute(server: PluginServerContext) {
     "workspace.archive.after",
     async (event) => {
       invalidateListing();
+      forgetWorkspaceTrust(event.workspace.id);
       console.log(
         `[session-manager] workspace archived (${event.workspace.id}): listing cache invalidated`,
       );
@@ -98,9 +123,42 @@ export default function contribute(server: PluginServerContext) {
     }
   });
 
+  // -------------------------------------------------------------------------
+  // Workspace trust ledger (0.9.3, Paseo 0.19.0 `untrusted`)
+  //
+  // Paseo marks a workspace cut from a fork change request as `untrusted`, but only
+  // on the lifecycle snapshots — not on the client SDK and not on the agent hooks.
+  // The flag is therefore recorded when Paseo hands it out, so the export action can
+  // warn later. See `server/untrusted.ts` for why an unknown workspace is trusted.
+  // -------------------------------------------------------------------------
+  const removeWorkspaceCreatedHook = server.addHook(
+    "workspace.create.after",
+    async (event) => {
+      recordWorkspaceTrust({
+        id: event.workspace.id,
+        cwd: event.workspace.cwd,
+        untrusted: event.workspace.untrusted,
+      });
+      if (event.workspace.untrusted) {
+        console.log(
+          `[session-manager] workspace ${event.workspace.id} is untrusted: export will warn`,
+        );
+      }
+    },
+  );
+
+  const removeWorktreeCreatedHook = server.addHook(
+    "worktree.create.after",
+    async (event) => {
+      recordPathTrust(event.worktree.path, event.worktree.untrusted);
+    },
+  );
+
   return () => {
     removeClosedHook();
     removeAgentArchivedHook();
     removeWorkspaceArchivedHook();
+    removeWorkspaceCreatedHook();
+    removeWorktreeCreatedHook();
   };
 }

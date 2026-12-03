@@ -1,10 +1,25 @@
 # Compatibility — remote-control
 
-Current: plugin **1.3.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.2**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.19.0).
 Verified against **Paseo 0.19.0 (2026-12-03)** — **compatible as-is**.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 1.4.2 — the 0.19.0 recommendations, implemented (2026-12-03)
+
+Minor (second digit +1: new functionality). No API breaks, but the floor moves:
+`registerTunnelProvider` does not exist before 0.19.0, so
+`requirements.paseo` `>=0.16.0` → `>=0.19.0`.
+
+| 0.19.0 surface | Used for | Where |
+| -------------- | -------- | ----- |
+| `server.registerTunnelProvider()` | the `cloudflared` quick-tunnel provider | `server/tunnel.ts`, `index.server.ts` |
+| `server.notifications.send()` | vault locked, RDP/VNC session ended | `index.server.ts` |
+| `workspaceLayout.open()` with `placement: { type: "beside" }` | the SSH terminal next to the console | `client/console-panel.tsx` |
+
+The tunnel is opt-in at the host level: without `cloudflared` the provider answers
+`unavailable` (with an install link) and the console keeps working locally.
 
 ## Plugin 1.3.2 — Paseo 0.19.0 pass (2026-12-03)
 

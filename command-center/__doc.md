@@ -1695,3 +1695,44 @@ clean.
   worth doing at all.
 - **`paseo.json`, `paseo ls --json` and `paseo hub run` fixes** (#11768, #11423, #11408)
   are host-side; the plugin calls the SDK, not the CLI, so none of them reaches it.
+
+## 27. Plugin 0.15.6 — untrusted workspaces, queue depth, provider icons (2026-12-03)
+
+The recommendations recorded in §26, implemented. Version **0.15.6** (second digit +1:
+new functionality); `requirements.app` `>=0.19.0`.
+
+### 27.1 What an untrusted workspace does not get
+
+`agent.open.before` contributes the `command_center_run` tool and the launch-only MCP
+servers of the last command that targeted the agent. Both are the user's own
+configuration for their own projects, and a worktree cut from a fork change request is
+attacker-influenced content, so with `skipUntrustedWorkspaces` on (the default) an agent
+in such a workspace gets neither. The gate sits beside `injectIntoBackgroundAgents`:
+`workspaceUntrusted` is computed once from the ledger, and
+`needsCapabilityProbe` is skipped for an excluded agent so no daemon round trip happens
+either.
+
+### 27.2 The ledger
+
+0.19.0 sets `untrusted` on the `workspace.create.after` and `worktree.create.after`
+snapshots only — not on the client SDK and not on the agent hooks. `server/untrusted.ts`
+records it (ids and resolved paths in
+`~/.paseo/plugins/command-center/workspace-trust.json`, mode `0600`, oldest paths
+dropped past 2000) and answers for a workspace id or a `cwd` inside an untrusted
+worktree. An unrecorded workspace is trusted; `workspace.archive.after` drops the id.
+
+### 27.3 Queue depth in the history
+
+`command-center.history` fills `queued` from `agents.ref(id).queue.list()` for entries
+that targeted an agent, succeeded, and are from the last hour — at most 15, 1.5 s each,
+in parallel. A failure leaves the field unset (unknown is not zero). The row renders
+`· N queued`, which is what separates "run it again" from "wait".
+
+### 27.4 Beside, and Paseo's own icons
+
+"Show agent" became **Show agent beside**: `HistoryTargetButton` is a component because
+`useWorkspaceLayout` is a hook and the workspace is per entry; it opens `paseo/agent`
+with `placement: { type: "beside" }` and falls back to `navigation.openAgent` (the
+previous behaviour) when the handle throws. The model picker and the history rows now
+render `ProviderIcon` from `@getpaseo/plugin/client/ui`, so a long list is scannable by
+agent family.

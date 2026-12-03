@@ -1,6 +1,6 @@
 # Status — command-center
 
-Current: plugin **0.14.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0` +
+Current: plugin **0.15.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0` +
 `@getpaseo/client ^0.19.0`, verified against **Paseo 0.19.0 (2026-12-03)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -16,6 +16,16 @@ Compatible; additive-only SDK diff and no deprecated API in use. The API 0.19.0
 
 ## Release notes
 
+- **0.15.6** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
+  functionality). `skipUntrustedWorkspaces` (default **on**) withholds
+  `command_center_run` and the launch-only MCP servers from an agent in a workspace
+  Paseo marks `untrusted`; the flag is recorded by a ledger (`server/untrusted.ts`)
+  from the lifecycle snapshots, because 0.19.0 does not put it on the agent hooks.
+  Run history now reports `queued` per agent (`agents.ref(id).queue.list()`, at most 15
+  entries from the last hour, 1.5 s each) and shows `· N queued`; the model picker uses
+  Paseo's `ProviderIcon` in the selector and in the provider groups; and following a
+  run from the history opens the agent **beside** the Command Center instead of
+  replacing it. `requirements.app` `>=0.19.0`. Tests: 22 files / 215 tests.
 - **0.14.6** — the Paseo 0.19.0 verification release (third digit +1): both SDK pins move
    to `^0.19.0`; the 0.18.1 → 0.19.0 diff, the deprecated-set comparison and the test
    evidence are recorded in [`__compatibility.md`](./__compatibility.md) and

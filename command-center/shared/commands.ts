@@ -287,6 +287,12 @@ export const historyEntrySchema = z.object({
   ok: z.boolean(),
   error: z.string().nullable(),
   at: z.string(),
+  /**
+   * Messages still queued for `targetAgentId` when the history was read (0.15.6,
+   * Paseo 0.19.0 `agents.ref(id).queue`). Unset when it was not read or the daemon
+   * did not answer — unknown is not the same as zero.
+   */
+  queued: z.number().int().min(0).optional(),
   /** Workflow runs only: one entry per step, in execution order (0.7.0). */
   steps: z
     .array(

@@ -17,6 +17,19 @@ export const agentSessionSchema = z.object({
   sizeBytes: z.number().nullable(),
   /** True while the owning agent process is still running the session. */
   running: z.boolean(),
+  /**
+   * Messages waiting in the agent's Paseo queue (0.9.3, Paseo 0.19.0). The queue
+   * lives on the host and survives daemon restarts, so a session can be quiet and
+   * still have work behind it. `null` when it was not read (no linked agent, not
+   * running) or the daemon did not answer.
+   */
+  queued: z.number().int().min(0).nullable().optional(),
+  /**
+   * The session's directory belongs to a workspace Paseo marked untrusted — a
+   * worktree cut from a fork change request (0.9.3, Paseo 0.19.0). Unknown
+   * workspaces read as trusted; see `server/untrusted.ts`.
+   */
+  untrusted: z.boolean().optional(),
   /** Set when a Paseo agent record references this session. */
   paseoAgent: z
     .object({

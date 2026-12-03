@@ -1,5 +1,10 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { useRpc, useSettings, useTabState } from "@getpaseo/plugin/client";
+import {
+  useRpc,
+  useSettings,
+  useTabState,
+  useWorkspaceLayout,
+} from "@getpaseo/plugin/client";
 import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -109,6 +114,7 @@ export function SessionManagerPanel({
   layout,
   navigation,
   tab,
+  workspaceId,
 }: PluginWorkspacePanelProps) {
   const listRpc = useRpc(listSessions);
   const deleteBatchRpc = useRpc(deleteSessions);
@@ -116,6 +122,50 @@ export function SessionManagerPanel({
   const compactRpc = useRpc(compactStore);
   const toast = useToast();
   const queryClient = useQueryClient();
+  // Paseo 0.19.0 workspace layout (0.9.3): this panel's "open agent" action used to
+  // navigate away, dropping the very list the user was deciding from. The layout
+  // handle places the agent tab beside the panel instead.
+  const workspaceLayout = useWorkspaceLayout(workspaceId);
+  // Two-step export confirmation for an untrusted workspace: the first press warns,
+  // the second performs the export. Keyed by session so it cannot leak between rows.
+  const [pendingUntrustedExport, setPendingUntrustedExport] = useState<string | null>(null);
+
+  /**
+   * Opens the linked agent next to the panel; `navigation.openAgent` remains the
+   * fallback for a client that cannot place the tab (an unknown workspace throws
+   * `PluginWorkspaceUnavailableError`, a host without the layout API does not have
+   * the handle at all).
+   */
+  const openLinkedAgent = (agentId: string) => {
+    try {
+      workspaceLayout.open(
+        { panelId: "paseo/agent", params: { agentId } },
+        { placement: { type: "beside" } },
+      );
+      return;
+    } catch {
+      navigation?.openAgent({
+        agentId,
+        ...(navigation.supportsFocusHost ? { focusHost: true } : {}),
+      });
+    }
+  };
+
+  /** Warns once, then exports. A confirmed export clears the flag. */
+  const requestExport = (session: AgentSession) => {
+    const key = sessionKey(session);
+    if (session.untrusted && pendingUntrustedExport !== key) {
+      setPendingUntrustedExport(key);
+      toast.show(
+        "This session belongs to an untrusted workspace (a fork change request). " +
+          "Press Export again to confirm.",
+        { variant: "warning" },
+      );
+      return;
+    }
+    setPendingUntrustedExport(null);
+    exportMutation.mutate({ provider: session.provider, id: session.id });
+  };
 
   const settings = useSettings(sessionManagerSettings);
   const settingsValues = settings.status === "ready" ? settings.values : DEFAULT_SETTINGS;
@@ -797,7 +847,9 @@ export function SessionManagerPanel({
                 {ageLabel(session.updatedAt)}
                 {size ? ` · ${size}` : " · size unknown"}
                 {session.running ? " · running" : ""}
+                {(session.queued ?? 0) > 0 ? ` · ${session.queued} queued` : ""}
                 {linkedAgent ? " · Paseo agent" : ""}
+                {session.untrusted ? " · untrusted workspace" : ""}
               </Text>
 
               {session.cwd ? (
@@ -813,19 +865,16 @@ export function SessionManagerPanel({
                 </Text>
               ) : null}
 
-              {linkedAgent && navigation ? (
-                /* 0.7.0: `focusHost` selects the agent's host and clears the sidebar
-                   filters that could hide it; older clients navigate plainly. */
+              {linkedAgent ? (
+                /* 0.9.3: the layout handle opens the agent beside the panel; the old
+                   `navigation.openAgent` path stays as the fallback and still carries
+                   `focusHost`, which selects the agent's host and clears the sidebar
+                   filters that could hide it. */
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() =>
-                    navigation.openAgent({
-                      agentId: linkedAgent.id,
-                      ...(navigation.supportsFocusHost ? { focusHost: true } : {}),
-                    })
-                  }
+                  onPress={() => openLinkedAgent(linkedAgent.id)}
                 >
-                  <Text style={styles.success}>Open agent in Paseo</Text>
+                  <Text style={styles.success}>Open agent beside this panel</Text>
                 </Pressable>
               ) : null}
 
@@ -834,11 +883,13 @@ export function SessionManagerPanel({
                   <Pressable
                     accessibilityRole="button"
                     disabled={exportMutation.isPending}
-                    onPress={() =>
-                      exportMutation.mutate({ provider: session.provider, id: session.id })
-                    }
+                    onPress={() => requestExport(session)}
                   >
-                    <Text style={styles.muted}>Export</Text>
+                    <Text style={styles.muted}>
+                      {pendingUntrustedExport === sessionKey(session)
+                        ? "Confirm export"
+                        : "Export"}
+                    </Text>
                   </Pressable>
                 ) : null}
                 <Pressable accessibilityRole="button" onPress={() => requestDelete([session])}>

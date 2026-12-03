@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
-import { getPaseoClient, useHosts, usePaseo, useRpc, useSubscription } from "@getpaseo/plugin/client";
-import { Modal, useToast } from "@getpaseo/plugin/client/ui";
+import {
+  getPaseoClient,
+  useHosts,
+  usePaseo,
+  useRpc,
+  useSubscription,
+  useWorkspaceLayout,
+} from "@getpaseo/plugin/client";
+import { Modal, ProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { CommandDefinition, CommandCategory, HistoryEntry, ProviderOptions, ProviderWithModels } from "../shared/commands";
 import { defaultValuesForCommand, isFullModelRef, normalizeProviderModels, resolveModelRef } from "../shared/commands";
@@ -1111,11 +1118,23 @@ export function CommandCenterSurface({ theme, host, params, navigation }: Plugin
                   {new Date(entry.at).toLocaleString()}
                 </Text>
                 {entry.provider || agentLabel ? (
-                  <Text style={[styles.timestamp, { color: foregroundMuted, fontSize: font(11) }]} numberOfLines={1}>
-                    {[entry.provider ?? null, agentLabel ? `agent ${agentLabel}` : null]
-                      .filter((part): part is string => typeof part === "string" && part.length > 0)
-                      .join(" · ")}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    {/* 0.15.6: Paseo's own provider icon, so a long history is
+                        scannable by agent family instead of by an id string. */}
+                    {entry.provider ? (
+                      <ProviderIcon
+                        provider={entry.provider.split("/")[0] ?? entry.provider}
+                        size={12}
+                        color={foregroundMuted}
+                      />
+                    ) : null}
+                    <Text style={[styles.timestamp, { color: foregroundMuted, fontSize: font(11) }]} numberOfLines={1}>
+                      {[entry.provider ?? null, agentLabel ? `agent ${agentLabel}` : null]
+                        .filter((part): part is string => typeof part === "string" && part.length > 0)
+                        .join(" · ")}
+                      {(entry.queued ?? 0) > 0 ? ` · ${entry.queued} queued` : ""}
+                    </Text>
+                  </View>
                 ) : null}
                 {entry.error ? <Text style={styles.errorText}>{entry.error}</Text> : null}
                 <View style={styles.cardActions}>
@@ -1141,14 +1160,15 @@ export function CommandCenterSurface({ theme, host, params, navigation }: Plugin
                   {canOpenTarget ? (
                     // 0.14.4: open the agent (else the workspace) this run targeted,
                     // selecting its host — the answer to "where did this go?".
-                    <Pressable
-                      style={styles.actionButton}
-                      onPress={() => openHistoryTarget(entry)}
-                    >
-                      <Text style={[styles.actionText, { color: foreground, fontSize: font(12) }]}>
-                        {targetAgent ? "Show agent" : "Show workspace"}
-                      </Text>
-                    </Pressable>
+                    // 0.15.6: an agent opens BESIDE the Command Center, so the run
+                    // list stays visible while the result is inspected.
+                    <HistoryTargetButton
+                      entry={entry}
+                      label={targetAgent ? "Show agent beside" : "Show workspace"}
+                      color={foreground}
+                      fontSize={font(12)}
+                      onFallback={() => openHistoryTarget(entry)}
+                    />
                   ) : null}
                 </View>
               </View>
@@ -1285,6 +1305,56 @@ export function CommandCenterSurface({ theme, host, params, navigation }: Plugin
         </Modal.Content>
       </Modal>
     </View>
+  );
+}
+
+interface HistoryTargetButtonProps {
+  entry: HistoryEntry;
+  label: string;
+  color: string;
+  fontSize: number;
+  /** `navigation.openAgent` / `openWorkspace`: the path when the layout cannot place a tab. */
+  onFallback: () => void;
+}
+
+/**
+ * "Show agent beside" (0.15.6, Paseo 0.19.0 workspace layout).
+ *
+ * A component rather than a callback because `useWorkspaceLayout` is a hook and the
+ * workspace is per history entry. The agent chat is placed beside the Command Center
+ * tab, which is what makes the run list usable for review: without it, following a
+ * run replaces the list you were reading it from. `openWorkspace` stays the fallback
+ * for an entry without an agent, for a workspace the client no longer knows (the
+ * layout handle throws), and for a host that predates the API.
+ */
+function HistoryTargetButton({
+  entry,
+  label,
+  color,
+  fontSize,
+  onFallback,
+}: HistoryTargetButtonProps) {
+  const layout = useWorkspaceLayout(entry.targetWorkspaceId ?? "");
+  return (
+    <Pressable
+      style={styles.actionButton}
+      onPress={() => {
+        if (entry.targetAgentId && entry.targetWorkspaceId) {
+          try {
+            layout.open(
+              { panelId: "paseo/agent", params: { agentId: entry.targetAgentId } },
+              { placement: { type: "beside" } },
+            );
+            return;
+          } catch {
+            // Fall through to navigation: an unknown workspace must still open.
+          }
+        }
+        onFallback();
+      }}
+    >
+      <Text style={[styles.actionText, { color, fontSize }]}>{label}</Text>
+    </Pressable>
   );
 }
 

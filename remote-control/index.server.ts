@@ -32,6 +32,7 @@ import { TerminalService } from "./server/terminals";
 import { VaultService } from "./server/vault";
 import { defaultSshConfigPath } from "./server/ssh-config";
 import { loadSettings, saveSettings, validateSettingsPatch } from "./server/settings";
+import { cloudflaredTunnelProvider } from "./server/tunnel";
 
 export default function contribute(server: PluginServerContext): () => void {
   const paseoHome = process.env.PASEO_HOME ?? path.join(process.env.HOME ?? "", ".paseo");
@@ -42,6 +43,24 @@ export default function contribute(server: PluginServerContext): () => void {
   // read once here and kept in `currentSettings`; every save applies them.
   let currentSettings = loadSettings(store, { storeDir: path.join(paseoHome, "pass-store") });
 
+  // Whether the vault was unlocked at the last change, so the notification fires on
+  // the unlocked -> locked edge only (setup, unlock and manual lock all emit).
+  let vaultWasUnlocked = false;
+
+  /**
+   * 1.4.2: notifications go through Paseo's own centre (`server.notifications`,
+   * 0.19.0) and open this plugin's screen — the same surface the panel uses. Every
+   * send is best effort: a host without notifications must not break a launch.
+   */
+  const notify = (input: { title: string; body: string; key: string }): void => {
+    void Promise.resolve(
+      server.notifications.send({
+        ...input,
+        open: { type: "screen", screenId: "remote-control" },
+      }),
+    ).catch(() => undefined);
+  };
+
   const vault = new VaultService({
     storeDir: currentSettings.storeDir,
     autoLockMs: currentSettings.autoLockMinutes * 60_000,
@@ -49,7 +68,21 @@ export default function contribute(server: PluginServerContext): () => void {
     // Stage 1.1.0: setup, unlock and lock (including the auto-lock timer) move
     // the "storage: unlocked" line in every open panel, not just the one that
     // asked.
-    onChange: () => publishActivity("vault"),
+    onChange: () => {
+      publishActivity("vault");
+      // 1.4.2: the auto-lock timer is a background action — the vault seals itself
+      // while the user is elsewhere. Paseo's notification centre is where they will
+      // notice, and the notification opens the panel that can unlock it.
+      const unlocked = vault.status().unlocked;
+      if (vaultWasUnlocked && !unlocked) {
+        void notify({
+          title: "Remote control vault locked",
+          body: "The pass store is locked. Open Remote control to unlock it.",
+          key: "remote-control.vault-locked",
+        });
+      }
+      vaultWasUnlocked = unlocked;
+    },
   });
 
   // The Paseo SDK (terminals, workspaces) reaches plugin code only through
@@ -102,9 +135,28 @@ export default function contribute(server: PluginServerContext): () => void {
   // pushed over SSE, so the table updates without waiting for its poll. The
   // same moment feeds the plugin subscription (stage 1.1.0), which is what the
   // Paseo-side panels read.
+  // 1.4.2: an RDP/VNC window closing is exactly the event a user is not watching for
+  // — the window is gone and the console tab is behind something else. Notify once
+  // per session (the key), including the exit code, and stay quiet for a session
+  // that started and ended while the plugin was down.
+  const notifiedExits = new Set<string>();
   sessions.onChange = (list) => {
     endpoint.broadcast("sessions", { sessions: list });
     publishActivity("sessions");
+    for (const session of list) {
+      if (session.state !== "exited" || notifiedExits.has(session.id)) continue;
+      notifiedExits.add(session.id);
+      if (session.exitedAt !== null && Date.now() - session.exitedAt > 5 * 60_000) continue;
+      const how =
+        session.signal !== null
+          ? `killed by ${session.signal}`
+          : `exit code ${session.exitCode ?? "unknown"}`;
+      void notify({
+        title: `${session.kind.toUpperCase()} session ended`,
+        body: `${session.name}: ${how}.`,
+        key: `remote-control.session-exit.${session.id}`,
+      });
+    }
   };
 
   endpoint.sync({ enabled: true, port: currentSettings.consolePort, accessToken: "" });
@@ -308,9 +360,18 @@ export default function contribute(server: PluginServerContext): () => void {
     return lastExport;
   });
 
+  // 1.4.2 (Paseo 0.19.0 tunnel providers): the console is a real HTTP application on
+  // loopback and was the one surface here reachable only from this machine. The
+  // provider reports itself unavailable — rather than failing the share action —
+  // when cloudflared is not installed. See server/tunnel.ts.
+  const removeTunnelProvider = server.registerTunnelProvider(
+    cloudflaredTunnelProvider((message) => console.log(message)),
+  );
+
   console.log(`[remote-control] plugin ready (version ${resolvePluginVersion()})`);
 
   return async () => {
+    removeTunnelProvider();
     setActivityProvider(null);
     clearActivity();
     vault.lock();

@@ -1,12 +1,35 @@
 # Compatibility — session-manager
 
-Current: plugin **0.8.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`.
+Current: plugin **0.9.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`.
 Verified against **Paseo 0.19.0 (2026-12-03)** — compatible after **one deprecation
 migration** (`openPanel` → `workspaceLayout.open`), **no deprecated API left in use**;
 see *Plugin 0.8.3 — Paseo 0.19.0 pass* first, then *Plugin 0.8.2 — Paseo 0.18.1 pass*
 and *Plugin 0.6.1 — Paseo 0.17.1 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.9.3 — the 0.19.0 recommendations, implemented (2026-12-03)
+
+Maintenance minor (second digit +1: new functionality) on top of the 0.19.0 pass. No
+API breaks; three SDK surfaces that 0.19.0 added are now used, and one gap is worked
+around.
+
+### Surfaces used
+
+| 0.19.0 surface | Used for | Where |
+| -------------- | -------- | ----- |
+| `workspaceLayout.open()` with `placement: { type: "beside" }` | `paseo/agent` opened beside the panel | `client/session-manager-panel.tsx` |
+| `agents.ref(id).queue.list()` | the `· N queued` label (max 25 probes, 1.5 s each) | `server/session-manager.ts` |
+| `server.notifications.send()` | a note after a store compaction | `index.server.ts` |
+| `workspace.create.after`, `worktree.create.after`, `workspace.archive.after` | the trust ledger | `server/untrusted.ts`, `index.server.ts` |
+
+### The gap
+
+`untrusted` exists only on lifecycle snapshots (`workspace.create.after`,
+`worktree.create.after`), not on the client SDK and not on the agent hooks the panel
+reads. The plugin therefore keeps its own ledger (`server/untrusted.ts`) and treats an
+unknown workspace as trusted: without a record the alternative would be to label every
+pre-existing workspace untrusted.
 
 ## Plugin 0.8.3 — Paseo 0.19.0 pass (2026-12-03)
 

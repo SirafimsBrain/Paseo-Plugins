@@ -1,6 +1,6 @@
 # Status — session-manager
 
-Current: plugin **0.8.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`,
+Current: plugin **0.9.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`,
 verified against **Paseo 0.19.0 (2026-12-03)** — **compatible after one deprecation
 migration**, no deprecated API left in use.
 
@@ -17,6 +17,18 @@ it. Nothing else in the plugin needed a change.
 
 ## Release notes
 
+- **0.9.3** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
+  functionality). Four additions: an **untrusted-workspace ledger**
+  (`server/untrusted.ts`) filled from `workspace.create.after` and
+  `worktree.create.after`, because 0.19.0 hands the `untrusted` flag out only on
+  lifecycle snapshots while the panel needs it at render time (an unknown workspace
+  reads as trusted; `workspace.archive.after` drops the id); a **queued count** per
+  agent from `agents.ref(id).queue.list()`, bounded to 25 probes with a 1500 ms
+  timeout, shown as `· N queued`; **Open agent beside this panel** through
+  `workspaceLayout.open({ panelId: "paseo/agent" }, { placement: { type: "beside" } })`
+  with `navigation.openAgent` as the fallback; and a **two-step export confirmation**
+  for a workspace marked untrusted, plus a `server.notifications.send()` note after a
+  store is compacted. `requirements.app` `>=0.19.0`. Tests: 17 files / 130 tests.
 - **0.8.3** — the Paseo 0.19.0 compatibility pass (third digit +1): the six
   `openPanel("session-manager")` calls in `index.client.tsx` (the `/sessions` command and
   four Command Center items) now go through one `openSessionsPanel(workspaceLayout)`

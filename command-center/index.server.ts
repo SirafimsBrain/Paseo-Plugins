@@ -1,6 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { commandCenterSettings } from "./shared/settings";
 import {
+  forgetWorkspaceTrust,
+  isUntrusted,
+  recordPathTrust,
+  recordWorkspaceTrust,
+} from "./server/untrusted";
+import {
   agentReload,
   appendHistory,
   clearHistory,
@@ -15,6 +21,7 @@ import {
   saveCommand,
   toggleFavorite,
   type CommandDefinition,
+  type HistoryEntry,
   type RunResult,
 } from "./shared/commands";
 import { commandSchema, validateCommandForSave } from "./shared/commands";
@@ -228,6 +235,15 @@ export default function contribute(server: PluginServerContext) {
     // user asked to keep out of the way; with the setting off it gets neither the
     // agent tool nor the launch-only MCP servers.
     const backgroundExcluded = background && values?.injectIntoBackgroundAgents === false;
+    // Untrusted workspace policy (0.15.6, Paseo 0.19.0 `untrusted`): an agent in a
+    // worktree cut from a fork change request does not inherit the tool or the servers
+    // the user configured for their own projects. Recorded by the hooks at the bottom
+    // of this entry; an unknown workspace reads as trusted.
+    const workspaceUntrusted = isUntrusted({
+      workspaceId: request.workspaceId,
+      cwd: request.cwd,
+    });
+    const untrustedExcluded = workspaceUntrusted && values?.skipUntrustedWorkspaces !== false;
     // Marker from an earlier open (0.13.0): a recorded `mcp` mode makes the daemon
     // capability probe unnecessary — the provider already accepted MCP servers
     // for this agent, so the answer cannot have changed.
@@ -238,11 +254,13 @@ export default function contribute(server: PluginServerContext) {
       lookup: readSavedMcpServers(request.agentId),
       registry,
       supportsMcpServers: known?.mode === "mcp" ? true : (null as boolean | null),
+      workspaceUntrusted,
+      skipUntrustedWorkspaces: values?.skipUntrustedWorkspaces !== false,
     };
 
     // The daemon is only consulted when an MCP contribution is still possible;
     // every other branch is decided without touching it.
-    if (!backgroundExcluded && needsCapabilityProbe(decisionInput)) {
+    if (!backgroundExcluded && !untrustedExcluded && needsCapabilityProbe(decisionInput)) {
       const snapshot = await paseo.agents
         .ref(request.agentId)
         .refresh()
@@ -255,8 +273,16 @@ export default function contribute(server: PluginServerContext) {
           contribute: [] as string[],
           why: "skipped: background agent policy (injectIntoBackgroundAgents is off)",
         }
-      : decideSessionOpen(decisionInput);
-    const attachTool = request.purpose === "interactive" && !backgroundExcluded;
+      : untrustedExcluded
+        ? {
+            contribute: [] as string[],
+            why:
+              "skipped: workspace is untrusted (fork change request) and " +
+              "skipUntrustedWorkspaces is on",
+          }
+        : decideSessionOpen(decisionInput);
+    const attachTool =
+      request.purpose === "interactive" && !backgroundExcluded && !untrustedExcluded;
     const mode: ProvisioningMode =
       decision.contribute.length > 0 ? "mcp" : attachTool ? "tool" : "skipped";
     console.log(
@@ -528,7 +554,19 @@ export default function contribute(server: PluginServerContext) {
     return { ok: true };
   });
 
-  server.handle(listHistory, () => ({ entries: loadHistory() }));
+  // The history answers with the daemon in reach so a run that targeted an agent can
+  // report how much work is still queued behind it (0.15.6, Paseo 0.19.0
+  // `agents.ref(id).queue`). Only recent entries are probed, and each probe is
+  // bounded: a long history must not fan out into hundreds of daemon round trips.
+  server.handle(listHistory, async (_input, context) => {
+    const entries = loadHistory();
+    // The context is always present in the daemon; the optional read keeps the
+    // handler usable from a test double that answers without one (it then simply
+    // reports no queue depth).
+    const paseo = context?.paseo;
+    if (paseo) await attachQueueDepth(entries, paseo);
+    return { entries };
+  });
 
   server.handle(clearHistory, () => {
     clearHistoryStore();
@@ -846,5 +884,106 @@ export default function contribute(server: PluginServerContext) {
     return result;
   });
 
-  return () => {};
+  // -------------------------------------------------------------------------
+  // Workspace trust ledger (0.15.6, Paseo 0.19.0 `untrusted`)
+  //
+  // The flag rides on the lifecycle workspace/worktree snapshots, not on the
+  // per-agent hooks or the client SDK, so it is recorded when Paseo hands it out and
+  // looked up when an agent opens. See server/untrusted.ts.
+  // -------------------------------------------------------------------------
+  const removeWorkspaceCreatedHook = server.addHook(
+    "workspace.create.after",
+    async (event) => {
+      recordWorkspaceTrust({
+        id: event.workspace.id,
+        cwd: event.workspace.cwd,
+        untrusted: event.workspace.untrusted,
+      });
+      if (event.workspace.untrusted) {
+        console.log(
+          `[command-center] workspace ${event.workspace.id} is untrusted: tools and MCP servers withheld`,
+        );
+      }
+    },
+  );
+
+  const removeWorkspaceArchivedHook = server.addHook(
+    "workspace.archive.after",
+    async (event) => {
+      forgetWorkspaceTrust(event.workspace.id);
+    },
+  );
+
+  const removeWorktreeCreatedHook = server.addHook(
+    "worktree.create.after",
+    async (event) => {
+      recordPathTrust(event.worktree.path, event.worktree.untrusted);
+    },
+  );
+
+  return () => {
+    removeWorkspaceCreatedHook();
+    removeWorkspaceArchivedHook();
+    removeWorktreeCreatedHook();
+  };
+}
+
+/** Recent history entries that targeted an agent, probed at most once per listing. */
+const MAX_QUEUE_PROBES = 15;
+const QUEUE_PROBE_TIMEOUT_MS = 1_500;
+const QUEUE_PROBE_WINDOW_MS = 60 * 60 * 1_000;
+
+/**
+ * Fills `queued` on the entries a queue can still exist for: an agent target, a
+ * successful run, and an entry from the last hour. The queue lives on the host and
+ * survives daemon restarts (Paseo 0.19.0), so a run recorded as dispatched can still
+ * have work waiting — which is the difference between "re-run it" and "wait".
+ * Every failure leaves the field unset rather than claiming zero.
+ */
+async function attachQueueDepth(
+  entries: HistoryEntry[],
+  paseo: {
+    agents: {
+      ref(agentId: string): {
+        queue: {
+          list(options?: { timeout?: number }): Promise<{ items: readonly unknown[] }>;
+        };
+      };
+    };
+  },
+): Promise<void> {
+  const cutoff = Date.now() - QUEUE_PROBE_WINDOW_MS;
+  const candidates: HistoryEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (entry.targetAgentId === null || !entry.ok) continue;
+    const at = new Date(entry.at).getTime();
+    if (!Number.isFinite(at) || at < cutoff) continue;
+    if (seen.has(entry.targetAgentId)) continue;
+    seen.add(entry.targetAgentId);
+    candidates.push(entry);
+    if (candidates.length >= MAX_QUEUE_PROBES) break;
+  }
+  if (candidates.length === 0) return;
+
+  const depthByAgent = new Map<string, number>();
+  await Promise.all(
+    candidates.map(async (entry) => {
+      const agentId = entry.targetAgentId!;
+      try {
+        const result = await paseo.agents.ref(agentId).queue.list({
+          timeout: QUEUE_PROBE_TIMEOUT_MS,
+        });
+        depthByAgent.set(agentId, Array.isArray(result.items) ? result.items.length : 0);
+      } catch {
+        // Leave it unset: unknown is honest, zero would be a claim.
+      }
+    }),
+  );
+  if (depthByAgent.size === 0) return;
+  for (const entry of entries) {
+    if (entry.targetAgentId === null) continue;
+    const depth = depthByAgent.get(entry.targetAgentId);
+    if (depth !== undefined) entry.queued = depth;
+  }
 }

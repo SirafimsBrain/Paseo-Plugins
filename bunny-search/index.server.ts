@@ -25,6 +25,12 @@ import {
   searchWeb,
 } from "./server/providers";
 import {
+  forgetWorkspaceTrust,
+  isUntrusted,
+  recordPathTrust,
+  recordWorkspaceTrust,
+} from "./server/untrusted";
+import {
   notifyStatusChange,
   PROVISIONING_METADATA_KEY,
   provisioningMarker,
@@ -207,6 +213,19 @@ export default function contribute(server: PluginServerContext) {
     // configured label gate cannot be evaluated here. Defer the
     // whole creation-time injection to `agent.open.before`, which reads
     // `request.labels` (see server/session-open.ts: `createHookOwnsCreation`).
+    // Untrusted workspace gate (0.10.10, Paseo 0.19.0 `untrusted`): an agent in a
+    // worktree cut from a fork change request reads code the user has not reviewed.
+    // Handing it a live web-search tool by default would widen what that code can do,
+    // so creation injects nothing there. The marker records `skipped`, which also
+    // stops the session-open hook from attaching the tool on the create open.
+    if (
+      state.values.skipUntrustedWorkspaces &&
+      isUntrusted({ workspaceId: request.workspaceId, cwd: request.config.cwd })
+    ) {
+      const reason = "workspace is untrusted (fork change request)";
+      console.log(`[bunny-search] create skipped: ${reason}`);
+      return { ...request, metadata: withMode(request, "skipped", reason) };
+    }
     if (state.values.labelGateKey.trim().length > 0) {
       console.log(
         `[bunny-search] label gate '${state.values.labelGateKey.trim()}' set: ` +
@@ -310,6 +329,10 @@ export default function contribute(server: PluginServerContext) {
         skipProviders: values?.skipProviders ?? "",
         background,
         skipBackgroundAgents: values?.skipBackgroundAgents ?? false,
+        // 0.10.10: the workspace trust gate. Recorded by the workspace/worktree hooks
+        // below; an unknown workspace reads as trusted (see server/untrusted.ts).
+        workspaceUntrusted: isUntrusted({ workspaceId: request.workspaceId, cwd: request.cwd }),
+        skipUntrustedWorkspaces: values?.skipUntrustedWorkspaces ?? false,
         knownMode: known?.mode ?? null,
         lookup: readSavedMcpServers(request.agentId),
         // A shared OpenCode v2 service cannot carry an injected MCP server at
@@ -564,11 +587,51 @@ export default function contribute(server: PluginServerContext) {
 
   // -------------------------------------------------------------------------
 
+  // -------------------------------------------------------------------------
+  // Workspace trust ledger (0.10.10, Paseo 0.19.0 `untrusted`)
+  //
+  // The flag rides on the lifecycle workspace/worktree snapshots, not on the
+  // per-agent hooks or the client SDK, so it is recorded when Paseo hands it out
+  // and looked up when an agent opens. See server/untrusted.ts.
+  // -------------------------------------------------------------------------
+  const removeWorkspaceCreatedHook = server.addHook(
+    "workspace.create.after",
+    async (event) => {
+      recordWorkspaceTrust({
+        id: event.workspace.id,
+        cwd: event.workspace.cwd,
+        untrusted: event.workspace.untrusted,
+      });
+      if (event.workspace.untrusted) {
+        console.log(
+          `[bunny-search] workspace ${event.workspace.id} is untrusted: search tools withheld`,
+        );
+      }
+    },
+  );
+
+  const removeWorkspaceArchivedHook = server.addHook(
+    "workspace.archive.after",
+    async (event) => {
+      forgetWorkspaceTrust(event.workspace.id);
+    },
+  );
+
+  const removeWorktreeCreatedHook = server.addHook(
+    "worktree.create.after",
+    async (event) => {
+      recordPathTrust(event.worktree.path, event.worktree.untrusted);
+    },
+  );
+
   return () => {
     disposed = true;
     void disposed;
     removeSettingsListener();
     removeCreateHook();
     removeSessionOpenHook();
+    removeWorkspaceCreatedHook();
+    removeWorkspaceArchivedHook();
+    removeWorktreeCreatedHook();
   };
 }

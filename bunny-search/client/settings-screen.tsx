@@ -385,6 +385,14 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
             onChangeText={(text: string) => patch({ labelGateKey: text })}
           />
           <SettingsSwitch
+            label="Skip untrusted workspaces"
+            hint="Paseo marks a workspace cut from a fork change request as untrusted: its code is not reviewed. On (default) those agents get no search server and no tool. Unknown workspaces count as trusted."
+            value={values.skipUntrustedWorkspaces}
+            onValueChange={(enabled: boolean) =>
+              patch({ skipUntrustedWorkspaces: enabled })
+            }
+          />
+          <SettingsSwitch
             label="Skip background agents"
             hint="Background agents are helpers hidden from tabs and notifications. Off (default): they get search like any other agent. On: the session open gives them nothing."
             value={values.skipBackgroundAgents}

@@ -94,14 +94,27 @@ export default function contribute(client: PluginClientContext) {
   // Quick search for one agent (0.7.5): opens the screen with the agent's title as
   // the query and runs nothing until the user presses Search — a deep link that is
   // a starting point, not an unasked network request.
+  // 0.10.10 (§26.5 item 2): the result panel opens BESIDE the chat, so the transcript
+  // the search was asked about stays visible while the query and its answers are
+  // read. It used to open the full screen, which is a navigation away from the
+  // conversation. The screen stays the fallback when the layout cannot place a tab
+  // (unknown workspace) — `open` throws rather than doing nothing.
   client.addCommandCenterItem({
     id: "search-for-agent",
     title: "Search the web for this agent's task",
     icon: "Search",
     keywords: ["bunny", "search", "web", "quick", "draft", "agent"],
     context: "agent",
-    onSelect({ agent, openScreen }) {
-      openScreen({ screenId: SCREEN_ID, params: { q: agent.title ?? "" } });
+    onSelect({ agent, openScreen, workspaceLayout }) {
+      const params = { q: agent.title ?? "" };
+      try {
+        workspaceLayout.open(
+          { panelId: "bunny-search-agent", params: { ...params, agentId: agent.id } },
+          { placement: { type: "beside" } },
+        );
+      } catch {
+        openScreen({ screenId: SCREEN_ID, params });
+      }
     },
   });
 

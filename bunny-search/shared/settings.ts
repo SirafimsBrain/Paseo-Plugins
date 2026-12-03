@@ -132,6 +132,15 @@ export const bunnySearchSettings = defineSettings({
      */
     skipBackgroundAgents: z.boolean().default(false),
     /**
+     * Workspaces Paseo marks `untrusted` — a worktree cut from a fork change
+     * request (Paseo 0.19.0) — contain code the user has not reviewed. Agents there
+     * are given no search tools by default: the agent would otherwise read
+     * attacker-influenced content with a live web-search tool attached. Turn the
+     * switch off to treat every workspace alike (the behaviour before 0.10.10). An
+     * unknown workspace always counts as trusted; see `server/untrusted.ts`.
+     */
+    skipUntrustedWorkspaces: z.boolean().default(true),
+    /**
      * How long a search answer is reused for an identical request, in seconds.
      * 0 disables the cache. Agents re-search the same error string within a turn or
      * two, and every repeat is a real upstream request; the cached answer is marked

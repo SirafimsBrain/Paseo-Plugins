@@ -1757,3 +1757,32 @@ its 0.8.3 records the replacement (`workspaceLayout.open({ panelId })`).
   (#11490). The plugin's `searxngBaseUrl` default is `http://127.0.0.1:8888/search` and
   its proxy examples use `127.0.0.1`, so no stored setting can reference a removed
   `*.localhost` form.
+
+## 27. Plugin 0.10.10 — untrusted workspaces and the beside-search item (2026-12-03)
+
+The recommendations recorded in §26, implemented. Version **0.10.10** (second digit +1:
+new functionality); `requirements.app` `>=0.19.0`.
+
+### 27.1 Skip untrusted workspaces
+
+Paseo 0.19.0 marks a worktree cut from a fork change request `untrusted`. Such an agent
+does not get the `web_search` MCP server or the `bunny_web_search` tool while
+`skipUntrustedWorkspaces` is on (the default). The gate is the first entry of
+`injectionGateBlockReason` and is checked before the daemon capability probe in
+`agent.create.before`, so an excluded agent costs no round trip; the open hooks receive
+`workspaceUntrusted` / `skipUntrustedWorkspaces` and reuse the same decision.
+
+The flag is not on the agent or client inputs — 0.19.0 publishes it on the
+`workspace.create.after` / `worktree.create.after` snapshots only — so
+`server/untrusted.ts` records it (ids and resolved paths, `0600`, oldest paths dropped
+past 2000) and `isUntrusted()` answers for a workspace id or a `cwd` inside an untrusted
+worktree. **An unknown workspace is trusted**: the ledger covers only what was created
+while the plugin ran.
+
+### 27.2 Search beside the agent
+
+The `search-for-agent` Command Center item used to open the plugin's screen. It now
+opens the `bunny-search-agent` panel beside the workspace with `params: { q, agentId }`
+(`workspaceLayout.open`, `placement: { type: "beside" }`), so the answer appears next to
+the agent that asked for it, and the panel reads `q` from its params as the initial
+query. `openScreen` remains the fallback for a host without the layout API.

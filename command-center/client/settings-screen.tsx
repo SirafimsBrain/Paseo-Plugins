@@ -97,6 +97,14 @@ export function CommandCenterSettingsScreen({ theme }: PluginSurfaceProps) {
             onChangeText={(text: string) => patch({ bootstrapCommand: text })}
           />
           <SettingsSwitch
+            label="Skip untrusted workspaces"
+            hint="Paseo marks a workspace cut from a fork change request as untrusted: its code is not reviewed. On (default) those agents get neither the Command Center tool nor your saved MCP servers. Unknown workspaces count as trusted."
+            value={values.skipUntrustedWorkspaces}
+            onValueChange={(enabled: boolean) =>
+              patch({ skipUntrustedWorkspaces: enabled })
+            }
+          />
+          <SettingsSwitch
             label="Inject into background agents"
             hint="Quiet (background) agents get neither the Command Center MCP servers nor the agent tool. Off = leave those agents alone."
             value={values.injectIntoBackgroundAgents}

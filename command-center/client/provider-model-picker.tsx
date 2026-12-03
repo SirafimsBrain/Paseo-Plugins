@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
+import { ProviderIcon } from "@getpaseo/plugin/client/ui";
 import type { ProviderWithModels } from "../shared/commands";
 
 interface Props {
@@ -46,6 +47,17 @@ export function ProviderModelPicker({ providers, value, loading, multiHost, them
         style={[styles.selector, { borderColor: theme.colors.border }]}
         onPress={() => setOpen((previous) => !previous)}
       >
+        {/* 0.15.6: Paseo's own icon for the picked provider. A model reference is
+            `provider/model`, so the provider id is its first segment. */}
+        {value ? (
+          <View style={{ marginRight: 6 }}>
+            <ProviderIcon
+              provider={value.split("/")[0] ?? value}
+              size={14}
+              color={foregroundMuted}
+            />
+          </View>
+        ) : null}
         <Text style={[styles.selectorText, { color: value ? foreground : foregroundMuted }]} numberOfLines={1}>
           {value || (loading ? "Loading models…" : "Select provider/model…")}
         </Text>
@@ -69,10 +81,17 @@ export function ProviderModelPicker({ providers, value, loading, multiHost, them
             ) : null}
             {groups.map((group) => (
               <View key={`${group.provider.serverId}:${group.provider.id}`}>
-                <Text style={[styles.groupLabel, { color: foregroundMuted }]}>
-                  {group.provider.id}
-                  {multiHost && group.provider.hostLabel ? ` — ${group.provider.hostLabel}` : ""}
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <ProviderIcon
+                    provider={group.provider.id}
+                    size={12}
+                    color={foregroundMuted}
+                  />
+                  <Text style={[styles.groupLabel, { color: foregroundMuted }]}>
+                    {group.provider.id}
+                    {multiHost && group.provider.hostLabel ? ` — ${group.provider.hostLabel}` : ""}
+                  </Text>
+                </View>
                 {group.models.map((model) => {
                   const active = value === model.id;
                   return (

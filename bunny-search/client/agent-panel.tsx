@@ -35,7 +35,14 @@ export function BunnySearchAgentPanel(props: PluginAgentPanelProps) {
   const searchRpc = useRpc(runSearch);
   const statusRpc = useRpc(connectionStatus);
 
-  const [query, setQuery] = useState("");
+  // 0.10.10: the panel can be opened with a query already in it — the Command
+  // Center item places it beside the chat and seeds it with the agent's task instead
+  // of navigating to a screen.
+  // `PluginAgentPanelParams` types only `agentId`, but the host passes every param a
+  // panel was opened with; the Command Center item adds `q`.
+  const initialQuery =
+    (params as Readonly<Record<string, string | undefined>>).q ?? "";
+  const [query, setQuery] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -35,6 +35,15 @@ export const commandCenterSettings = defineSettings({
      */
     injectIntoBackgroundAgents: z.boolean().default(true),
     /**
+     * Workspaces Paseo marks `untrusted` — a worktree cut from a fork change request
+     * (Paseo 0.19.0) — do not get the `command_center_run` tool or the launch-only
+     * MCP servers of the last command that ran there. On (default): a repository the
+     * user has not reviewed does not inherit the servers they configured for their own
+     * projects. An unknown workspace always counts as trusted; see
+     * `server/untrusted.ts`.
+     */
+    skipUntrustedWorkspaces: z.boolean().default(true),
+    /**
      * Workflow steps that create an agent wait for its turn to finish and gate
      * the next step on the real result (0.13.0, Paseo 0.16.0 `waitForFinish`).
      * Off = a step counts as successful once dispatched. A shell step never waits.

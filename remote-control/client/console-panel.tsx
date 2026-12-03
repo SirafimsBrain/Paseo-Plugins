@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { usePaseo, useRpc, useTabState, useWorkspace } from "@getpaseo/plugin/client";
+import {
+  usePaseo,
+  useRpc,
+  useTabState,
+  useWorkspace,
+  useWorkspaceLayout,
+} from "@getpaseo/plugin/client";
 import { openExternalUrl } from "@getpaseo/plugin/client";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { z } from "zod";
@@ -63,6 +69,7 @@ export function RemoteControlPanel({
   const exportStatusRpc = useRpc(exportStatus);
   const connectionsRpc = useRpc(connectionsList);
   const launchRpc = useRpc(connectionLaunch);
+  const layout = useWorkspaceLayout(workspaceId);
   const vaultSetupRpc = useRpc(vaultSetup);
   const vaultUnlockRpc = useRpc(vaultUnlock);
   const paseo = usePaseo();
@@ -182,6 +189,22 @@ export function RemoteControlPanel({
     setBusyId(connection.id);
     try {
       const result = await launchRpc({ connectionId: connection.id, workspaceId });
+      if (result.kind === "terminal") {
+        // 1.4.2 (Paseo 0.19.0 workspace layout): the SSH session is a terminal the host
+        // opens in the focused pane, which replaces the console the user just clicked
+        // from. Ask for it BESIDE instead. The default `reveal` intent also means a
+        // second launch of the same connection focuses the tab that is already there
+        // instead of adding a duplicate, and a host without the API (or an unknown
+        // terminal) just keeps the host's own behaviour.
+        try {
+          layout.open(
+            { panelId: "paseo/terminal", params: { terminalId: result.terminalId } },
+            { placement: { type: "beside" } },
+          );
+        } catch {
+          // The terminal exists either way; placement is the only thing lost.
+        }
+      }
       setMessage(
         result.kind === "terminal"
           ? `${connection.name}: SSH session opened as a terminal tab.`
@@ -197,7 +220,7 @@ export function RemoteControlPanel({
     } finally {
       setBusyId(null);
     }
-  }, [launchRpc, workspaceId, refresh]);
+  }, [launchRpc, workspaceId, refresh, layout]);
 
   const fg = theme.colors.foreground;
   const muted = theme.colors.foregroundMuted;

@@ -33,6 +33,13 @@ export interface SessionOpenInput {
   supportsMcpServers: boolean | null;
   /** Registry entry for this agent, or `null` when the agent never ran a command with servers. */
   registry: { servers: Record<string, unknown>; commandName: string } | null;
+  /**
+   * The agent's workspace is marked `untrusted` by Paseo (0.15.6, Paseo 0.19.0): a
+   * worktree cut from a fork change request.
+   */
+  workspaceUntrusted?: boolean;
+  /** `skipUntrustedWorkspaces` setting — the gate that uses `workspaceUntrusted`. */
+  skipUntrustedWorkspaces?: boolean;
 }
 
 export interface SessionOpenDecision {
@@ -52,7 +59,13 @@ export function contributesForReason(reason: string): boolean {
  * the cheap short-circuits, so `needsCapabilityProbe` can avoid the daemon
  * round trip whenever the answer is already no.
  */
-export function mayContribute(input: Pick<SessionOpenInput, "reason" | "purpose" | "registry">): boolean {
+export function mayContribute(
+  input: Pick<SessionOpenInput, "reason" | "purpose" | "registry"> &
+    Partial<Pick<SessionOpenInput, "workspaceUntrusted" | "skipUntrustedWorkspaces">>,
+): boolean {
+  // Untrusted workspace gate (0.15.6, Paseo 0.19.0 `untrusted`). Checked first so the
+  // daemon capability probe is skipped too.
+  if (input.skipUntrustedWorkspaces === true && input.workspaceUntrusted === true) return false;
   if (input.purpose !== "interactive") return false;
   if (!contributesForReason(input.reason)) return false;
   return input.registry !== null && Object.keys(input.registry.servers).length > 0;
@@ -77,6 +90,15 @@ export function needsCapabilityProbe(input: SessionOpenInput): boolean {
  * partially colliding registry entry contributes only the missing subset.
  */
 export function decideSessionOpen(input: SessionOpenInput): SessionOpenDecision {
+  if (input.skipUntrustedWorkspaces === true && input.workspaceUntrusted === true) {
+    return {
+      contribute: [],
+      why:
+        "skipped: workspace is untrusted (fork change request) and " +
+        "skipUntrustedWorkspaces is on",
+    };
+  }
+
   if (!mayContribute(input)) {
     return {
       contribute: [],

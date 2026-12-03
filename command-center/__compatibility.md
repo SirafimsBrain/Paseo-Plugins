@@ -1,12 +1,26 @@
 # Compatibility — command-center
 
-Current: plugin **0.14.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`, `@getpaseo/client ^0.19.0`.
+Current: plugin **0.15.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`, `@getpaseo/client ^0.19.0`.
 Verified against **Paseo 0.19.0 (2026-12-03)** — compatible, no API migration and
 **no deprecated API in use**; see *Plugin 0.14.6 — Paseo 0.19.0 pass* first, then
 *Plugin 0.14.5 — Paseo 0.18.1 pass*, *Plugin 0.14.4 — the 0.17.x improvements* and
 *Plugin 0.13.4 — Paseo 0.17.1 pass* below.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
+
+## Plugin 0.15.6 — the 0.19.0 recommendations, implemented (2026-12-03)
+
+Minor (second digit +1: new functionality) on top of the 0.19.0 pass; no API breaks.
+
+| 0.19.0 surface | Used for | Where |
+| -------------- | -------- | ----- |
+| `workspace.create.after`, `worktree.create.after`, `workspace.archive.after` | the untrusted-workspace ledger | `server/untrusted.ts`, `index.server.ts` |
+| `agents.ref(id).queue.list()` | the `queued` field in run history | `index.server.ts` |
+| `workspaceLayout.open()` with `placement: { type: "beside" }` | "Show agent beside" | `client/command-center-surface.tsx` |
+| `ProviderIcon` (`@getpaseo/plugin/client/ui`) | the model picker and the history rows | `client/provider-model-picker.tsx` |
+
+`untrusted` is published only on lifecycle snapshots in 0.19.0, so the plugin keeps its
+own ledger and treats an unknown workspace as trusted.
 
 ## Plugin 0.14.6 — Paseo 0.19.0 pass (2026-12-03)
 

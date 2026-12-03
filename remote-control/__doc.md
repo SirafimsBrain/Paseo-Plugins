@@ -2074,3 +2074,43 @@ plugin's own `node:http` listeners (`error`, `clientError`).
 4. **Say which session is which in the tab title.** Related to 3: several SSH tabs to the
    same host are indistinguishable today. The layout state exposes `title` and `modified`
    per tab, which is enough to detect a duplicate before opening a third one.
+
+## Plugin 1.4.2 — tunnel, notifications, terminal placement (2026-12-03)
+
+The recommendations recorded in the 1.3.2 pass, implemented. Version **1.4.2** (second
+digit +1: new functionality); `requirements.paseo` and `requirements.app` are
+`>=0.19.0`.
+
+### The tunnel provider
+
+Paseo 0.19.0 lets a plugin register a tunnel provider, which is what the app calls when
+the user shares a workspace service. The console is this plugin's only real HTTP
+application on loopback, so `server/tunnel.ts` registers `cloudflared`: a quick tunnel
+(`cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>`) needs no account,
+no token and no configuration, and prints its public URL on stderr, which
+`findTunnelUrl()` scans for. `status()` probes `cloudflared --version` (5 s), and when
+the binary is missing it answers `unavailable` with an install URL and a hint at
+`REMOTE_CONTROL_TUNNEL_BIN` — the share action then explains itself instead of failing.
+Aborting the share sends `SIGTERM`; an exit without a URL is reported as a recoverable
+error so the UI can offer a retry.
+
+**The tunnel does not add authentication.** It proxies the console, so the public URL is
+exactly as protected as the console's own `HttpOnly` session cookie makes it — which is
+why the provider description says so.
+
+### Notifications
+
+Two events are announced through `server.notifications.send()`, both opening the
+plugin's screen: the vault becoming locked (fired on the unlocked → locked edge, so
+setup and manual lock do not double up) and an RDP/VNC session ending, with its exit
+code or signal. The session notification is keyed per session and skipped for exits
+older than five minutes (a session that ended while the plugin was down).
+
+### The SSH terminal beside the console
+
+A launch opens the terminal the host created in the focused pane, which replaces the
+console the user clicked from. `client/console-panel.tsx` now asks for
+`placement: { type: "beside" }` on `paseo/terminal`. The default `reveal` intent also
+covers the duplicate case: re-launching a connection focuses the tab that is already
+open instead of adding a second one. A host without the layout API, or a terminal the
+client does not know, keeps the host's own behaviour — placement is the only thing lost.

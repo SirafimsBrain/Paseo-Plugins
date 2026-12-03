@@ -55,6 +55,13 @@ export interface SessionOpenInput {
   /** `skipBackgroundAgents` setting — exclude background agents (0.7.5). */
   skipBackgroundAgents: boolean;
   /**
+   * The agent's workspace is marked `untrusted` by Paseo (0.10.10, Paseo 0.19.0):
+   * a worktree cut from a fork change request.
+   */
+  workspaceUntrusted?: boolean;
+  /** `skipUntrustedWorkspaces` setting — the gate that uses `workspaceUntrusted`. */
+  skipUntrustedWorkspaces?: boolean;
+  /**
    * Mode this plugin recorded on the agent last time it provisioned it
    * (`server/provisioning.ts`). `mcp` means the provider answered that it
    * supports MCP servers, so the daemon capability probe can be skipped.
@@ -138,10 +145,24 @@ export function injectionGateBlockReason(
     | "skipProviders"
   > &
     // Optional so a caller that predates the background policy (or a test of the
-    // older gates) keeps compiling; absent means "not a background agent".
-    Partial<Pick<SessionOpenInput, "background" | "skipBackgroundAgents">>,
+    // older gates) keeps compiling; absent means "not a background agent" and
+    // "workspace trust unknown", which reads as trusted.
+    Partial<
+      Pick<
+        SessionOpenInput,
+        "background" | "skipBackgroundAgents" | "workspaceUntrusted" | "skipUntrustedWorkspaces"
+      >
+    >,
 ): string | null {
   if (!input.injectIntoAgents) return "injectIntoAgents is off";
+  // Untrusted workspace gate (0.10.10, Paseo 0.19.0 `untrusted`). Checked before
+  // the provider and label gates so an untrusted worktree is never reached by the
+  // attached tool either: the tool is not a back door around the gate either.
+  // The settings must be read; the list of `skipProviders` and the label gate are
+  // the user's own choices, whereas this one is about code the user has not read.
+  if (input.skipUntrustedWorkspaces === true && input.workspaceUntrusted === true) {
+    return "workspace is untrusted (fork change request) and skipUntrustedWorkspaces is on";
+  }
   // (the values below are the gate; `appendSystemPrompt` rides on the same decision)
   if (input.skipBackgroundAgents === true && input.background === true) {
     return "background agent excluded by skipBackgroundAgents";

@@ -151,9 +151,10 @@ describe("command-center RPC handlers", () => {
     expect(listed.commands[0]?.favorite).toBe(true);
   });
 
-  it("history list/clear round-trips through the store", () => {
+  it("history list/clear round-trips through the store", async () => {
     clearHistoryStore();
-    const listed = call("command-center.history", {}) as { entries: unknown[] };
+    // 0.15.6: the history handler is async — it may probe the daemon for queue depth.
+    const listed = (await call("command-center.history", {})) as { entries: unknown[] };
     expect(listed.entries).toEqual([]);
   });
 
@@ -237,7 +238,7 @@ describe("command-center RPC handlers", () => {
     expect(result.results.every((entry) => !entry.ok)).toBe(true);
   });
 
-  it("history-append stores a remote run with a stamped id", () => {
+  it("history-append stores a remote run with a stamped id", async () => {
     const result = call("command-center.history-append", {
       entry: {
         commandId: "cmd_1",
@@ -252,7 +253,7 @@ describe("command-center RPC handlers", () => {
     }) as { ok: boolean; id: string | null };
     expect(result.ok).toBe(true);
     expect(result.id).toBeTruthy();
-    const listed = call("command-center.history", {}) as {
+    const listed = (await call("command-center.history", {})) as {
       entries: { id: string; rendered: string; at: string }[];
     };
     expect(listed.entries).toHaveLength(1);
