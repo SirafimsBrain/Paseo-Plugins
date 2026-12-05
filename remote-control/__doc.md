@@ -2124,3 +2124,36 @@ already registered` out of `contribute` and the update rolled back to the previo
 revision. The call is now wrapped in a try/catch that logs the rejection and leaves the
 disposer `null`; the cleanup function calls it optionally. A provider that cannot
 register is an optional surface missing, never a plugin that will not start.
+
+> **Corrected in 1.4.4.** The double-load theory above was wrong as the cause: the
+try/catch does not help, because the rejection does not come from the plugin process.
+See the 1.4.4 section below.
+
+## Plugin 1.4.4 — the tunnel provider id is plugin-scoped (2026-12-05)
+
+Patch (third digit +1: bugfix). `paseo plugin update` still failed with
+`Tunnel provider "cloudflared" is already registered`, and the installed revision stayed
+at the previous one; 1.4.3's try/catch did not help, so the diagnosis in 1.4.3 was
+incomplete.
+
+**Cause.** Tunnel provider ids are host-wide, and Paseo 0.19.1 ships a built-in plugin,
+`cloudflared-tunnel` (`/opt/Paseo/resources/builtin-plugins/cloudflared-tunnel`), whose
+provider is `id: "cloudflared"` — the same quick-tunnel mechanism this plugin
+registered. The built-in provider is published when the daemon starts, before any
+external plugin, and the daemon publishes a plugin's providers *outside* the plugin
+process (`PluginService.publishTunnelProviders` → `TunnelManager.registerProvider`),
+which throws on a duplicate id and, in `startPlugin`, stops the plugin and rethrows.
+A `try/catch` inside `contribute` therefore cannot see it: the plugin starts, the daemon
+rejects the publication, and the update rolls back. Reproduced with
+`paseo plugin update remote-control --yes` on daemon 0.19.1 (JSON result:
+`"error": "Tunnel provider \"cloudflared\" is already registered"`).
+
+**Fix.** The provider id is now `remote-control-cloudflared` (`TUNNEL_PROVIDER_ID` in
+`server/tunnel.ts`). The label, the description, the `cloudflared` binary and the
+`REMOTE_CONTROL_TUNNEL_BIN` override are unchanged; only the registry key moved. A host
+that has the built-in provider now lists both: the built-in *Cloudflare Tunnel* and this
+plugin's *Cloudflare Quick Tunnel* for the console.
+
+**Not verified:** a successful end-to-end update on this machine (the fix exists in the
+working tree only until it is pushed), and opening a real tunnel through either
+provider.

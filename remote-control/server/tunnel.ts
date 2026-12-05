@@ -185,10 +185,19 @@ export async function openQuickTunnel(options: OpenTunnelOptions): Promise<void>
   });
 }
 
+/**
+ * Provider id. Deliberately not `cloudflared`: tunnel provider ids are host-wide, and
+ * Paseo 0.19.1 ships a built-in `cloudflared-tunnel` plugin that already registers
+ * `cloudflared`. Registering the same id made the daemon reject this plugin's start
+ * (`Tunnel provider "cloudflared" is already registered`), which failed every install and
+ * rolled `paseo plugin update` back (1.4.4).
+ */
+export const TUNNEL_PROVIDER_ID = "remote-control-cloudflared";
+
 /** Registration the server entry hands to `registerTunnelProvider`. */
 export function cloudflaredTunnelProvider(log: (message: string) => void) {
   return {
-    id: "cloudflared",
+    id: TUNNEL_PROVIDER_ID,
     label: "Cloudflare Quick Tunnel",
     description:
       "Publishes the loopback service at a public trycloudflare.com URL. No account " +
