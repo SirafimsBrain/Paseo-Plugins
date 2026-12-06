@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { findTunnelUrl, probeCloudflared } from "../server/tunnel";
+import {
+  cloudflaredTunnelProvider,
+  findTunnelUrl,
+  probeCloudflared,
+  TUNNEL_PROVIDER_ID,
+} from "../server/tunnel";
 
 describe("tunnel provider (1.4.2)", () => {
+  it("registers a plugin-scoped id, never the host-wide `cloudflared` (1.4.4)", () => {
+    // Paseo 0.19.1 ships the built-in `cloudflared-tunnel` plugin, which owns
+    // `cloudflared`; a second registration for that id aborts the plugin start.
+    expect(TUNNEL_PROVIDER_ID).toBe("remote-control-cloudflared");
+    expect(cloudflaredTunnelProvider(() => undefined).id).toBe(TUNNEL_PROVIDER_ID);
+  });
+
   it("finds the quick-tunnel URL in cloudflared's banner", () => {
     const banner = [
       "2026-12-03T09:00:00Z INF Thank you for trying Cloudflare Tunnel.",

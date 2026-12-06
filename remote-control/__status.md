@@ -1,8 +1,8 @@
 # Status — remote-control
 
-Current: plugin **1.4.3**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.4**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
-`@getpaseo/relay` at the same version), verified against **Paseo 0.19.0 (2026-12-03)**
+`@getpaseo/relay` at the same version), verified against **Paseo 0.19.1 (2026-12-05)**
 — **compatible as-is**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -17,6 +17,14 @@ RPC answers on 0.19.0. The API 0.19.0 deprecates (`openPanel`) was never called 
 
 ## Release notes
 
+- **1.4.4** — the real fix for the failed `paseo plugin update` (third digit +1: bugfix).
+  Paseo 0.19.1 ships the built-in plugin `cloudflared-tunnel`, which already owns the
+  host-wide tunnel provider id `cloudflared`; the daemon publishes plugin providers
+  outside the plugin process and rejected this plugin's registration with
+  `Tunnel provider "cloudflared" is already registered`, stopping the plugin and rolling
+  the install back (1.4.3's try/catch never saw it). The provider id is now
+  `remote-control-cloudflared`. Everything else — label, binary, `REMOTE_CONTROL_TUNNEL_BIN`
+  — is unchanged.
 - **1.4.3** — a fix for 1.4.2's first-minute failure (third digit +1: bugfix). The
   tunnel provider id is host-wide, and the 0.19.0 update path loads a plugin twice in
   one process, so the second `registerTunnelProvider("cloudflared", …)` threw

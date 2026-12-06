@@ -1,12 +1,26 @@
 # Compatibility — remote-control
 
-Current: plugin **1.4.3**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.4**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.19.0).
-Verified against **Paseo 0.19.0 (2026-12-03)** — **compatible as-is**.
+Verified against **Paseo 0.19.1 (2026-12-05)** — **compatible as-is**.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
 
+## Plugin 1.4.4 — plugin-scoped tunnel provider id (2026-12-05)
+
+Patch (third digit +1). Paseo 0.19.1 ships the built-in plugin `cloudflared-tunnel`,
+which registers the host-wide tunnel provider id `cloudflared`. This plugin registered
+the same id, so `PluginService.publishTunnelProviders` threw
+`Tunnel provider "cloudflared" is already registered`, stopped the plugin and rolled the
+install back — the daemon registers providers outside the plugin process, so 1.4.3's
+try/catch could not catch it. The id is now `remote-control-cloudflared`; nothing else
+about the provider changed. Reproduced and diagnosed on daemon 0.19.1 with
+`paseo plugin update remote-control --yes`. Floors and pins are unchanged.
+
 ## Plugin 1.4.3 — tolerant tunnel registration (2026-12-03)
+
+Superseded by 1.4.4: this release misdiagnosed the duplicate as a double load of the
+plugin in one process. The try/catch stays as a cheap guard, but the id is what fixed it.
 
 Patch (third digit +1). On a host that loads the plugin twice in one process — which
 `paseo plugin update` does while it builds and starts the new revision — the second
