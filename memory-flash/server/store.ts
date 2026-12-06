@@ -170,9 +170,7 @@ export class MemoryStore {
   private stmtDelete!: StatementSync;
   private stmtFtsDelete!: StatementSync;
   private stmtTagsDelete!: StatementSync;
-  private stmtHistoryForDelete!: StatementSync;
   private stmtUpdate!: StatementSync;
-  private stmtUpdateTags!: StatementSync;
   private stmtApiKeyInsert!: StatementSync;
   private stmtApiKeyByHash!: StatementSync;
   private stmtApiKeyById!: StatementSync;
@@ -348,16 +346,9 @@ export class MemoryStore {
       "INSERT INTO memories_fts(memories_fts, rowid, title, content) VALUES ('delete', ?, ?, ?)",
     );
     this.stmtTagsDelete = this.db.prepare("DELETE FROM memory_tags WHERE memory_id = ?");
-    this.stmtHistoryForDelete = this.db.prepare("DELETE FROM memory_history WHERE memory_id = ?");
     this.stmtUpdate = this.db.prepare(
       `UPDATE memories SET kind = ?, title = ?, content = ?, project = ?, agent_id = ?, updated_at = ?, revision = revision + 1
        WHERE id = ?`,
-    );
-    this.stmtUpdateTags = this.db.prepare(
-      `INSERT INTO memory_tags (memory_id, tag)
-       SELECT ?, value FROM json_each(?)
-       WHERE true
-       ON CONFLICT(memory_id, tag) DO NOTHING`,
     );
     this.stmtApiKeyInsert = this.db.prepare(
       `INSERT INTO api_keys (id, label, key_hash, prefix, created_at, expires_at, revoked_at, last_used_at, scopes)
@@ -368,7 +359,9 @@ export class MemoryStore {
     this.stmtApiKeyAll = this.db.prepare("SELECT * FROM api_keys ORDER BY created_at DESC, id");
     this.stmtApiKeyDelete = this.db.prepare("DELETE FROM api_keys WHERE id = ?");
     this.stmtApiKeyTouch = this.db.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?");
-    this.stmtApiKeyCount = this.db.prepare("SELECT COUNT(*) AS c FROM api_keys WHERE revoked_at IS NULL");
+    this.stmtApiKeyCount = this.db.prepare(
+      "SELECT COUNT(*) AS c FROM api_keys WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+    );
     this.stmtChangeInsert = this.db.prepare(
       "INSERT INTO memory_changes (kind, memory_id, at) VALUES (?, ?, ?)",
     );
@@ -1070,9 +1063,9 @@ export class MemoryStore {
     return rows.map((row) => this.rowToApiKey(row));
   }
 
-  /** Number of non-revoked keys, for the HTTP status indicator. */
+  /** Number of keys that can authenticate right now, for the HTTP status indicator. */
   activeKeyCount(): number {
-    return (this.stmtApiKeyCount.get() as { c: number }).c;
+    return (this.stmtApiKeyCount.get(new Date().toISOString()) as { c: number }).c;
   }
 
   private rowToApiKey(row: Record<string, unknown>): ApiKeyRecord {

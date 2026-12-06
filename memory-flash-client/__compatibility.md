@@ -1,6 +1,31 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+Current: plugin **0.17.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
+verified against **Paseo 0.19.2 (2026-12-06)**.
+
+## Plugin 0.17.1 — Paseo 0.19.0–0.19.2 compatibility pass (2026-12-06)
+
+Patch release (0.17.0 → 0.17.1), lock-step with `memory-flash` 0.17.1. The host
+floor stays `>=0.17.0`; no RPC, settings key or `connections.json` field changed.
+
+- **Deprecations:** every `@deprecated` declaration in `@getpaseo/plugin` 0.19.2 was
+  checked — `server.before` / `server.on`, `addSurface`, `addSidebarItem`, `openPanel`,
+  `openSurface` and `SettingsGroup` are not used, and the current replacements are
+  (`addHook`, `addScreen`, `addSidebarHeaderItem`, `SettingsSection`,
+  `appendSystemPrompt`). Nothing to migrate.
+- **Paseo 0.19 changes that could affect a plugin, and why none does:** chat history and
+  the message queue moved onto the host (0.19.0) and message delivery defaults changed to
+  steer→queue (0.19.1) — this plugin never sends agent messages and only contributes
+  launch-time HTTP MCP servers and per-open instructions, which are re-derived on every
+  open. The plugin approval prompt (0.19.0) is app-side and needs no plugin change.
+- **Interface change:** the probe's `initialize` now requests MCP **2025-06-18**, matching
+  the revision a 0.17.1+ memory host answers. The probe only reads `serverInfo`, so a host
+  still on an older plugin (answering `2024-11-05`) keeps passing.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.19.2; `npm test` — 10 files,
+**103 tests** pass. Not verified live: the plugin is `disabled` on this machine, so the
+probe was exercised against the stub host in `tests/probe.test.ts`, not a real remote
+memory host.
 
 ## Plugin 0.16.1 — lock-step version and interface fixes (2026-12-01)
 

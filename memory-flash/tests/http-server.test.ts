@@ -3,12 +3,14 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as net from "node:net";
+import * as http from "node:http";
 import { MemoryStore } from "../server/store";
 import {
   McpHttpServer,
   isWildcardHost,
   resolveRoutableHost,
 } from "../server/http-server";
+import { PROTOCOL_VERSION } from "../server/mcp-jsonrpc";
 
 let dir: string;
 let store: MemoryStore;
@@ -118,13 +120,60 @@ describe("McpHttpServer", () => {
     const { secret } = store.generateApiKey({ label: "laptop" });
     const init = await postJson("/mcp", { jsonrpc: "2.0", id: 1, method: "initialize" }, withAuth(secret));
     const initBody = await init.json();
-    expect(initBody.result.protocolVersion).toBe("2024-11-05");
+    // No version requested: the server answers the latest revision it speaks.
+    expect(initBody.result.protocolVersion).toBe(PROTOCOL_VERSION);
     expect(initBody.result.serverInfo.name).toBe("memory-flash");
 
     const ping = await postJson("/mcp", { jsonrpc: "2.0", id: 7, method: "ping" }, withAuth(secret));
     const pingBody = await ping.json();
     expect(pingBody.id).toBe(7);
     expect(pingBody.result).toEqual({});
+  });
+
+  it("echoes a protocol revision the client asked for", async () => {
+    const { secret } = store.generateApiKey({ label: "laptop" });
+    const init = await postJson(
+      "/mcp",
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2024-11-05" },
+      },
+      withAuth(secret),
+    );
+    const body = await init.json();
+    expect(body.result.protocolVersion).toBe("2024-11-05");
+
+    const unknown = await postJson(
+      "/mcp",
+      {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "initialize",
+        params: { protocolVersion: "1999-01-01" },
+      },
+      withAuth(secret),
+    );
+    expect((await unknown.json()).result.protocolVersion).toBe(PROTOCOL_VERSION);
+  });
+
+  it("stops while a remote client keeps an idle keep-alive socket open", async () => {
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    await new Promise<void>((resolve, reject) => {
+      const request = http.request(`${baseUrl}/healthz`, { agent }, (response) => {
+        response.resume();
+        response.on("end", () => resolve());
+      });
+      request.on("error", reject);
+      request.end();
+    });
+    const startedAt = Date.now();
+    await server.stop();
+    // `close()` alone waits for that socket forever; the restart queue behind a
+    // settings change would never move again.
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+    agent.destroy();
   });
 
   it("round-trips a tool call over HTTP", async () => {

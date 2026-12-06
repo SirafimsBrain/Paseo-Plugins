@@ -649,7 +649,12 @@ export default function contribute(server: PluginServerContext) {
         }
       }
 
-      await paseo.agents.ref(agentId).send(prompt);
+      // 0.19.1: delivery of a message sent by a *non-agent* source (this
+      // plugin session) defaults to interrupting the recipient's running turn.
+      // A maintenance task chosen in the UI must never kill a turn the user is
+      // waiting on, so it is queued: the host dispatches it when the agent is
+      // idle, and it runs immediately when nothing is running.
+      await paseo.agents.ref(agentId).send(prompt, { activeTurnBehavior: "queue" });
       return { ok: true, error: null, agentId, background: false };
     } catch (cause) {
       return {

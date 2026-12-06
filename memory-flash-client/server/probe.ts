@@ -28,7 +28,7 @@ const PROBE_TIMEOUT_MS = 8000;
 const INITIALIZE_ID = 1;
 const TOOLS_LIST_ID = 2;
 
-const PROTOCOL_VERSION = "2024-11-05";
+const PROTOCOL_VERSION = "2025-06-18";
 
 function headers(secret: string, identity: RequestIdentity | null): Record<string, string> {
   const result: Record<string, string> = {

@@ -253,6 +253,12 @@ export class McpHttpServer {
       this.server = null;
       if (!server) return resolve();
       server.close(() => resolve());
+      // `close()` only stops accepting and waits for *open* connections to end.
+      // Remote MCP clients keep an idle keep-alive socket for a long time, so a
+      // settings change (disable, new port) used to hang the serialised restart
+      // queue forever — the endpoint stayed bound to the old address while the
+      // status claimed the new one. Drop the remaining sockets instead.
+      server.closeAllConnections?.();
     });
   }
 

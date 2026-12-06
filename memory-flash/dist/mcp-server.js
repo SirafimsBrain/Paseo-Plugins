@@ -20459,16 +20459,9 @@ var MemoryStore = class {
       "INSERT INTO memories_fts(memories_fts, rowid, title, content) VALUES ('delete', ?, ?, ?)"
     );
     this.stmtTagsDelete = this.db.prepare("DELETE FROM memory_tags WHERE memory_id = ?");
-    this.stmtHistoryForDelete = this.db.prepare("DELETE FROM memory_history WHERE memory_id = ?");
     this.stmtUpdate = this.db.prepare(
       `UPDATE memories SET kind = ?, title = ?, content = ?, project = ?, agent_id = ?, updated_at = ?, revision = revision + 1
        WHERE id = ?`
-    );
-    this.stmtUpdateTags = this.db.prepare(
-      `INSERT INTO memory_tags (memory_id, tag)
-       SELECT ?, value FROM json_each(?)
-       WHERE true
-       ON CONFLICT(memory_id, tag) DO NOTHING`
     );
     this.stmtApiKeyInsert = this.db.prepare(
       `INSERT INTO api_keys (id, label, key_hash, prefix, created_at, expires_at, revoked_at, last_used_at, scopes)
@@ -20479,7 +20472,9 @@ var MemoryStore = class {
     this.stmtApiKeyAll = this.db.prepare("SELECT * FROM api_keys ORDER BY created_at DESC, id");
     this.stmtApiKeyDelete = this.db.prepare("DELETE FROM api_keys WHERE id = ?");
     this.stmtApiKeyTouch = this.db.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?");
-    this.stmtApiKeyCount = this.db.prepare("SELECT COUNT(*) AS c FROM api_keys WHERE revoked_at IS NULL");
+    this.stmtApiKeyCount = this.db.prepare(
+      "SELECT COUNT(*) AS c FROM api_keys WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)"
+    );
     this.stmtChangeInsert = this.db.prepare(
       "INSERT INTO memory_changes (kind, memory_id, at) VALUES (?, ?, ?)"
     );
@@ -21058,9 +21053,9 @@ var MemoryStore = class {
     const rows = this.stmtApiKeyAll.all();
     return rows.map((row) => this.rowToApiKey(row));
   }
-  /** Number of non-revoked keys, for the HTTP status indicator. */
+  /** Number of keys that can authenticate right now, for the HTTP status indicator. */
   activeKeyCount() {
-    return this.stmtApiKeyCount.get().c;
+    return this.stmtApiKeyCount.get((/* @__PURE__ */ new Date()).toISOString()).c;
   }
   rowToApiKey(row) {
     let scopes = ["read_write"];
@@ -21847,11 +21842,19 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.17.0";
+var PLUGIN_VERSION = "0.17.1";
 
 // server/mcp-jsonrpc.ts
-var PROTOCOL_VERSION = "2024-11-05";
+var PROTOCOL_VERSION = "2025-06-18";
+var SUPPORTED_PROTOCOL_VERSIONS = [
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18"
+];
 var SERVER_VERSION = PLUGIN_VERSION;
+function negotiateProtocolVersion(requested) {
+  return typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSION;
+}
 var MCP_INSTRUCTIONS = "Shared team memory for all coding agents: treat it as mandatory, not optional. Start a non-trivial task with 2-4 differently worded memory_search calls \u2014 one empty query is not a search \u2014 save every bugfix, decision and working solution with memory_save the moment it exists rather than at the end of the session, and always leave a memory_handoff before you stop, on success as well as on failure. Read a hit in full with memory_get instead of trusting the snippet, update an existing memory instead of writing a conflicting duplicate, tag every memory with the project name and a topic, and write titles, content and tags in English.";
 function handleJsonRpcRequest(request, context, serverInfo, log = () => {
 }) {
@@ -21862,7 +21865,9 @@ function handleJsonRpcRequest(request, context, serverInfo, log = () => {
         jsonrpc: "2.0",
         id,
         result: {
-          protocolVersion: PROTOCOL_VERSION,
+          protocolVersion: negotiateProtocolVersion(
+            (request.params ?? {}).protocolVersion
+          ),
           capabilities: { tools: { listChanged: false } },
           serverInfo,
           instructions: MCP_INSTRUCTIONS

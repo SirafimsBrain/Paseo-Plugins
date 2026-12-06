@@ -12,8 +12,41 @@ import { PLUGIN_VERSION } from "../shared/version";
  * JSON, HTTP uses one JSON body per POST.
  */
 
-export const PROTOCOL_VERSION = "2024-11-05";
+/**
+ * Latest MCP revision this server implements.
+ *
+ * The HTTP endpoint has always spoken the Streamable HTTP transport, which the
+ * protocol introduced in `2025-03-26`; announcing `2024-11-05` told modern
+ * clients the older HTTP+SSE transport was in use. The revision below is what
+ * the server answers when a client requests something it does not know.
+ */
+export const PROTOCOL_VERSION = "2025-06-18";
+
+/**
+ * Revisions this server answers. MCP requires the server to reply with the
+ * version the client asked for when it supports it; answering an unknown or
+ * missing version with the latest supported one is the documented fallback.
+ */
+export const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18",
+];
+
 export const SERVER_VERSION = PLUGIN_VERSION;
+
+/**
+ * Picks the `protocolVersion` of the `initialize` result.
+ *
+ * Older clients keep the revision they asked for (no behavior change for
+ * them), a client that asks for a newer revision is answered with a revision
+ * it also speaks, and a request without one gets the latest.
+ */
+export function negotiateProtocolVersion(requested: unknown): string {
+  return typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
+    ? requested
+    : PROTOCOL_VERSION;
+}
 
 /**
  * `instructions` of the MCP `initialize` result (0.9.4).
@@ -72,7 +105,9 @@ export function handleJsonRpcRequest(
         jsonrpc: "2.0",
         id,
         result: {
-          protocolVersion: PROTOCOL_VERSION,
+          protocolVersion: negotiateProtocolVersion(
+            (request.params ?? {}).protocolVersion,
+          ),
           capabilities: { tools: { listChanged: false } },
           serverInfo,
           instructions: MCP_INSTRUCTIONS,

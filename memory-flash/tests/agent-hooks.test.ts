@@ -9,7 +9,12 @@ import { agentsRoot, paseoHome, readSavedMcpServers, savedServersInclude } from 
 import { decideSessionOpen, type SessionOpenInput } from "../server/session-open";
 import { createMemoryRecallTool } from "../server/agent-tools";
 import { MemoryStore } from "../server/store";
-import { handleJsonRpcRequest, MCP_INSTRUCTIONS, PROTOCOL_VERSION } from "../server/mcp-jsonrpc";
+import {
+  handleJsonRpcRequest,
+  MCP_INSTRUCTIONS,
+  PROTOCOL_VERSION,
+  negotiateProtocolVersion,
+} from "../server/mcp-jsonrpc";
 import {
   DEFAULT_AGENT_INSTRUCTIONS,
   renderAgentInstructions,
@@ -796,5 +801,17 @@ describe("MCP initialize instructions", () => {
     expect(result.instructions).toContain("mandatory, not optional");
     expect(result.instructions).toContain("2-4 differently worded memory_search calls");
     expect(result.instructions).toContain("memory_handoff");
+  });
+
+  it("negotiates the protocol revision with the client", () => {
+    // A client that asks for an older revision keeps it — no behavior change
+    // for agents that were written against 2024-11-05.
+    expect(negotiateProtocolVersion("2024-11-05")).toBe("2024-11-05");
+    expect(negotiateProtocolVersion("2025-03-26")).toBe("2025-03-26");
+    expect(negotiateProtocolVersion(PROTOCOL_VERSION)).toBe(PROTOCOL_VERSION);
+    // Unknown, missing and non-string values get the latest revision.
+    expect(negotiateProtocolVersion("1999-01-01")).toBe(PROTOCOL_VERSION);
+    expect(negotiateProtocolVersion(undefined)).toBe(PROTOCOL_VERSION);
+    expect(negotiateProtocolVersion(3)).toBe(PROTOCOL_VERSION);
   });
 });

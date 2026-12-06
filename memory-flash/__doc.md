@@ -71,7 +71,7 @@ One bundle, two consumers: the plugin process imports the store directly; agent 
 
 ### MCP protocol coverage
 
-The stdio server implements the MCP 2024-11-05 baseline: `initialize` (protocol version, `tools` capability, `serverInfo`), `notifications/initialized`, `ping`, `tools/list`, `tools/call` (text content, `isError` flag), and `-32700/-32601` error responses. Newline-delimited JSON; stdout carries protocol messages only (logs go to stderr). Verified against a real spawn in the e2e test and manually against Paseo's own agent-MCP conventions (`/mcp/agents` route observed on the local daemon).
+The stdio server implements the MCP tool surface of the 2024-11-05 baseline — `initialize` (protocol version, `tools` capability, `serverInfo`), `notifications/initialized`, `ping`, `tools/list`, `tools/call` (text content, `isError` flag), and `-32700/-32601` error responses — and **negotiates the protocol revision** on `initialize`: a client that asks for 2024-11-05, 2025-03-26 or 2025-06-18 gets that revision echoed back, anything else (including a request with no `params`) gets the latest supported one, 2025-06-18. This matters because the HTTP endpoint has always spoken the Streamable HTTP transport, which 2024-11-05 does not define; announcing 2024-11-05 over it told modern clients the older HTTP+SSE transport was in use. Newline-delimited JSON; stdout carries protocol messages only (logs go to stderr). Verified against a real spawn in the e2e test and manually against Paseo's own agent-MCP conventions (`/mcp/agents` route observed on the local daemon).
 
 ## 3. Storage design
 
@@ -572,7 +572,7 @@ The key is issued **on the memory host, by a human pressing Generate**, and carr
 
 | File | Responsibility |
 | ---- | -------------- |
-| `server/mcp-jsonrpc.ts` | Transport-agnostic MCP handling: `handleJsonRpcRequest(request, context, serverInfo, log)`. Both transports delegate here, so MCP semantics cannot drift between stdio and HTTP. Protocol version `2024-11-05`; tool failures are returned as MCP `isError` results, not JSON-RPC errors, so agents can read them. |
+| `server/mcp-jsonrpc.ts` | Transport-agnostic MCP handling: `handleJsonRpcRequest(request, context, serverInfo, log)`. Both transports delegate here, so MCP semantics cannot drift between stdio and HTTP. Protocol revision is negotiated by `negotiateProtocolVersion()` — supported: `2024-11-05`, `2025-03-26`, `2025-06-18`; latest: `2025-06-18`. Tool failures are returned as MCP `isError` results, not JSON-RPC errors, so agents can read them. |
 | `server/http-server.ts` | `McpHttpServer`: Node `http` server, auth middleware, per-IP 401 rate limit, body cap, scope enforcement, identity-header audit log. URL getters: `bindUrl` (verbatim bound interface, may be `0.0.0.0`), `url` (dialable, wildcard replaced), plus `isWildcardHost` / `resolveRoutableHost`. |
 | `server/http-lifecycle.ts` | `HttpEndpoint`: owns the socket and applies `httpEnabled`/`httpHost`/`httpPort` changes — debounced (150 ms) and serialised on a promise chain. |
 | `server/store.ts` | `api_keys` table plus `generateApiKey` / `authenticateApiKey` / `deleteApiKey` / `listApiKeys` / `activeKeyCount`. |

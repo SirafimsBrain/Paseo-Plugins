@@ -39,6 +39,17 @@ export function startChangeFeed(
 ): () => void {
   let last = source.changesSeq();
   let stopped = false;
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  // Declared before the first push below: a rejected push calls `stop`, and a
+  // `const` read after its declaration only worked because the rejection lands
+  // in a later microtask — one refactor to a synchronous push would have thrown
+  // a temporal-dead-zone error out of the subscription.
+  const stop = (): void => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== null) clearInterval(timer);
+  };
 
   const send = (seq: number): void => {
     if (stopped) return;
@@ -51,7 +62,7 @@ export function startChangeFeed(
 
   send(last);
 
-  const timer = setInterval(() => {
+  timer = setInterval(() => {
     if (stopped) return;
     const next = source.changesSeq();
     if (next === last) return;
@@ -60,12 +71,6 @@ export function startChangeFeed(
   }, intervalMs);
   // A subscription must not keep the process alive on its own.
   (timer as { unref?: () => void }).unref?.();
-
-  const stop = (): void => {
-    if (stopped) return;
-    stopped = true;
-    clearInterval(timer);
-  };
 
   if (signal.aborted) stop();
   else signal.addEventListener("abort", stop, { once: true });

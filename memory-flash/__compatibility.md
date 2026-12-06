@@ -1,6 +1,45 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`.
+Current: plugin **0.17.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
+verified against **Paseo 0.19.2 (2026-12-06)**.
+
+## Plugin 0.17.1 — Paseo 0.19.0–0.19.2 compatibility pass (2026-12-06)
+
+Patch release (0.17.0 → 0.17.1), lock-step with `memory-flash-client` 0.17.1. No Paseo
+API was removed or renamed for plugins in 0.19.0–0.19.2, so the host floor stays
+`>=0.17.0` and no RPC, MCP tool, settings key or database schema changed.
+
+### Deprecations
+
+Every `@deprecated` declaration in `@getpaseo/plugin` 0.19.2 was checked against the
+source: `server.before` / `server.on`, `addSurface`, `addSidebarItem`, `openPanel`,
+`openSurface`, the 0.12 panel `context`, `SettingsGroup`, `listFeatures` and
+`PaseoAgentHandle.features` are **not used**. The plugin already calls the current
+replacements (`addHook`, `addScreen`, `addSidebarHeaderItem`, `addComposerItem`,
+`addSettingsScreen`, `SettingsSection`, `defineAgentTool`, subscriptions,
+`appendSystemPrompt`, `agents.ref().reload()`). No migration was needed.
+
+### Defects found by the review and fixed
+
+| Area | Defect | Fix |
+| --- | --- | --- |
+| Delegation | 0.19 resolves a message from a **non-agent source** (this plugin process) to `interrupt`, so "delegate maintenance" could kill the turn the user was waiting on | `send(prompt, { activeTurnBehavior: "queue" })`: the host dispatches it when the agent is idle. 0.19.0 moved that queue onto the host and made it survive restarts, so queueing is the correct 0.19 semantic |
+| HTTP endpoint | `McpHttpServer.stop()` awaited `server.close()`, which only fires once every accepted socket has ended; a remote agent's idle **keep-alive** connection never ends, so disabling the endpoint or changing the port hung the serialised restart queue and left the old port bound while the status showed the new one | `closeAllConnections()` after `close()`; covered by a new test that opens a keep-alive connection and requires `stop()` to resolve in under 2 s |
+| MCP protocol | `initialize` answered `2024-11-05` although the endpoint serves the **Streamable HTTP** transport added in `2025-03-26` — modern clients were told an older transport was in use | `negotiateProtocolVersion()`: echoes 2024-11-05 / 2025-03-26 / 2025-06-18 when the client asks for one, answers `2025-06-18` otherwise |
+| Diagnostics | `httpStatus.keyCount` counted expired keys as active | the count filters `expires_at > now` as well |
+| Store | two prepared statements (`stmtUpdateTags`, `stmtHistoryForDelete`) were compiled and never used | removed |
+| Change feed | `send()` could call `stop()` before its `const` declaration (safe only because the rejection lands in a later microtask) | `stop` and the timer are declared first |
+
+### Evidence
+
+- `npm run typecheck` — exit 0 against `@getpaseo/plugin` 0.19.2.
+- `npm test` — 24 files, **275 tests** pass (was 272; +negotiation, +keep-alive stop, +version).
+- Live daemon: Paseo **0.19.2** (`paseo status --json` → `daemonVersion: 0.19.2`), plugin
+  `running`, and the daemon log shows `agent.open.before` still firing under 0.19.2
+  (`session_open … (resume/interactive)` and `instructions appended (resume)`).
+- Not verified live: a real remote MCP client against the HTTP endpoint (the plugin is
+  installed from git, so this workspace build was not deployed to the running daemon),
+  and macOS/Windows behaviour — Linux is the supported target.
 
 ## Plugin 0.16.1 — measurable RAG decision and review fixes (2026-12-01)
 

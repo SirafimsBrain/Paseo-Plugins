@@ -840,7 +840,7 @@ The client speaks to the memory host over `GET /healthz` plus MCP JSON-RPC on
 | Interface point | Client | Host | Result |
 | --- | --- | --- | --- |
 | Liveness | `GET /healthz`, same origin derived from the MCP URL | unauthenticated 200 `{ok, server}` | match |
-| MCP handshake | `initialize` (protocol `2024-11-05`) | answers protocol + `serverInfo` + `instructions` | match |
+| MCP handshake | `initialize` (protocol `2025-06-18`) | negotiates the revision (2024-11-05 / 2025-03-26 / 2025-06-18) and answers `serverInfo` + `instructions` | match; a host that answers an older revision still passes the probe |
 | Framing | one JSON body per POST, `Accept: application/json, text/event-stream` | JSON responses only; SSE not offered | match (the Accept header is now explicit, so a proxy that negotiates framing is not surprised) |
 | Tool catalogue | `tools/list` with the key | full list, or the five read-only tools for a `read` key | match |
 | Identity | `X-Memory-Flash-Client-Id` / `X-Memory-Flash-Host` | sanitized and logged, never authoritative | match (names are the same constants) |
