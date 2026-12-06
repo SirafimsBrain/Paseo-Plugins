@@ -1,7 +1,23 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.17.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
+Current: plugin **0.18.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
 verified against **Paseo 0.19.2 (2026-12-06)**.
+
+## Plugin 0.18.1 — code review: opt-out label and periodic checks (2026-12-06)
+
+Feature release (0.17.1 → 0.18.1), lock-step with `memory-flash` 0.18.1. `requirements.paseo` stays
+`>=0.17.0`: both additions use API the client already needed (`labels` on the session-open request,
+timers), and no RPC, settings key or `connections.json` field changed.
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Per-agent opt-out | the only switch was host-wide `injectIntoAgents` | `shared/agent-labels.ts`: `memory-flash-client: off` (also `false`/`no`/`0`/`disabled`/`none`, exact key) contributes no server and no instruction; an unlabelled agent is untouched |
+| Connection status | one probe on load; a verdict could be days old | `startConnectionSweep()` — immediate pass, then every 15 minutes for enabled connections whose verdict is older than 6 hours; overlapping passes are skipped, the timer is `unref`'d, a throwing `connections.json` read is swallowed, and the sweep stops with the plugin |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.19.2; `npm test` — 10 files, **108 tests** pass
+(was 103: +sweep scheduling/staleness/overlap, +label gating). Still not verified live: the plugin is
+`disabled` on this machine, so the probe was exercised against the stub host in `tests/probe.test.ts`,
+not a real remote memory host — see the test instruction handed to the orchestration agents.
 
 ## Plugin 0.17.1 — Paseo 0.19.0–0.19.2 compatibility pass (2026-12-06)
 

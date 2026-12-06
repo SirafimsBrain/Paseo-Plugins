@@ -1,7 +1,29 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.17.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
+Current: plugin **0.18.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
 verified against **Paseo 0.19.2 (2026-12-06)**.
+
+## Plugin 0.18.1 — code review: opt-out label, notifications, integrity (2026-12-06)
+
+Feature release (0.17.1 → 0.18.1), lock-step with `memory-flash-client` 0.18.1: the changes add
+surface, so the minor digit moves. `requirements.paseo` stays `>=0.17.0` — the only 0.18 API
+(`server.notifications.send`) is feature-detected, so a 0.17 host simply never notifies.
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Per-agent opt-out | `injectIntoAgents` was host-wide; one agent could not be excluded | `shared/agent-labels.ts` reads the session-open `labels`: `memory-flash: off` (also `false`/`no`/`0`/`disabled`/`none`, trimmed, case-insensitive value, exact key) contributes nothing. A server saved at creation is not removed by a label — documented in `__doc.md` §25.2 |
+| Delegated maintenance | a background maintenance agent finished in silence | `agent.turn.after` + `server.notifications.send` for the agents this plugin created (`finished` / `failed`, `open: {type: "agent"}`); canceled turns are dropped without a notification |
+| Capability probe | one `agents.ref().refresh()` round trip on **every** session open | `server/capability-cache.ts`, 10-minute TTL per provider; `null` is never cached |
+| Memory writes | four statements without a transaction | `BEGIN IMMEDIATE … COMMIT` with `ROLLBACK` in `create` / `update` / `delete` / `reset`; `withWriteRetry` retries the whole unit |
+| MCP results | text block only | `structuredContent` (the same JSON, for object results) beside the text; no `outputSchema` is declared yet |
+| MCP requests | the `MCP-Protocol-Version` header was ignored | a header naming a revision outside 2024-11-05 / 2025-03-26 / 2025-06-18 is answered `400`; an absent header is accepted |
+| Agent-record read | a changed host layout degraded silently to the recall tool | the first `/agents`-shaped miss on a host whose agents root is absent or empty logs one explicit warning |
+| `memory-flash.delegate` | `input.memoryIds.length` assumed the host applied zod defaults | the handler defaults locally; a call without `memoryIds` no longer throws |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.19.2; `npm test` — 25 files, **286 tests** pass
+(was 275: +label matrix, +capability cache, +protocol header, +structured content, +notification
+wiring). Live verification is unchanged from 0.17.1: the daemon runs 0.19.2 and the plugin runs from
+this repository's `main`, but a real remote MCP client against the HTTP endpoint was not exercised.
 
 ## Plugin 0.17.1 — Paseo 0.19.0–0.19.2 compatibility pass (2026-12-06)
 

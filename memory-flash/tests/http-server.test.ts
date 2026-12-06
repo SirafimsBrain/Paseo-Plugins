@@ -340,3 +340,43 @@ describe("wildcard bind addresses", () => {
     }
   });
 });
+
+describe("McpHttpServer — protocol revision header and structured content (0.18.1)", () => {
+  it("accepts a supported MCP-Protocol-Version, ignores a missing one, rejects an unknown one", async () => {
+    const { secret } = store.generateApiKey({ label: "laptop" });
+
+    const supported = await postJson(
+      "/mcp",
+      { jsonrpc: "2.0", id: 1, method: "ping" },
+      { ...withAuth(secret), "MCP-Protocol-Version": "2025-06-18" },
+    );
+    expect(supported.status).toBe(200);
+
+    const older = await postJson(
+      "/mcp",
+      { jsonrpc: "2.0", id: 2, method: "ping" },
+      { ...withAuth(secret), "MCP-Protocol-Version": "2024-11-05" },
+    );
+    expect(older.status).toBe(200);
+
+    const unsupported = await postJson(
+      "/mcp",
+      { jsonrpc: "2.0", id: 3, method: "ping" },
+      { ...withAuth(secret), "MCP-Protocol-Version": "1999-01-01" },
+    );
+    expect(unsupported.status).toBe(400);
+    const body = await unsupported.json();
+    expect(body.error.message).toContain("1999-01-01");
+  });
+
+  it("returns the tool result as structuredContent next to the text block", async () => {
+    const { secret } = store.generateApiKey({ label: "laptop" });
+    const stats = await callTool("memory_stats", {}, withAuth(secret));
+    expect(stats.status).toBe(200);
+    const body = await stats.json();
+    expect(body.result.structuredContent).toMatchObject({ total: 0 });
+    // The text block still carries the same JSON, so a client that ignores the
+    // new field sees no change.
+    expect(body.result.content[0].text).toContain('"total"');
+  });
+});

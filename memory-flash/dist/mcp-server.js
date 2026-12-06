@@ -20521,6 +20521,31 @@ var MemoryStore = class {
    * window of a multi-statement operation, so parallel agent workers
    * no longer lose writes to a transient "database is locked".
    */
+  /**
+   * Runs `operation` inside `BEGIN IMMEDIATE … COMMIT`.
+   *
+   * A memory write is four statements (row, tags, history, change log). Without
+   * a transaction a crash — or a `ROLLBACK`-less failure halfway through — left
+   * a row with no tags, a history entry for a revision that never appeared, or a
+   * change event for a row that does not exist. `BEGIN IMMEDIATE` also takes the
+   * write lock up front, so contention surfaces on the first statement instead
+   * of after two writes have already succeeded, which is what {@link withWriteRetry}
+   * expects: the whole operation is retried, never half of it.
+   */
+  transaction(operation) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (cause) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+      }
+      throw cause;
+    }
+  }
   withWriteRetry(operation) {
     let attempt = 0;
     for (; ; ) {
@@ -20545,19 +20570,24 @@ var MemoryStore = class {
       }
       const value = parsed.data;
       const now = (/* @__PURE__ */ new Date()).toISOString();
-      const result = this.stmtInsert.run(
-        value.kind,
-        value.title,
-        value.content,
-        value.project,
-        value.agentId,
-        now,
-        now
-      );
-      const id = Number(result.lastInsertRowid);
-      for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
-      this.recordHistory(id, 1, "create", changedBy, now);
-      this.notifyChange("create", id, now);
+      const id = this.transaction(() => {
+        const result = this.stmtInsert.run(
+          value.kind,
+          value.title,
+          value.content,
+          value.project,
+          value.agentId,
+          now,
+          now
+        );
+        const insertedId = Number(result.lastInsertRowid);
+        for (const tag of effectiveTags(value.tags, value.project)) {
+          this.stmtAddTag.run(insertedId, tag);
+        }
+        this.recordHistory(insertedId, 1, "create", changedBy, now);
+        this.notifyChange("create", insertedId, now);
+        return insertedId;
+      });
       return this.getById(id);
     });
   }
@@ -20573,20 +20603,22 @@ var MemoryStore = class {
       const value = parsed.data;
       const author = changedBy ?? value.changedBy ?? null;
       const now = (/* @__PURE__ */ new Date()).toISOString();
-      this.stmtUpdate.run(
-        value.kind,
-        value.title,
-        value.content,
-        value.project,
-        value.agentId,
-        now,
-        id
-      );
-      this.stmtTagsDelete.run(id);
-      for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
       const nextRevision = Number(existing.revision) + 1;
-      this.recordHistory(id, nextRevision, "update", author, now);
-      this.notifyChange("update", id, now);
+      this.transaction(() => {
+        this.stmtUpdate.run(
+          value.kind,
+          value.title,
+          value.content,
+          value.project,
+          value.agentId,
+          now,
+          id
+        );
+        this.stmtTagsDelete.run(id);
+        for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
+        this.recordHistory(id, nextRevision, "update", author, now);
+        this.notifyChange("update", id, now);
+      });
       return this.getById(id);
     });
   }
@@ -20596,20 +20628,22 @@ var MemoryStore = class {
       const existing = this.stmtById.get(id);
       if (!existing) return false;
       const now = (/* @__PURE__ */ new Date()).toISOString();
-      this.recordHistoryWith(
-        id,
-        Number(existing.revision),
-        "delete",
-        changedBy,
-        now,
-        String(existing.title),
-        String(existing.content),
-        String(existing.kind),
-        this.tagsFor(id)
-      );
-      this.stmtDelete.run(id);
-      this.stmtTagsDelete.run(id);
-      this.notifyChange("delete", id, now);
+      this.transaction(() => {
+        this.recordHistoryWith(
+          id,
+          Number(existing.revision),
+          "delete",
+          changedBy,
+          now,
+          String(existing.title),
+          String(existing.content),
+          String(existing.kind),
+          this.tagsFor(id)
+        );
+        this.stmtDelete.run(id);
+        this.stmtTagsDelete.run(id);
+        this.notifyChange("delete", id, now);
+      });
       return true;
     });
   }
@@ -21083,15 +21117,17 @@ var MemoryStore = class {
   }
   /** Deletes every memory and history row. Used by the surface with confirm. */
   reset() {
-    return this.withWriteRetry(() => {
-      const count = this.db.prepare("SELECT COUNT(*) AS c FROM memories").get().c;
-      this.db.exec("DELETE FROM memories;");
-      this.db.exec("DELETE FROM memory_tags;");
-      this.db.exec("DELETE FROM memory_history;");
-      this.db.exec("INSERT INTO memories_fts(memories_fts) VALUES ('rebuild');");
-      this.notifyChange("reset", null, (/* @__PURE__ */ new Date()).toISOString());
-      return count;
-    });
+    return this.withWriteRetry(
+      () => this.transaction(() => {
+        const count = this.db.prepare("SELECT COUNT(*) AS c FROM memories").get().c;
+        this.db.exec("DELETE FROM memories;");
+        this.db.exec("DELETE FROM memory_tags;");
+        this.db.exec("DELETE FROM memory_history;");
+        this.db.exec("INSERT INTO memories_fts(memories_fts) VALUES ('rebuild');");
+        this.notifyChange("reset", null, (/* @__PURE__ */ new Date()).toISOString());
+        return count;
+      })
+    );
   }
   close() {
     this.db.close();
@@ -21661,7 +21697,8 @@ var MCP_TOOLS = [
   }
 ];
 function text(result) {
-  return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  const content = [{ type: "text", text: JSON.stringify(result, null, 2) }];
+  return typeof result === "object" && result !== null && !Array.isArray(result) ? { content, structuredContent: result } : { content };
 }
 function error62(message) {
   return { content: [{ type: "text", text: message }], isError: true };
@@ -21842,7 +21879,7 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.17.1";
+var PLUGIN_VERSION = "0.18.1";
 
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2025-06-18";

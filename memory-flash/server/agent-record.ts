@@ -63,6 +63,48 @@ export function agentsRoot(home: string = paseoHome()): string {
   return path.join(home, "agents");
 }
 
+/** What the agents root looks like on this host. */
+export interface AgentsRootStatus {
+  root: string;
+  /** The root directory exists and can be listed. */
+  exists: boolean;
+  /** How many workspace directories it holds. */
+  workspaceCount: number;
+}
+
+/**
+ * Shape of the agents root, used to *detect* a host layout change.
+ *
+ * `readSavedMcpServers` is fail-safe: an unreadable or absent record simply
+ * means "do not inject". That turns a host that moved its agent storage into a
+ * silent feature loss — every open would skip the launch-only server with the
+ * log line "agent record not found on disk". A root that does not exist, or
+ * that holds no workspace directory at all, is the signal that distinguishes
+ * "this agent's record is not written yet" from "this layout is not the one we
+ * read": every daemon that has ever opened an agent has at least one.
+ */
+export function agentsRootStatus(root: string = agentsRoot()): AgentsRootStatus {
+  try {
+    const workspaces = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory()).length;
+    return { root, exists: true, workspaceCount: workspaces };
+  } catch {
+    return { root, exists: false, workspaceCount: 0 };
+  }
+}
+
+/**
+ * True when the agents root exists but is empty, or does not exist at all.
+ *
+ * A daemon that has never created an agent also matches, so the caller logs the
+ * warning once instead of on every open.
+ */
+export function agentsRootLooksUnused(root: string = agentsRoot()): boolean {
+  const status = agentsRootStatus(root);
+  return !status.exists || status.workspaceCount === 0;
+}
+
 /**
  * Resolve the agent's persisted `config.mcpServers` keys.
  *

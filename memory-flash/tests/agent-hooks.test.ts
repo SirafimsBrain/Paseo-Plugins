@@ -225,6 +225,10 @@ interface FakeServer extends PluginServerContext {
     mcpServers?: Record<string, unknown>;
   }): Promise<{ config: { provider?: string; mcpServers?: Record<string, unknown> } }>;
   setSettings(values: Record<string, unknown>): void;
+  /** Notifications the plugin sent through `server.notifications` (0.18.1). */
+  sentNotifications: Array<{ title: string; body: string; key: string }>;
+  /** Runs the `agent.turn.after` hook over one outcome. */
+  runTurnAfterHook(agent: { id: string; title?: string }, outcome: unknown): Promise<void>;
   handlers: Map<string, (input: never, context: never) => unknown>;
 }
 
@@ -255,6 +259,7 @@ function fakeContext(supportsMcpServers: boolean | null = true) {
 function createFakeServer(initial: Record<string, unknown>): FakeServer {
   const handlers = new Map<string, (input: never, context: never) => unknown>();
   const hooks = new Map<string, (input: never, context: never) => unknown>();
+  const sentNotifications: Array<{ title: string; body: string; key: string }> = [];
   let settingsState: { status: "ready"; revision: string; values: Record<string, unknown> } = {
     status: "ready",
     revision: "1",
@@ -283,6 +288,13 @@ function createFakeServer(initial: Record<string, unknown>): FakeServer {
     },
     on() {
       return () => {};
+    },
+    // Paseo 0.18 notification sink (0.18.1 reports background maintenance).
+    notifications: {
+      async send(input: { title: string; body: string; key: string }) {
+        sentNotifications.push(input);
+        return { status: "sent", notificationId: `n-${sentNotifications.length}` };
+      },
     },
     registerProvider() {},
     async call<T>(name: string, input: unknown, context?: unknown): Promise<T> {
@@ -314,6 +326,12 @@ function createFakeServer(initial: Record<string, unknown>): FakeServer {
     setSettings(values: Record<string, unknown>) {
       settingsState = { status: "ready", revision: "2", values };
     },
+    async runTurnAfterHook(agent: { id: string; title?: string }, outcome: unknown) {
+      const hook = hooks.get("agent.turn.after");
+      if (!hook) throw new Error("agent.turn.after hook not registered");
+      await hook({ agent, turnId: null, outcome } as never, fakeContext() as never);
+    },
+    sentNotifications,
     handlers,
   };
   return server as unknown as FakeServer;
@@ -813,5 +831,94 @@ describe("MCP initialize instructions", () => {
     expect(negotiateProtocolVersion("1999-01-01")).toBe(PROTOCOL_VERSION);
     expect(negotiateProtocolVersion(undefined)).toBe(PROTOCOL_VERSION);
     expect(negotiateProtocolVersion(3)).toBe(PROTOCOL_VERSION);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe("0.18.1 — per-agent opt-out and maintenance notifications", () => {
+  async function openWithLabels(labels: Record<string, string>) {
+    writeAgentRecord(AGENT, { provider: "opencode" });
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+    try {
+      const request = await server.runSessionOpenHook({
+        agentId: AGENT,
+        workspaceId: "ws",
+        provider: "opencode",
+        cwd: "/tmp/x",
+        reason: "resume",
+        purpose: "interactive",
+        title: null,
+        labels,
+        mcpServers: {},
+      });
+      return request;
+    } finally {
+      cleanup();
+    }
+  }
+
+  it("contributes nothing for an agent labelled memory-flash=off", async () => {
+    const request = await openWithLabels({ "memory-flash": "off" });
+    expect(request.mcpServers).toEqual({});
+    expect(request.appendSystemPrompt ?? []).toEqual([]);
+    expect(request.tools ?? []).toEqual([]);
+  });
+
+  it("keeps memory for an agent whose label is not an off value", async () => {
+    const request = await openWithLabels({ "memory-flash": "on" });
+    expect(Object.keys(request.mcpServers as object)).toEqual(["memory-flash"]);
+  });
+
+  it("notifies once when a delegated background maintenance task finishes", async () => {
+    writeAgentRecord(AGENT, { provider: "opencode" });
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+    try {
+      const context = {
+        paseo: {
+          agents: {
+            list: async () => ({ entries: [{ id: AGENT, archivedAt: null }] }),
+            ref: () => ({
+              refresh: async () => ({
+                agent: { id: AGENT, provider: "opencode", cwd: "/tmp/x" },
+              }),
+              send: async () => ({}),
+            }),
+            create: async () => ({ id: "bg-agent" }),
+          },
+          workspaces: { list: async () => ({ entries: [] }) },
+        },
+        signal: new AbortController().signal,
+      };
+      const result = await server.call<{
+        ok: boolean;
+        agentId: string | null;
+        background: boolean;
+      }>(
+        "memory-flash.delegate",
+        { agentId: AGENT, instruction: "delete stale notes", background: true },
+        context,
+      );
+      expect(result).toMatchObject({ ok: true, agentId: "bg-agent", background: true });
+      expect(server.sentNotifications).toEqual([]);
+
+      await server.runTurnAfterHook(
+        { id: "bg-agent", title: "Memory maintenance" },
+        { kind: "failed", error: { message: "boom" } },
+      );
+      expect(server.sentNotifications).toEqual([
+        expect.objectContaining({ title: "Memory maintenance failed", body: "boom" }),
+      ]);
+
+      // A turn of an agent this plugin did not create is not reported, and the
+      // tracked child is reported only once.
+      await server.runTurnAfterHook({ id: AGENT }, { kind: "completed" });
+      await server.runTurnAfterHook({ id: "bg-agent" }, { kind: "completed" });
+      expect(server.sentNotifications).toHaveLength(1);
+    } finally {
+      cleanup();
+    }
   });
 });

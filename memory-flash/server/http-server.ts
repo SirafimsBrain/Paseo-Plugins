@@ -3,6 +3,7 @@ import * as os from "node:os";
 import type { ApiKeyRecord } from "./store";
 import {
   handleJsonRpcRequest,
+  SUPPORTED_PROTOCOL_VERSIONS,
   type JsonRpcRequest,
   type JsonRpcResponse,
 } from "./mcp-jsonrpc";
@@ -41,6 +42,17 @@ export const HEALTH_PATH = "/healthz";
  */
 export const CLIENT_ID_HEADER = "x-memory-flash-client-id";
 export const CLIENT_HOST_HEADER = "x-memory-flash-host";
+
+/**
+ * Revision header every request after `initialize` carries (MCP 2025-03-26+).
+ *
+ * The spec requires the client to send it and the server to answer `400` for a
+ * revision it does not implement, so a client that drifts to an incompatible
+ * protocol fails loudly here instead of being answered with semantics nobody
+ * agreed on. It stays optional: an older client that sends nothing is served
+ * exactly as before.
+ */
+export const PROTOCOL_VERSION_HEADER = "mcp-protocol-version";
 
 /** Identity a client announced on a request, as shown in the audit log. */
 export interface ClientIdentity {
@@ -157,6 +169,15 @@ class AuthFailureRateLimiter {
   recordSuccess(ip: string): void {
     this.failures.delete(ip);
   }
+}
+
+/** Trims and caps the repeated `MCP-Protocol-Version` header. */
+function readProtocolVersionHeader(headers: http.IncomingHttpHeaders): string | null {
+  const raw = headers[PROTOCOL_VERSION_HEADER];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().slice(0, 40);
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 function parseBearer(header: string | undefined): string | null {
@@ -319,6 +340,23 @@ export class McpHttpServer {
       return;
     }
     this.rateLimiter.recordSuccess(ip);
+
+    // Protocol revision the client claims for this request (2025-03-26+).
+    const requestedVersion = readProtocolVersionHeader(req.headers);
+    if (requestedVersion !== null && !SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion)) {
+      this.log(
+        `[memory-flash] rejected request with unsupported ${PROTOCOL_VERSION_HEADER} '${requestedVersion}' from ${ip}`,
+      );
+      this.sendJson(res, 400, {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32000,
+          message: `Unsupported MCP protocol version: ${requestedVersion}`,
+        },
+      });
+      return;
+    }
 
     // Identity is advisory (the key already granted access) and is logged
     // only — the Authorization header itself is never logged.

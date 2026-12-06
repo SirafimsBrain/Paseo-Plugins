@@ -99,6 +99,9 @@ import { startChangeFeed } from "./server/changes";
 import { saveWorkspaceNameMap } from "./server/workspace-map";
 import { readSavedMcpServers } from "./server/agent-record";
 import { decideSessionOpen } from "./server/session-open";
+import { AgentCapabilityCache } from "./server/capability-cache";
+import { agentsRootLooksUnused } from "./server/agent-record";
+import { labelsDisableMemory, OPT_OUT_LABEL } from "./shared/agent-labels";
 import {
   instructionApplies,
   renderAgentInstructions,
@@ -360,9 +363,39 @@ export default function contribute(server: PluginServerContext) {
 
   const memoryRecallTool = createMemoryRecallTool(store);
 
+  /**
+   * `supportsMcpServers` per provider (0.18.1). One round trip per provider per
+   * ten minutes instead of one on every open; see `server/capability-cache.ts`.
+   */
+  const capabilities = new AgentCapabilityCache();
+  /** Warn once when the daemon's agent-record layout no longer matches. */
+  let layoutWarningLogged = false;
+
   const removeSessionOpenHook = server.addHook(
     "agent.open.before",
     async ({ request }, { paseo }) => {
+      // Per-agent opt-out (0.18.1): one label leaves this agent untouched while
+      // the rest of the host keeps memory. Nothing is contributed, so an agent
+      // whose saved configuration carries no server stays without one; a server
+              // saved at creation cannot be removed here (see __doc.md §25.2).
+      if (labelsDisableMemory(request.labels)) {
+        console.log(
+          `[memory-flash] session_open ${request.agentId} skipped: label '${OPT_OUT_LABEL}=off'`,
+        );
+        void paseo.agents
+          .ref(request.agentId)
+          .setMetadata({
+            "memory-flash": {
+              injected: false,
+              tool: false,
+              reason: `label ${OPT_OUT_LABEL}=off`,
+              at: new Date().toISOString(),
+            },
+          })
+          .catch(() => {});
+        return request;
+      }
+
       const state = await settings.read().catch(() => null);
       const values = state?.status === "ready" ? state.values : null;
       const injectIntoAgents = values?.injectIntoAgents ?? false;
@@ -389,11 +422,18 @@ export default function contribute(server: PluginServerContext) {
         !cover.covered &&
         openCodeMcpBlock === null;
       if (needsCapability) {
-        const snapshot = await paseo.agents
-          .ref(request.agentId)
-          .refresh()
-          .catch(() => null);
-        supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
+        const cached = capabilities.get(request.provider);
+        if (cached !== null) {
+          supportsMcpServers = cached;
+        } else {
+          const snapshot = await paseo.agents
+            .ref(request.agentId)
+            .refresh()
+            .catch(() => null);
+          supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
+          // `null` is not cached: an unanswerable host is asked again next time.
+          if (supportsMcpServers !== null) capabilities.set(request.provider, supportsMcpServers);
+        }
       }
 
       // 0.13.5: keep the workspace id → name map current for the default project.
@@ -415,6 +455,23 @@ export default function contribute(server: PluginServerContext) {
       console.log(
         `[memory-flash] session_open ${request.agentId} (${request.reason}/${request.purpose}): ${decision.why}`,
       );
+
+      // Layout drift detector (0.18.1): `readSavedMcpServers` reads a
+      // host-internal path. If the daemon ever moves it, every open silently
+      // degrades to "record not found", so say it once instead of forever. A
+      // genuinely new agent (reason=create) is expected to have no record yet.
+      if (
+        lookup.status === "missing" &&
+        request.reason !== "create" &&
+        !layoutWarningLogged &&
+        agentsRootLooksUnused()
+      ) {
+        layoutWarningLogged = true;
+        console.warn(
+          `[memory-flash] $PASEO_HOME/agents is absent or empty: the agent-record layout has changed. ` +
+            "Session-open MCP injection is disabled and only the recall tool reaches new agents; see __compatibility.md.",
+        );
+      }
 
       // Provenance on already-created agents: the create hook only runs once,
       // but a resumed agent can gain the tool or lose the server. The skip
@@ -484,6 +541,56 @@ export default function contribute(server: PluginServerContext) {
       };
     },
   );
+
+  // -------------------------------------------------------------------------
+  // Background maintenance notifications (Paseo 0.18, 0.18.1)
+  //
+  // A delegated maintenance task runs in a hidden background agent, so nothing
+  // in the UI tells the user it finished — or that it failed. The ids of the
+  // agents this plugin created are tracked here and `agent.turn.after` reports
+  // the outcome. Hosts before 0.18 have no notification API: the sink is then
+  // absent and the tracking is simply unused.
+  // -------------------------------------------------------------------------
+
+  const maintenanceAgents = new Set<string>();
+
+  const notify = (input: {
+    title: string;
+    body: string;
+    key: string;
+    open: { type: "agent"; agentId: string };
+  }): void => {
+    const sink = server.notifications as
+      | { send: (value: typeof input) => Promise<unknown> }
+      | undefined;
+    if (!sink) return;
+    void sink.send(input).catch((cause) => {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      console.error(`[memory-flash] notification failed: ${message}`);
+    });
+  };
+
+  const removeTurnHook = server.addHook("agent.turn.after", async ({ agent, outcome }) => {
+    if (!maintenanceAgents.has(agent.id)) return;
+    maintenanceAgents.delete(agent.id);
+    if (outcome.kind === "completed") {
+      notify({
+        title: "Memory maintenance finished",
+        body: `${agent.title ?? "Background agent"} finished. Open it to see what changed in the shared memory.`,
+        key: `memory-maintenance-done:${agent.id}`,
+        open: { type: "agent", agentId: agent.id },
+      });
+      return;
+    }
+    if (outcome.kind === "failed") {
+      notify({
+        title: "Memory maintenance failed",
+        body: outcome.error.message,
+        key: `memory-maintenance-failed:${agent.id}`,
+        open: { type: "agent", agentId: agent.id },
+      });
+    }
+  });
 
   // -------------------------------------------------------------------------
   // RPC surface
@@ -608,9 +715,13 @@ export default function contribute(server: PluginServerContext) {
           background: false,
         };
       }
+      // Schema defaults are applied by the host, but a handler must not depend
+      // on it: an older host (or a direct call) can deliver the raw object, and
+      // `memoryIds` is then genuinely absent.
+      const memoryIds = input.memoryIds ?? [];
       const references =
-        input.memoryIds.length > 0
-          ? `\n\nMemory ids to consider: ${input.memoryIds.map((id) => `#${id}`).join(", ")}. Read each with memory_get before changing it.`
+        memoryIds.length > 0
+          ? `\n\nMemory ids to consider: ${memoryIds.map((id) => `#${id}`).join(", ")}. Read each with memory_get before changing it.`
           : "";
       const prompt =
         "Memory Flash maintenance task — you have the memory-flash MCP tools.\n\n" +
@@ -637,6 +748,7 @@ export default function contribute(server: PluginServerContext) {
               title: "Memory maintenance",
               prompt,
             });
+            maintenanceAgents.add(created.id);
             console.log(
               `[memory-flash] delegated maintenance to background agent ${created.id} (from ${agentId})`,
             );
@@ -832,6 +944,9 @@ export default function contribute(server: PluginServerContext) {
     stopDaemonHeartbeat();
     removeCreateHook();
     removeSessionOpenHook();
+    removeTurnHook();
+    capabilities.clear();
+    maintenanceAgents.clear();
     unsubscribeSettings();
     void httpEndpoint.dispose();
     store.close();

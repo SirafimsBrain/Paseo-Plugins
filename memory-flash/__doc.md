@@ -1784,3 +1784,84 @@ can run the same check.
 - **Not verified live:** no Paseo daemon was running, so the HTTP endpoint and a
   real remote client were not exercised; the new `ragReadiness` is covered by unit
   tests and by the existing diagnose tests only.
+
+## 25. 0.18.1 — code review: opt-out label, notifications, integrity (2026-12-06)
+
+Everything here came out of the requested top-down review of the plugin against Paseo 0.19.2, and the
+new tests immediately found one more defect (§25.8). The release adds surface, so the minor digit moved
+(0.17.1 → 0.18.1); `requirements.paseo` stays `>=0.17.0` because the single 0.18 API is feature-detected.
+
+### 25.1 Per-agent opt-out — `memory-flash: off`
+
+`injectIntoAgents` is one switch for the whole host, and some agents must stay without memory while the
+rest keep it: an audit agent, a sandboxed experiment, an agent whose MCP configuration another tool owns.
+Paseo passes every session open the agent's labels, so `shared/agent-labels.ts` reads the label
+`memory-flash` and treats `off`, `false`, `no`, `0`, `disable`, `disabled`, `none` (trimmed,
+case-insensitive value) as "leave this agent alone": nothing is contributed, no tool is attached and no
+instruction is appended. The key is matched exactly — `Memory-Flash` or `memoryflash` reads as "on" — so a
+typo cannot switch memory off for everyone, and an unlabelled agent always behaves exactly as before.
+
+### 25.2 What a label cannot do
+
+The label is read at *open* time, when the plugin can only add launch-only servers and tools; it cannot
+edit the agent's saved configuration. An agent created while `injectIntoAgents` was on therefore still
+carries the saved `memory-flash` server after it is labelled, and the server still launches. The label is
+complete for agents created without a saved entry (before the plugin was installed, or created while
+injection was off) and for every launch-only contribution. To remove a saved server, recreate the agent
+with the label in place or clear `mcpServers["memory-flash"]` in its config.
+
+### 25.3 Delegated maintenance is announced
+
+`memory-flash.delegate` with `background: true` starts a hidden maintenance agent. Nothing in the UI told
+the user it finished or failed, and a maintenance task is exactly the kind of work nobody watches. The
+ids of the agents this plugin created are tracked in a set, and `agent.turn.after` reports the outcome
+through `server.notifications.send` (Paseo 0.18) — `Memory maintenance finished` or
+`Memory maintenance failed` with the error message, both opening the agent. A `canceled` turn is removed
+from the set without a notification (the user cancelled it on purpose). The sink is looked up
+defensively, so a 0.17 host without the notification API keeps working.
+
+### 25.4 One capability answer per provider, for ten minutes
+
+The open hook has to know whether the provider can carry an MCP server, and the host only answers that
+from an agent snapshot — a round trip on every `create` / `resume` / `refresh` / `import` for a value that
+is a property of the provider. `server/capability-cache.ts` keeps the answer for ten minutes and never
+caches `null`, so a host that cannot answer (older daemon, refused snapshot) is asked again next time
+instead of being remembered as "no MCP".
+
+### 25.5 A memory write is one transaction
+
+Creating a memory is four statements: the row, its tags, a history revision and a change-feed event.
+Without a transaction a failure between them left a row with no tags or a history entry for a revision
+that never appeared. `create`, `update`, `delete` and `reset` now run inside `BEGIN IMMEDIATE … COMMIT`
+with `ROLLBACK` on any throw, and `withWriteRetry` retries the whole unit, not half of it. `BEGIN IMMEDIATE`
+also takes the write lock up front, so contention with another agent process surfaces on the first
+statement. The row is read back after the commit, so the write lock is never held through a read.
+
+### 25.6 MCP 2025-06-18: structured results and the revision header
+
+- Every tool result carries `structuredContent` beside the unchanged text block when the result is a JSON
+  object (an array or a scalar stays text-only, since the field is defined for objects). No `outputSchema`
+  is declared yet, so nothing is promised about the shape; a client that ignores the field sees the same
+  response as before.
+- The Streamable HTTP transport requires the client to send `MCP-Protocol-Version` after `initialize` and
+  the server to refuse a revision it does not implement. `McpHttpServer` now answers `400` with a JSON-RPC
+  error for a revision outside 2024-11-05 / 2025-03-26 / 2025-06-18 and logs the rejection. An absent
+  header is still accepted, so an older client keeps working.
+
+### 25.7 Host layout drift is visible
+
+`readSavedMcpServers` reads a host-internal path (`$PASEO_HOME/agents/<workspace>/<agent>.json`) and fails
+safe: an unreadable record means "do not inject". If a future daemon moved that storage, every open would
+degrade to the recall tool and the only trace would be one `agent record not found on disk` line per open.
+`agentsRootLooksUnused()` distinguishes "this agent's record is not written yet" (the root holds other
+workspaces) from "this layout is not the one we read" (no root, or no workspace directory at all), and the
+first such miss on a non-`create` open logs one explicit warning with the consequence.
+
+### 25.8 A defect the new tests found
+
+The notification test called `memory-flash.delegate` with the raw object, as a host that does not apply
+the zod defaults would: `input.memoryIds.length` threw
+`Cannot read properties of undefined (reading 'length')` and the handler answered `ok: false` for a valid
+request. The handler now defaults `memoryIds` locally instead of trusting the host, so a direct call and
+an older host both work.
+

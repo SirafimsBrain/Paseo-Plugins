@@ -214,11 +214,26 @@ export const MCP_TOOLS: McpToolDefinition[] = [
 
 export type ToolResult = {
   content: Array<{ type: "text"; text: string }>;
+  /**
+   * Machine-readable copy of the same result (MCP 2025-06-18).
+   *
+   * Clients that understand structured content no longer have to parse the
+   * pretty-printed JSON out of the text block; a client that does not ignores
+   * the field and keeps reading `content`, which carries the identical value. No
+   * `outputSchema` is declared, so nothing is promised about the shape — that is
+   * an additive step for later, not a contract this release creates.
+   */
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
 
 function text(result: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  const content = [{ type: "text" as const, text: JSON.stringify(result, null, 2) }];
+  // `structuredContent` is defined for JSON *objects*; an array or a scalar
+  // belongs in the text block only.
+  return typeof result === "object" && result !== null && !Array.isArray(result)
+    ? { content, structuredContent: result as Record<string, unknown> }
+    : { content };
 }
 
 function error(message: string): ToolResult {

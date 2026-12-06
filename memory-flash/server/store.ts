@@ -414,6 +414,33 @@ export class MemoryStore {
    * window of a multi-statement operation, so parallel agent workers
    * no longer lose writes to a transient "database is locked".
    */
+  /**
+   * Runs `operation` inside `BEGIN IMMEDIATE … COMMIT`.
+   *
+   * A memory write is four statements (row, tags, history, change log). Without
+   * a transaction a crash — or a `ROLLBACK`-less failure halfway through — left
+   * a row with no tags, a history entry for a revision that never appeared, or a
+   * change event for a row that does not exist. `BEGIN IMMEDIATE` also takes the
+   * write lock up front, so contention surfaces on the first statement instead
+   * of after two writes have already succeeded, which is what {@link withWriteRetry}
+   * expects: the whole operation is retried, never half of it.
+   */
+  private transaction<T>(operation: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (cause) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // No transaction left (the driver already rolled back) — nothing to do.
+      }
+      throw cause;
+    }
+  }
+
   private withWriteRetry<T>(operation: () => T): T {
     let attempt = 0;
     for (;;) {
@@ -440,19 +467,27 @@ export class MemoryStore {
       }
       const value = parsed.data;
       const now = new Date().toISOString();
-      const result = this.stmtInsert.run(
-        value.kind,
-        value.title,
-        value.content,
-        value.project,
-        value.agentId,
-        now,
-        now,
-      );
-      const id = Number(result.lastInsertRowid);
-      for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
-      this.recordHistory(id, 1, "create", changedBy, now);
-      this.notifyChange("create", id, now);
+      const id = this.transaction(() => {
+        const result = this.stmtInsert.run(
+          value.kind,
+          value.title,
+          value.content,
+          value.project,
+          value.agentId,
+          now,
+          now,
+        );
+        const insertedId = Number(result.lastInsertRowid);
+        for (const tag of effectiveTags(value.tags, value.project)) {
+          this.stmtAddTag.run(insertedId, tag);
+        }
+        this.recordHistory(insertedId, 1, "create", changedBy, now);
+        this.notifyChange("create", insertedId, now);
+        return insertedId;
+      });
+      // Read after the commit: the row is authoritative, and holding the write
+      // lock through a read would widen the contention window for every other
+      // agent process sharing this file.
       return this.getById(id) as Memory;
     });
   }
@@ -471,20 +506,22 @@ export class MemoryStore {
       // positional argument wins when both are provided.
       const author = changedBy ?? value.changedBy ?? null;
       const now = new Date().toISOString();
-      this.stmtUpdate.run(
-        value.kind,
-        value.title,
-        value.content,
-        value.project,
-        value.agentId,
-        now,
-        id,
-      );
-      this.stmtTagsDelete.run(id);
-      for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
       const nextRevision = Number(existing.revision) + 1;
-      this.recordHistory(id, nextRevision, "update", author, now);
-      this.notifyChange("update", id, now);
+      this.transaction(() => {
+        this.stmtUpdate.run(
+          value.kind,
+          value.title,
+          value.content,
+          value.project,
+          value.agentId,
+          now,
+          id,
+        );
+        this.stmtTagsDelete.run(id);
+        for (const tag of effectiveTags(value.tags, value.project)) this.stmtAddTag.run(id, tag);
+        this.recordHistory(id, nextRevision, "update", author, now);
+        this.notifyChange("update", id, now);
+      });
       return this.getById(id) as Memory;
     });
   }
@@ -496,20 +533,22 @@ export class MemoryStore {
       if (!existing) return false;
       const now = new Date().toISOString();
       // Keep a tombstone revision before removing the row.
-      this.recordHistoryWith(
-        id,
-        Number(existing.revision),
-        "delete",
-        changedBy,
-        now,
-        String(existing.title),
-        String(existing.content),
-        String(existing.kind),
-        this.tagsFor(id),
-      );
-      this.stmtDelete.run(id);
-      this.stmtTagsDelete.run(id);
-      this.notifyChange("delete", id, now);
+      this.transaction(() => {
+        this.recordHistoryWith(
+          id,
+          Number(existing.revision),
+          "delete",
+          changedBy,
+          now,
+          String(existing.title),
+          String(existing.content),
+          String(existing.kind),
+          this.tagsFor(id),
+        );
+        this.stmtDelete.run(id);
+        this.stmtTagsDelete.run(id);
+        this.notifyChange("delete", id, now);
+      });
       return true;
     });
   }
@@ -1097,15 +1136,17 @@ export class MemoryStore {
 
   /** Deletes every memory and history row. Used by the surface with confirm. */
   reset(): number {
-    return this.withWriteRetry(() => {
-      const count = (this.db.prepare("SELECT COUNT(*) AS c FROM memories").get() as { c: number }).c;
-      this.db.exec("DELETE FROM memories;");
-      this.db.exec("DELETE FROM memory_tags;");
-      this.db.exec("DELETE FROM memory_history;");
-      this.db.exec("INSERT INTO memories_fts(memories_fts) VALUES ('rebuild');");
-      this.notifyChange("reset", null, new Date().toISOString());
-      return count;
-    });
+    return this.withWriteRetry(() =>
+      this.transaction(() => {
+        const count = (this.db.prepare("SELECT COUNT(*) AS c FROM memories").get() as { c: number }).c;
+        this.db.exec("DELETE FROM memories;");
+        this.db.exec("DELETE FROM memory_tags;");
+        this.db.exec("DELETE FROM memory_history;");
+        this.db.exec("INSERT INTO memories_fts(memories_fts) VALUES ('rebuild');");
+        this.notifyChange("reset", null, new Date().toISOString());
+        return count;
+      }),
+    );
   }
 
   close(): void {

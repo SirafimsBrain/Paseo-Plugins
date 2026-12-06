@@ -697,3 +697,40 @@ expect(checkConnection.name).toBe("memory-flash-client.connections-check");
 expect(clientStatus.name).toBe("memory-flash-client.status");
 expect(conflictCheck.name).toBe("memory-flash-client.conflict-check");
 expect(memoryFlashClientSettings.id).toBe("memory-flash-client");
+
+describe("0.18.1 — per-agent opt-out label", () => {
+  it("contributes nothing for an agent labelled memory-flash-client=off", async () => {
+    addConnection({ label: "office", url: "https://office.example/mcp", secret: "mf_live_aaa" });
+    writeAgentRecord("agent-1", {});
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+
+    const out = await server.runSessionOpenHook({
+      agentId: "agent-1",
+      reason: "resume",
+      purpose: "interactive",
+      mcpServers: {},
+      labels: { "memory-flash-client": "off" },
+    });
+    expect(out.mcpServers).toEqual({});
+    expect(out.appendSystemPrompt).toBeUndefined();
+    cleanup();
+  });
+
+  it("keeps the remote memory for an agent whose label is not an off value", async () => {
+    addConnection({ label: "office", url: "https://office.example/mcp", secret: "mf_live_aaa" });
+    writeAgentRecord("agent-1", {});
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+
+    const out = await server.runSessionOpenHook({
+      agentId: "agent-1",
+      reason: "resume",
+      purpose: "interactive",
+      mcpServers: {},
+      labels: { "memory-flash-client": "on" },
+    });
+    expect(Object.keys(out.mcpServers as object)).toEqual(["memory-flash"]);
+    cleanup();
+  });
+});

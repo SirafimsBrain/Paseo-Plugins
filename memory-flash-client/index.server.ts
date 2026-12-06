@@ -25,7 +25,7 @@ import {
   saveConnection as persistConnection,
 } from "./server/connections";
 import { probeConnection } from "./server/probe";
-import { probeUncheckedConnections } from "./server/startup-probe";
+import { startConnectionSweep } from "./server/startup-probe";
 import { checkConflict } from "./server/conflict";
 import {
   installSkill as installRemoteSkill,
@@ -46,6 +46,7 @@ import {
   renderAgentInstructions,
 } from "./shared/agent-instructions";
 import { sharedOpenCodeMcpBlockFor } from "./server/opencode-service";
+import { labelsDisableMemory, OPT_OUT_LABEL } from "./shared/agent-labels";
 
 /**
  * Plugin server for Memory Flash Client.
@@ -227,6 +228,16 @@ export default function contribute(server: PluginServerContext) {
   const removeSessionOpenHook = server.addHook(
     "agent.open.before",
     async ({ request }, { paseo }) => {
+      // Per-agent opt-out (0.18.1): nothing is contributed for a labelled agent
+      // — no launch-only server and no instruction. A server saved at creation
+      // stays saved; see __doc.md.
+      if (labelsDisableMemory(request.labels)) {
+        console.log(
+          `[memory-flash-client] session_open ${request.agentId} skipped: label '${OPT_OUT_LABEL}=off'`,
+        );
+        return request;
+      }
+
       const values = await readSettings();
       const injectIntoAgents = values?.injectIntoAgents ?? false;
 
@@ -417,21 +428,31 @@ export default function contribute(server: PluginServerContext) {
   // been checked once the plugin (and its settings) has loaded, so the UI and
   // clientStatus report a real verdict. Errors are persisted the same way as a
   // manual Check; connections already checked are left alone.
-  // Hermetic tests drive the same hook with example.com URLs; skip the live
-  // probe there instead of opening real sockets from the suite.
+  //
+  // 0.18.1: the one-shot probe became a periodic sweep, so a host that went
+  // down, rotated its key or came back later no longer leaves a days-old
+  // verdict in the UI. Never-checked connections are still probed immediately;
+  // afterwards only verdicts older than the staleness window are re-probed,
+  // every 15 minutes. Hermetic tests drive the same hook with example.com URLs;
+  // skip the live probes there instead of opening real sockets from the suite.
+  let stopSweep: (() => void) | null = null;
   if (process.env.NODE_ENV !== "test") {
     void settingsReady
-      .then(() =>
-        probeUncheckedConnections({
-          list: loadConnections,
-          probe: (connection) =>
-            probeConnection(connection.url, connection.secret, resolveIdentity(currentSettings)),
-          persist: persistCheck,
-        }),
-      )
-      .then((count) => {
-        if (count > 0)
-          console.log(`[memory-flash-client] startup check: probed ${count} connection(s)`);
+      .then(() => {
+        stopSweep = startConnectionSweep(
+          {
+            list: loadConnections,
+            probe: (connection) =>
+              probeConnection(connection.url, connection.secret, resolveIdentity(currentSettings)),
+            persist: persistCheck,
+          },
+          {
+            onResult: (probed) =>
+              console.log(
+                `[memory-flash-client] connection sweep: re-probed ${probed} connection(s)`,
+              ),
+          },
+        );
       })
       .catch(() => undefined);
   }
@@ -439,6 +460,8 @@ export default function contribute(server: PluginServerContext) {
   // -------------------------------------------------------------------------
 
   return () => {
+    stopSweep?.();
+    stopSweep = null;
     removeCreateHook();
     removeSessionOpenHook();
     unsubscribeSettings();

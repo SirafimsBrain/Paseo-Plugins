@@ -883,3 +883,40 @@ fixed here.
   was running, so a real host handshake with the new `Accept` header was not
 exercised. The header is additive and the host ignores it; the stub probe tests
 cover the request/response path.
+
+## 23. 0.18.1 — code review: opt-out label and periodic connection checks (2026-12-06)
+
+Feature release (0.17.1 → 0.18.1), lock-step with memory-flash 0.18.1. `requirements.paseo` stays
+`>=0.17.0`: the only new host input is `request.labels`, which an older host simply leaves absent, and the
+timer API is Node's.
+
+### 23.1 Per-agent opt-out — `memory-flash-client: off`
+
+`injectIntoAgents` is host-wide; some agents must stay without the remote memory even so (a throwaway audit
+agent, an agent whose MCP configuration another tool owns). `shared/agent-labels.ts` reads the
+session-open labels and treats `off`, `false`, `no`, `0`, `disable`, `disabled`, `none` as "contribute
+nothing": no launch-only server, no `appendSystemPrompt`. The key is matched exactly, so a typo cannot
+switch the remote memory off for everyone.
+
+As on the host side, a label cannot *unsave* a server written at creation: an agent created with injection
+on still carries the saved entry and still launches it. The label covers agents created without a saved
+entry and every launch-only contribution.
+
+### 23.2 From one probe to a sweep
+
+The 0.17.0 probe ran once, on load, and only for connections with `checkedAt === null`. Everything it wrote
+then aged: a host that went down afterwards still looked `ok`, a key rotated on the host still looked
+valid, and `clientStatus` reported a verdict of unknown age. `startConnectionSweep()` (in
+`server/startup-probe.ts`, replacing the one-shot call) now:
+
+- runs one pass immediately — never-checked connections are probed at once, as before;
+- re-runs every 15 minutes (`SWEEP_INTERVAL_MS`) and probes only enabled connections whose verdict is
+  missing, unparsable or older than six hours (`SWEEP_STALE_AFTER_MS`);
+- skips a tick while the previous pass is still probing, so a host whose handshake hangs cannot pile up
+  requests;
+- `unref`s its timer (housekeeping must never keep the host process alive) and stops on plugin cleanup;
+- swallows a throwing `list()` so an unreadable `connections.json` cannot break the host's timer.
+
+Each verdict is persisted exactly like a manual Check (`persistCheck`), so the UI, `clientStatus` and the
+manual path agree.
+
