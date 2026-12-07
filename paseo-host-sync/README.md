@@ -24,13 +24,30 @@ leaving the app.
   *Registered*, *Not registered* (app only) or *Registry only* (daemon only).
 - **Copy id** — copies the host's `serverId` to the clipboard, the identifier an agent
   needs for `paseo_list_hosts` results and MCP calls.
+- **Insert server target** — inserts an unambiguous English prompt block into the active
+  Paseo composer. The block names standard Paseo remote orchestration, the exact `serverId`,
+  registration/server label identity, required `paseo_list_hosts` preflight, `serverId`
+  routing on every remote call, safe `paseo_list_agents` / `paseo_send_agent_prompt` /
+  `paseo_get_agent_status` / `paseo_get_agent_activity` usage, no SSH/local fallback,
+  no invented ids, and real-error stop conditions. Insertion does not send the prompt.
+- **Available remote agents** — for every registered server with a non-null `serverId`,
+  lists remote agent id, title, status, provider/model, remote `workspaceId`, and `cwd`.
+  Archived agents are omitted; closed agents remain listed because Paseo can resume them.
+- **Insert agent target** — inserts a complete English prompt for one existing remote
+  agent, including exact `serverId`, full `agentId`, server/agent identity, verified
+  provider/model/workspace context when available, `paseo_get_agent_status` preflight,
+  `paseo_send_agent_prompt(serverId, agentId, ...)`, monitoring, no new agent, no
+  substitution, no SSH/local fallback, and actual Paseo error handling.
+- **Copy agent target** — copies the same full agent-orchestration prompt to the clipboard,
+  not only a bare agent id.
 - **Register** — for a host that exists only in the app. The panel opens a connection
   field prefilled with a guess (`ssh://<host-key>`) and a label field, then writes the
   registration to the daemon registry.
 - **Remove** — for a registration that has no host in the app any more. Two-step confirm;
   nothing is removed on the first press.
-- **Refresh** and a summary line with the counts of registered, app-only and
-  registry-only hosts.
+- **Refresh** — global registry refresh plus a **Refresh** button on every server row.
+  Per-server refresh refetches registration/connection/status information and independently
+  refetches agents for that `serverId`; servers without `serverId` refresh registration only.
 - **Host typography** — text sizes follow Settings → Appearance and a configured interface
   font is applied.
 
@@ -65,15 +82,16 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
 ## Requirements
 
 - Paseo `>=0.19.0` (`paseo-plugin.json`). The floor comes from the SDK: the daemon-side
-  host registry API (`paseo.hosts.list/add/remove`) and the connected-host transport it
-  relies on.
-- `requirements.app >=0.19.0` for the panel and host picker behaviour.
-- Verified against Paseo 0.19.0 (2026-12-03), SDK `@getpaseo/plugin ^0.19.0`;
-  `npm run typecheck` and `npm test` (13 tests) pass.
+  host registry API (`paseo.hosts.list/add/remove`), connected-host transport, remote
+  `paseo.hosts.client(serverId).agents.list()`, `useComposers`, and `PluginComposer.insertText`.
+- `requirements.app >=0.19.0` for the panel, host picker, and composer insertion behaviour.
+- Verified in development against Paseo **0.20.0**, SDK `@getpaseo/plugin ^0.20.0`;
+  `npm run typecheck` and `npm test` (**26 tests**) pass. Paseo remote `agents.list()`
+  was also checked read-only against an online connected host.
 
 ## Version 0.2.0 — one tab per host (2026-12-07)
 
-The panel now declares `params: { host }`, an identity (`params.host ?? "all"`) and
+The panel declares `params: { host }`, an identity (`params.host ?? "all"`) and
 `minWidth: 460`. A **Open in its own tab** action on any row opens that host's row as a
 tab of its own beside the current one, and the tab is named after the host — so two
 machines' registrations can be compared without scrolling one long list. The named host's
@@ -81,10 +99,19 @@ row moves to the top with an accent border; the tree is never filtered, because 
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
 
+## Version 0.3.0 — remote orchestration targets + per-server refresh (2026-12-07)
+
+Adds composer insertion for registered servers and existing remote agents, remote agent
+listing, full `serverId + agentId` orchestration prompts, copy/insert actions, and per-server
+Refresh for registry data + remote agents. No server-side Paseo changes, no SSH fallback,
+and no separate plugin JSON registry. Prompt construction and remote-agent mapping are
+runtime-neutral and unit-tested; Paseo `hosts.client(serverId).agents.list()` is used for
+remote discovery. Linux is the development target; macOS and Windows are planned.
+
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.1.0**.
+Current plugin version: **0.3.0**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

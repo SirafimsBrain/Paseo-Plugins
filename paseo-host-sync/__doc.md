@@ -237,3 +237,149 @@ paseo-host-sync/
   because the app list is app-owned and has no plugin-facing write API.
 - One hop only: the registry read is the registry of the daemon selected in the host picker.
 - Linux is the development target; macOS and Windows are planned for the future.
+
+## 13. Plugin 0.3.0 — remote orchestration targets + per-server refresh (2026-12-07)
+
+### 13.1 User-facing contract
+
+Every rendered server row now has a **Refresh** button, including rows whose `serverId`
+is still `null`. Refresh always refetches the daemon registry; when `serverId` exists it
+also refetches that server's independently keyed remote-agent query. It does not touch
+app-owned host registration, create/delete agents, send prompts, SSH anywhere, or scan
+local Paseo/SSH files. Other servers are not intentionally modified. The registry refetch
+returns current connection/status fields; remote-agent refetch returns current agent rows.
+The existing global **Refresh** remains.
+
+Rows with a non-null `serverId` have **Insert server target**. It inserts a self-contained
+English block into the first currently focused Paseo composer using `useComposers({ focused:
+true })`, `PluginComposer.insertText`, then `focus()`. It inserts `\n\n...\n`, preserves
+existing prompt content, replaces only the current selection according to Paseo composer
+semantics, and does **not** send. No focused composer produces a clear error. Insertion
+requires no `agentId`; it explicitly tells the receiving agent how to discover one.
+
+Rows with remote agents have per-agent **Insert agent target** and **Copy agent target**.
+The full inserted/copied value is not a bare id. `Copy id` remains the server-id-only
+shortcut. Per-agent insertion requires exact `serverId` + full `agentId`; it includes
+server/agent display data when Paseo provides it. It does not create or choose an agent.
+
+### 13.2 Inserted prompt contract
+
+Runtime-neutral formatters in `shared/orchestration-prompt.ts` generate English.
+
+**Server target** (`formatPaseoRemoteServerPrompt`) includes:
+
+- `mode: "paseo_remote_orchestration"`, exact `serverId`, `serverLabel`,
+  `registrationId` when known;
+- `PASEO_REMOTE_TARGET_JSON`;
+- instruction to use Paseo standard connected-host remote orchestration, not SSH, local
+  shell/agents, ad-hoc remote commands, local-only tools, invented ids, or false
+  registration claims;
+- `paseo_list_hosts` exact `serverId`, `enabled`, `status="online"`, and currently selected
+  daemon preflight;
+- `serverId` on every remote call; no replacement with label/registrationId/workspaceId/
+  cwd/SSH/provider/agentId/local ids; no omission routing to local `self`;
+- existing-agent route `paseo_list_agents`, `paseo_get_agent_status`,
+  `paseo_send_agent_prompt`, `paseo_get_agent_activity`, keeping `{serverId, agentId}`;
+- create-agent route only when explicitly requested, with remote `workspaceId`, provider,
+  model, session, cwd/path checks and `paseo_list_workspaces`, `paseo_create_workspace`,
+  `paseo_create_agent`; no assumption every Paseo tool accepts `serverId`;
+- actual error handling for `Unknown host`, `host_unknown`, `host_offline`,
+  `Agent not found`, `closed`, `archivedAt`, and `Agent not found` local-vs-remote
+  distinctions; no SSH/local registration research unless explicitly requested.
+
+**Existing remote agent target** (`formatPaseoRemoteAgentPrompt`) includes:
+
+- `mode`, `target="existing_remote_agent"`, `serverId`, `agentId`, `serverLabel`,
+  `registrationId`, `agentTitle`, `provider`, `model`, `workspaceId`, `cwd`,
+  `statusAtInsertion` when known, using `null` for unknown optional fields;
+- `PASEO_REMOTE_AGENT_TARGET_JSON`;
+- explicit no-create/no-substitute/no-SSH/no-local-fallback/no-omitted-serverId contract;
+- `paseo_list_hosts`, `paseo_get_agent_status`, `paseo_list_agents` preflight;
+- `paseo_send_agent_prompt` payload `{serverId, agentId, prompt, notifyOnFinish}`;
+- monitoring `paseo_get_agent_status`, `paseo_get_agent_activity` on the same target;
+- `activeTurnBehavior` guidance when relevant; verification before relying on inserted
+  provider/model/workspace/status; permission routing only through Paseo tools whose
+  schemas support the remote target;
+- actual-error stop conditions and no false registration claims.
+
+Remote-controlled display values are emitted inside JSON, not interpolated into standalone
+instructions. Unit tests check exact ids, full prompt contents, JSON escaping, optional
+fields, prompt-injection data handling, `Task:` termination, `Task:` insertion, and
+`id`/`title`/`provider`/`model`/`workspaceId`/`cwd`/`status` mapping.
+
+### 13.3 Remote agent source
+
+`shared/remote-agents.ts` maps Paseo `FetchAgentsEntry.agent` snapshots to
+`RemoteAgentSummary`. Source fields: `id`, `title`, `provider`, `model`, `workspaceId`,
+`cwd`, `status`, `createdAt`, `updatedAt`, `lastUserMessageAt`, `archivedAt`, `background`.
+Unknown optional values remain `null`; no provider/model/cwd/workspace ids are invented.
+`activeRemoteAgents` removes empty ids and `archivedAt !== null`; it deliberately keeps
+`closed`, `idle`, `running`, `error`, `initializing`, and other non-archived statuses.
+This includes agents Paseo can resume; it does not promise every returned agent accepts a
+new prompt in every current `activeTurnBehavior`.
+
+Discovery uses `paseo.hosts.client(serverId).agents.list({ includeBackground: true })`. On successful list return,
+entries are mapped before disposal. The remote API `remote.dispose()` is called in `finally`
+when acquired, both after success and failure; disposal errors are ignored because they
+must not hide list errors. No RPC, server hook, MCP server registration, SSH transport,
+or host JSON write was added.
+
+Query key per server:
+
+```ts
+["paseo-host-sync", host.id, "remote-agents", serverId]
+```
+
+`serverIds` is a `Set` of unique non-empty `serverId`s from `buildSyncRows`. React Query
+`useQueries` creates one query per server. `staleTime=0`, `retry=1`. Automatic fetch and
+manual per-server refetch target only the selected `serverId`. Registration add/remove
+invalidation on `["paseo-host-sync", host.id]` covers nested remote-agent keys by React
+Query prefix matching. Query errors are rendered per server. `closed` agents are not
+filtered. No polling was added.
+
+### 13.4 Composer insertion implementation
+
+Imports add `useComposers`; `focusedComposers` is `useComposers({ focused: true })`.
+`insertPromptBlock` trims the generated block, inserts it at the cursor, and focuses the
+composer. It does not call `send`, `run`, `setPrompt`, `create`, or `subscribe`. It does
+not read/write clipboard for insertion. `copyTarget` uses `copyText` for **Copy agent
+target**; `copyHostId` remains for server id. It never copies SSH passwords, daemon
+passwords, `source`, `metadata`, `persistence`, `env`, permissions, tokens, or remote
+session secrets. Inserted metadata is limited to non-secret ids, titles, provider/model,
+workspace/cwd, registration label/id, and status-at-insertion.
+
+### 13.5 Registration vs prompt injection
+
+Buttons expose already registered `serverId`; they do not register a host by themselves.
+Registration remains through `paseo.hosts.add`, and inserted prompt does not repair
+`Unknown host`, `host_offline`, `Agent not found`, wrong daemon, wrong connection,
+invalid remote `workspaceId`, invalid remote `provider`, invalid `agentId`, or offline
+remote daemon. Registration persistence remains daemon-owned `$PASEO_HOME/hosts.json`
+(default `~/.paseo/hosts.json`); plugin-owned JSON was not added and `hosts.json` is not
+read or edited. App-only hosts have no `serverId`, no remote-agent query, and no insertion
+button until Paseo mints `serverId`. `serverId=null`, `host_offline`, `host_unknown`, and
+`agent_not_found` states remain possible; refresh lets the user retry after fixing
+registration/connectivity externally. Prompt instructions reduce wasted exploration but
+cannot override Paseo tool schemas, actual remote state, or model behavior. No
+`agent.open.before`, diagnostic tool, hard send wrapper, or enforcement hook was added.
+
+### 13.6 Verification
+
+- `npm run typecheck` — passes.
+- `npm test` — 3 test files; **26 tests** pass.
+  `tests/orchestration-prompt.test.ts` covers server/agent prompt construction, exact ids,
+  routing, no-create/no-SSH/no-substitution/no-false-registration instructions,
+  `Task:` termination, JSON extraction, optional/null fields, JSON escaping,
+  prompt-injection-safe data, id validation, summary mapping, closed retention, archived
+  filtering.
+- Read-only Paseo SDK check against online connected host `srv_a4UoQBAnuIqZ`:
+  `hosts.client(serverId).agents.list()` returned `entries`; mapped `entry.agent`;
+  verified `id`, `title`, `provider`, `model`, `workspaceId`, `cwd`, `status`,
+  `archivedAt`; `remote.dispose()` called. Default listing omits archived agents;
+  tested `filter.includeArchived` separately returning more entries. No remote agent was
+  created, changed, prompted, or deleted.
+- Live rendered-panel screenshot, per-server click test, insertion into a real composer,
+  and pressing Send were not performed in this pass; typecheck + unit tests + SDK remote
+  listing are the verification performed. No repo-wide test suite run. No SSH commands,
+  remote mutations, registration changes, plugin reload, install, commit, tag, or push
+  occurred in verification (release packaging steps, if any, happen after this doc check).

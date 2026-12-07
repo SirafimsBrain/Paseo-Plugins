@@ -7,6 +7,27 @@
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — per-host tabs (0.2.0): typecheck and 17 tests pass |
+| 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — remote orchestration + per-server refresh (0.3.0): typecheck and 26 tests pass |
+
+## Plugin 0.3.0 — remote orchestration + per-server refresh (2026-12-07)
+
+Minor release (0.2.0 → 0.3.0, second digit +1: new functionality). `requirements` stay
+`{ "paseo": ">=0.19.0", "app": ">=0.19.0" }`. The development pin remains `@getpaseo/plugin ^0.20.0`.
+Adopted Paseo APIs verified against installed 0.20.0 SDK + online connected host:
+
+| API | Use |
+| --- | --- |
+| `useComposers({ focused: true })` | find active composer without creating/sending |
+| `PluginComposer.insertText` | insert full English orchestration target at cursor; preserve existing prompt; replace current selection per Paseo semantics |
+| `PluginComposer.focus` | focus inserted composer; rejection reported |
+| `paseo.hosts.client(serverId)` | remote Paseo API; no direct hosts.json access |
+| `PaseoApi.agents.list()` | list remote agents; `FetchAgentsEntry.agent` snapshots |
+| `PaseoApi.dispose()` | release remote API/channel acquired per refresh |
+
+Remote query key `["paseo-host-sync", host.id, "remote-agents", serverId]`; one query per
+unique server; per-server refetch; `staleTime=0`, `retry=1`. No remote mutation and no SSH.
+Rendered panel clicks and actual composer insertion are not verified in this pass; read-only
+remote `agents.list()` was verified. Live checks in `__doc.md` §13.6.
 
 ## Plugin 0.2.0 — panel params, one tab per host (2026-12-07)
 

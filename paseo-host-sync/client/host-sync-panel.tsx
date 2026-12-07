@@ -1,10 +1,24 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { useHosts, usePaseo, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import {
+  useComposers,
+  useHosts,
+  usePaseo,
+  useWorkspaceLayout,
+} from "@getpaseo/plugin/client";
 import { ScrollView, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { scaledFont, type HostTypography } from "../shared/host-fonts";
+import {
+  formatPaseoRemoteAgentPrompt,
+  formatPaseoRemoteServerPrompt,
+} from "../shared/orchestration-prompt";
+import {
+  activeRemoteAgents,
+  toRemoteAgentSummary,
+  type RemoteAgentSummary,
+} from "../shared/remote-agents";
 import {
   buildSyncRows,
   canRegister,
@@ -79,8 +93,29 @@ export function HostSyncPanel({
   const toast = useToast();
   const queryClient = useQueryClient();
   const typography = useHostTypography();
+  // Paseo exposes active/focused composers to plugins; insertion never sends.
+  const focusedComposers = useComposers({ focused: true });
 
   const queryKey = useMemo(() => ["paseo-host-sync", host.id], [host.id]);
+  const remoteAgentsQueryKeyRoot = useMemo(() => [...queryKey, "remote-agents"], [queryKey]);
+
+  function remoteAgentsQueryKey(serverId: string): readonly unknown[] {
+    return [...remoteAgentsQueryKeyRoot, serverId];
+  }
+
+  function insertPromptBlock(text: string): void {
+    const composer = focusedComposers[0];
+    if (!composer) {
+      toast.error("Focus an agent composer first");
+      return;
+    }
+
+    // Insert a self-contained block at the cursor; preserve existing prompt text.
+    composer.insertText(`\n\n${text.trim()}\n`);
+    void composer.focus().catch(() => {
+      toast.error("The inserted text could not be focused in the composer");
+    });
+  }
 
   // Per-row register form: only one host is being registered at a time, so the
   // draft lives beside the row key instead of inside every row's state.
@@ -109,6 +144,47 @@ export function HostSyncPanel({
     [hosts, directory.data],
   );
   const summary = useMemo(() => summarizeRows(rows), [rows]);
+
+  /** One independently refreshable remote-agent query per server id. */
+  const serverIds = useMemo(
+    () =>
+      [
+        ...new Set(
+          rows
+            .map((row) => row.serverId)
+            .filter((serverId): serverId is string => serverId !== null && serverId.length > 0),
+        ),
+      ],
+    [rows],
+  );
+
+  const remoteAgentQueries = useQueries({
+    queries: serverIds.map((serverId) => ({
+      queryKey: remoteAgentsQueryKey(serverId),
+      queryFn: async (): Promise<RemoteAgentSummary[]> => {
+        let remote: Awaited<ReturnType<typeof paseo.hosts.client>> | null = null;
+        try {
+          remote = await paseo.hosts.client(serverId);
+          const result = await remote.agents.list({ includeBackground: true });
+          const agents = result.entries.map((entry) => toRemoteAgentSummary(entry.agent));
+          return activeRemoteAgents(agents);
+        } finally {
+          if (remote) await remote.dispose().catch(() => undefined);
+        }
+      },
+      staleTime: 0,
+      retry: 1,
+    })),
+  });
+
+  const remoteAgentQueryByServerId = useMemo(() => {
+    const queries = new Map<string, (typeof remoteAgentQueries)[number]>();
+    serverIds.forEach((serverId, index) => {
+      const query = remoteAgentQueries[index];
+      if (query) queries.set(serverId, query);
+    });
+    return queries;
+  }, [remoteAgentQueries, serverIds]);
 
   const focused =
     params.host === undefined
@@ -177,6 +253,12 @@ export function HostSyncPanel({
   const copyHostId = (serverId: string) => {
     void copyText(serverId)
       .then(() => toast.show(`Copied host id ${serverId}`, { variant: "success" }))
+      .catch(() => toast.error("The clipboard is unavailable on this client"));
+  };
+
+  const copyTarget = (value: string, message: string) => {
+    void copyText(value)
+      .then(() => toast.show(message, { variant: "success" }))
       .catch(() => toast.error("The clipboard is unavailable on this client"));
   };
 
@@ -363,6 +445,22 @@ export function HostSyncPanel({
     </Pressable>
   );
 
+  const refreshServer = async (serverId: string | null): Promise<void> => {
+    try {
+      // Refresh registration/connection/status fields for the directory...
+      await directory.refetch();
+      // ...and independently refetch agents for just this server.
+      if (serverId !== null) {
+        await queryClient.refetchQueries({
+          queryKey: remoteAgentsQueryKey(serverId),
+          exact: true,
+        });
+      }
+    } catch (error) {
+      toast.error(errorMessage(error, "Server refresh failed"));
+    }
+  };
+
   const renderRow = (row: SyncRow) => {
     const registration = row.daemonHost;
     const isDrafting = draftKey === row.key;
@@ -390,6 +488,17 @@ export function HostSyncPanel({
           <View style={styles.idRow}>
             <Text style={styles.idText}>{row.serverId}</Text>
             {action("Copy id", "neutral", () => copyHostId(row.serverId as string))}
+            {action("Insert server target", "neutral", () => {
+              const serverId = row.serverId;
+              if (serverId === null) return;
+              insertPromptBlock(
+                formatPaseoRemoteServerPrompt({
+                  serverId,
+                  serverLabel: row.label,
+                  registrationId: registration?.registrationId ?? null,
+                }),
+              );
+            })}
             {row.serverId !== params.host
               ? action("Open in its own tab", "neutral", () => openHostTab(row))
               : null}
@@ -404,6 +513,83 @@ export function HostSyncPanel({
           </Text>
         ) : null}
         {registration?.error ? <Text style={styles.detail}>{registration.error}</Text> : null}
+
+        <View style={styles.actions}>
+          {action(
+            directory.isFetching || remoteAgentQueryByServerId.get(row.serverId ?? "")?.isFetching
+              ? "Refreshing…"
+              : "Refresh",
+            "neutral",
+            () => void refreshServer(row.serverId),
+            directory.isFetching || remoteAgentQueryByServerId.get(row.serverId ?? "")?.isFetching,
+          )}
+        </View>
+
+        {row.serverId !== null ? (
+          <View style={styles.draft}>
+            <Text style={styles.rowLabel}>Available remote agents</Text>
+            {remoteAgentQueryByServerId.get(row.serverId)?.isFetching ? (
+              <ActivityIndicator />
+            ) : null}
+            {remoteAgentQueryByServerId.get(row.serverId)?.error ? (
+              <Text style={styles.detail}>
+                Remote agents unavailable:{" "}
+                {errorMessage(
+                  remoteAgentQueryByServerId.get(row.serverId)?.error,
+                  "Paseo remote agents could not be listed",
+                )}
+              </Text>
+            ) : null}
+            {remoteAgentQueryByServerId.get(row.serverId)?.data?.length === 0 &&
+            !remoteAgentQueryByServerId.get(row.serverId)?.isFetching ? (
+              <Text style={styles.detail}>No available remote agents on this server.</Text>
+            ) : null}
+
+            {(remoteAgentQueryByServerId.get(row.serverId)?.data ?? []).map((agent) => {
+              const serverId = row.serverId;
+              if (serverId === null) return null;
+              const registrationId = registration?.registrationId ?? null;
+              const serverLabel = row.label;
+              const agentTarget = {
+                serverId,
+                serverLabel,
+                registrationId,
+                agentId: agent.id,
+                agentTitle: agent.title,
+                provider: agent.provider,
+                model: agent.model,
+                workspaceId: agent.workspaceId,
+                cwd: agent.cwd,
+                statusAtInsertion: agent.status,
+              };
+              const agentPrompt = formatPaseoRemoteAgentPrompt(agentTarget);
+              return (
+                <View key={agent.id} style={styles.card}>
+                  <Text style={styles.rowLabel}>{agent.title?.trim() || "(untitled)"}</Text>
+                  <Text style={styles.idText}>{agent.id}</Text>
+                  <Text style={styles.detail}>
+                    {agent.status} · {agent.provider}
+                    {agent.model ? ` · ${agent.model}` : ""}
+                  </Text>
+                  {agent.workspaceId ? (
+                    <Text style={styles.detail}>workspaceId {agent.workspaceId}</Text>
+                  ) : null}
+                  {agent.cwd ? <Text style={styles.detail}>cwd {agent.cwd}</Text> : null}
+                  <View style={styles.actions}>
+                    {action("Insert agent target", "neutral", () => insertPromptBlock(agentPrompt))}
+                    {action("Copy agent target", "neutral", () =>
+                      copyTarget(agentPrompt, `Copied Paseo remote agent target ${agent.id}`),
+                    )}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <Text style={styles.detail}>
+            Remote agent list requires a non-null serverId from Paseo registration.
+          </Text>
+        )}
 
         {canRegister(row) && !isDrafting ? (
           <View style={styles.actions}>
