@@ -1,6 +1,60 @@
 # Compatibility — command-center
 
-Current: plugin **0.15.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`, `@getpaseo/client ^0.19.0`.
+Current: plugin **0.15.7**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+`@getpaseo/client ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, no API
+migration and **no deprecated API in use**.
+
+## Plugin 0.15.7 — Paseo 0.20.0 compatibility pass (2026-12-07)
+
+Patch release (0.15.6 → 0.15.7): pins and documentation. `requirements.paseo` stays `>=0.17.0` — no
+0.20.0 API is adopted — and no RPC name, settings key, store field or schedule contract changed.
+
+| Area | Change in `@getpaseo/plugin` 0.20.0 | Reach here |
+| --- | --- | --- |
+| Deprecations | set **unchanged** from 0.19.2 | none in use: `addScreen`, `addSidebarHeaderItem`, `addAgentPanel`, `addWorkspaceRowBadgeItem`, `addComposerItem`, `addSlashCommand`, `addAttachmentSource`, `addSettingsScreen`, `addHook`, `registerSettings`, `server.handle`, `defineSubscription`, `defineAgentTool` and `workspaceLayout.open` are all current |
+| Actions and keybindings | `addAction`, `addKeybinding`, `useActionScope`, `useActionHandler`, `<Shortcut>`, `PluginCommandCenterActionItem` | not adopted; recorded as the next obvious step (`/cc` has no keybinding) |
+| Composer pills | `addComposerPillItem`, `<ComposerPill>` | not adopted; the existing `addComposerItem` + `<Action>` is current API and keeps working |
+| Panels | `params` schemas, `identity`, `tab.setTitle`, `minWidth` | not adopted; the agent panel is keyed by the host on `agentId`, which is already one tab per agent |
+| Popovers | drawn on a raw bounded canvas; the plugin owns scrolling, padding and pinned footers | not reached: this plugin registers no popover (the composer item is an `<Action>`) |
+| Screens | `PluginScreenProps.openScreen` added | additive; the screen keeps using `navigation` |
+| Command Center | action rows and model/profile/file/theme sub-lists | host-side; the plugin's own global/workspace/agent items are unchanged |
+| Link opening | `openExternalUrl` unified policy | the plugin opens no external URL |
+| Agent MCP tools | caller lineage, cross-provider mode ceilings, reserved `paseo.*` labels | `command_center_run` is a `defineAgentTool` attachment, writes no label and requests no permission tier, so the new ceilings do not apply |
+
+### The install-level finding
+
+`@getpaseo/plugin@0.20.0` carries a **peer dependency on `@getpaseo/client@0.20.0`**. Bumping only the
+plugin fails:
+
+```
+npm error ERESOLVE unable to resolve dependency tree
+npm error Found: @getpaseo/client@0.19.3
+… peer @getpaseo/client@"0.20.0" from @getpaseo/plugin@0.20.0
+```
+
+Both dev members moved together in this release (`^0.20.0` / `^0.20.0`). The runtime contract the
+scheduler bridge uses — `@getpaseo/client/internal/daemon-client` and the nine `schedule*` methods on
+it — is byte-identical across the step, so the bridge needed no change.
+
+### Recorded, not coded
+
+* **Claude Code ≥ 2.1.326** for Claude agents carrying MCP servers (0.20.0 breaking change). A prompt
+  command that stores MCP servers creates exactly such an agent; the host now rejects an older CLI.
+* The nine Command Center items could become `addAction` + `addKeybinding` rows so `/cc`-style runs
+  are reachable from the keyboard, and the host would draw the shortcut badges.
+* The library screen could become a workspace panel with a `params` schema (`tab`), so ⌘K can open a
+  category beside the agent instead of replacing the workspace. Since 0.20 also merges parameterless
+  panels into the main tab group, this is now a clean fit.
+* `minWidth` on the agent panel and on that future workspace panel.
+* `client.i18n` for the attachment source's English-only labels (`title`, `pickerTitle`,
+  `searchPlaceholder`) — 0.20 localized the host's own picker chrome, not plugin strings.
+
+Evidence: `npm run typecheck` exit 0 against `@getpaseo/plugin` and `@getpaseo/client` 0.20.0;
+`npm test` — 22 files / **215 tests** pass (unchanged: no behaviour moved). Not verified live: the
+plugin was not reloaded into this machine's daemon for this pass.
+
+## Earlier passes
+
 Verified against **Paseo 0.19.0 (2026-12-03)** — compatible, no API migration and
 **no deprecated API in use**; see *Plugin 0.14.6 — Paseo 0.19.0 pass* first, then
 *Plugin 0.14.5 — Paseo 0.18.1 pass*, *Plugin 0.14.4 — the 0.17.x improvements* and

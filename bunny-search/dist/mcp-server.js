@@ -71246,7 +71246,7 @@ function parseSettingsFile(filePath = settingsFilePath()) {
 
 // server/mcp-server.ts
 var PROTOCOL_VERSION = "2024-11-05";
-var SERVER_VERSION = "0.10.10";
+var SERVER_VERSION = "0.10.11";
 function writeMessage(message) {
   process.stdout.write(`${JSON.stringify(message)}
 `);

@@ -1,6 +1,7 @@
 # Status — bunny-search
 
-Current: plugin **0.10.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`,
+Current: plugin **0.10.11**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.20.0`,
 verified against **Paseo 0.19.0 (2026-12-03)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -16,6 +17,7 @@ deprecates (`openPanel`) was never called here — the plugin opens its screen w
 
 ## Release notes
 
+- **0.10.11** — Paseo **0.20.0** compatibility pass (third digit +1: no new capability; one defect fixed). The 0.19.2 → 0.20.0 declaration diff is additive for every symbol this plugin uses and adds **no new `@deprecated` mark**, so nothing had to migrate; the new 0.20 surface (actions/keybindings, composer pill items, panel `params` schemas with `identity` and `tab.setTitle`, `minWidth`, `<AgentChat>` / `<HtmlFrame>`, Command Center sub-lists) is opt-in and unused. The review found one real defect: the per-agent panel read `q` from the host's params record through `(params as Record<…>).q` while declaring no schema, so the seed was an undocumented pass-through, and a repeat open of the same panel — 0.20 updates `params` in place and bumps `revision` instead of adding a tab — kept the old query. `shared/agent-panel-params.ts` now declares `agentPanelParams` (`agentId` + `q`, both optional, `q` capped at 512), the panel is typed `PluginAgentPanelProps<AgentPanelParams>` and adopts a changed seed while leaving typed text alone on a same-seed reveal, and `addAgentPanel({ params })` hands the schema to the host. `requirements.app` rises `>=0.19.0` → `>=0.20.0` with that API; `requirements.paseo` stays `>=0.17.0`. Recorded, not coded: 0.20.0's breaking change requires **Claude Code ≥ 2.1.326** for any agent that carries an injected MCP server, which is every Claude agent this plugin augments — the host rejects an older CLI, and the plugin has no way to upgrade it. Evidence: `npm run bundle` exit 0 (`dist/mcp-server.js` reports 0.10.11), typecheck exit 0, **16 files / 205 tests** (0.10.10: 15 / 199). Not verified live: the plugin is not reloaded into the running daemon for this pass.
 - **0.10.10** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
   functionality). `skipUntrustedWorkspaces` (default **on**) keeps the `web_search`
   MCP server and the `bunny_web_search` tool out of an agent whose workspace Paseo

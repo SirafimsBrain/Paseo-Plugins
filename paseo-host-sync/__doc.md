@@ -1,3 +1,24 @@
+## 11. Paseo 0.20.0 pass (2026-12-07, plugin 0.1.1)
+
+Patch release: the pin moved to `@getpaseo/plugin ^0.20.0` and this note was written. Nothing in the
+panel changed, and `requirements` stay at `paseo >=0.19.0` / `app >=0.19.0` because no 0.20.0 API is
+used.
+
+The declaration diff `0.19.2 → 0.20.0` is additive for every symbol this plugin compiles against
+(`addWorkspacePanel` with `locations`, `PluginWorkspacePanelProps`' `theme` / `host` / `layout`,
+`useHosts`, `usePaseo().hosts.list/add/remove`) and adds **no new `@deprecated` mark**. The new panel
+surface is opt-in:
+
+| 0.20.0 panel surface | Planned use here |
+| --- | --- |
+| `params` schema + `identity(params)` | a `host` param would let one host open as its own tab; today one panel per workspace is the intended shape |
+| `tab.setTitle` | would name that tab after the host |
+| `minWidth` | the `explorer` location is the one place the four-column host table gets squeezed |
+| `openScreen` in panel props | a row action that lands in **Settings → Hosts** instead of the registry panel |
+
+Verification: `npm run typecheck` exit 0 against SDK 0.20.0, `npm test` 1 file / 13 tests pass. Not
+verified live: no 0.20.0 window was opened for this pass, so the rendered table, the **Copy id**
+action and the register/remove flows still rest on the 0.19.0 verification recorded in §9.
 # paseo-host-sync — technical documentation
 
 ## 1. Problem statement

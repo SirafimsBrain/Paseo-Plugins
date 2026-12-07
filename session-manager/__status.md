@@ -1,8 +1,8 @@
 # Status — session-manager
 
-Current: plugin **0.9.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`,
-verified against **Paseo 0.19.0 (2026-12-03)** — **compatible after one deprecation
-migration**, no deprecated API left in use.
+Current: plugin **0.9.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.20.0`,
+verified against **Paseo 0.20.0 (2026-12-07)** — **compatible**, no deprecated API in use and
+nothing new deprecated by the release.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -11,12 +11,14 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 ## Verdict
 
-Compatible after **one deprecation migration**: `openPanel` (deprecated in 0.19.0) is
-replaced by the workspace layout API, and the manifest floor moved to `>=0.19.0` with
-it. Nothing else in the plugin needed a change.
+Compatible. `openPanel` was already replaced by the workspace layout API in 0.9.3, and
+0.20.0 deprecates nothing new. One 0.20.0 UI change did break a surface and is fixed in
+0.9.4: plugin popovers are now a raw bounded canvas, so the sidebar summary popover owns
+its own scrolling.
 
 ## Release notes
 
+- **0.9.4** — Paseo **0.20.0** compatibility pass (third digit +1: one defect fixed, pin and documentation). The 0.19.2 → 0.20.0 declarations are additive for everything the plugin compiles against and add **no new `@deprecated` mark**; `openPanel` was already gone since 0.9.3, and the release deprecates nothing here. **The defect:** 0.20.0 draws plugin popovers on a raw bounded canvas and leaves scrolling, padding and pinned footers to the plugin (`#12088`). `SessionSummaryPopover` rendered a provider list that grows with every detected CLI store and relied on the host's scroll container; on 0.20.0 that content is clipped. It now wraps the body in a `ScrollView` (`flexShrink: 1`, `gap: 8`) with the title row and the Rescan/Close actions outside it, so the actions stay pinned and a long list scrolls. The panel is untouched. Recorded, not coded: a `params`/`identity` pair with `tab.setTitle` so the agent-scoped panel can be opened for a specific provider, `minWidth` for the `explorer` location, and actions + keybindings for `/sessions` and the two cleanup items. 0.20.0's other changes (Claude Code ≥ 2.1.326 for MCP, `openExternalUrl` policy, Command Center sub-lists, `<AgentChat>` / `<HtmlFrame>`) do not reach this plugin: it injects no MCP server, opens no external URL, registers no Command Center menu and embeds no page. Evidence: typecheck exit 0 against SDK 0.20.0, **17 files / 130 tests** pass. Not verified live: no 0.20.0 window was opened, so the popover's scrolling was reviewed against the release note and the styles, not observed on screen.
 - **0.9.3** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
   functionality). Four additions: an **untrusted-workspace ledger**
   (`server/untrusted.ts`) filled from `workspace.create.after` and

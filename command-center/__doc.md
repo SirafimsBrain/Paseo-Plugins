@@ -1736,3 +1736,54 @@ with `placement: { type: "beside" }` and falls back to `navigation.openAgent` (t
 previous behaviour) when the handle throws. The model picker and the history rows now
 render `ProviderIcon` from `@getpaseo/plugin/client/ui`, so a long list is scannable by
 agent family.
+
+## 28. Plugin 0.15.7 — Paseo 0.20.0 pass (2026-12-07)
+
+Pins and documentation. The 0.19.2 → 0.20.0 declaration diff is additive for every symbol this
+plugin compiles against and adds no `@deprecated` mark, so the pass had no migration and found no
+defect: the five Command Center items use `openScreen`, the two panels and the workspace badge are
+registrations, the composer control is `addComposerItem` + `<Action>` (still current, never the
+deprecated `client/react-native` entry), and the schedule bridge talks to
+`@getpaseo/client/internal/daemon-client`, which did not change.
+
+### 28.1 The peer dependency is the real constraint
+
+`@getpaseo/plugin@0.20.0` declares `@getpaseo/client@0.20.0` as a **peer**. A bump that moved only the
+plugin pin failed the install:
+
+```
+npm error ERESOLVE unable to resolve dependency tree
+npm error Found: @getpaseo/client@0.19.3
+npm error  peer @getpaseo/client@"0.20.0" from @getpaseo/plugin@0.20.0
+```
+
+This plugin is the only one in the repository that has `@getpaseo/client` as a dev dependency (it
+bundles nothing; the host supplies the runtime), so it is the only one this can bite. Both pins are
+`^0.20.0` now, and `package-lock.json` moved with them.
+
+### 28.2 What 0.20.0 changes that reaches this plugin
+
+Nothing in behaviour. The two items that matter are outside the plugin's contract:
+
+| 0.20.0 change | Why it does not reach the code |
+| --- | --- |
+| Claude Code with MCP servers needs CLI ≥ 2.1.326 (breaking) | a prompt command's stored MCP servers create exactly such an agent; the host enforces the version, the plugin has no CLI to upgrade |
+| Agent MCP tools enforce caller lineage, cross-provider mode ceilings and `paseo.*` label rules | `command_center_run` is a `defineAgentTool` attachment: no labels written, no permission tier requested |
+| Command Center model/profile/file/theme sub-lists | host-rendered navigation; the plugin's own items keep their ids, titles and `onSelect` |
+| Plugin popovers on a raw bounded canvas | the plugin registers no popover |
+| `openExternalUrl` unified policy | the plugin opens no external URL |
+
+### 28.3 Verification
+
+`npm run typecheck` exit 0 with `@getpaseo/plugin` and `@getpaseo/client` both at 0.20.0; `npm test`
+22 files / 215 tests pass (unchanged from 0.15.6, which is what a pin-only release should show). Not
+verified live: the plugin was not reloaded into the daemon for this pass, so the Command Center was
+not exercised against a running 0.20.0 app.
+
+### 28.4 Recorded for a later release
+
+* Actions + keybindings for the library (`addAction` + `addKeybinding`), so a saved command is one
+  keystroke away and the host draws its badges.
+* The library as a workspace panel with a `params` schema (`tab`, `q`) and `minWidth`; since 0.20
+  merges parameterless panels into the main tab group, the panel would sit beside the agent.
+* `client.i18n` for the attachment source's English-only labels.

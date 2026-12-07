@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import { useComposers, useRpc } from "@getpaseo/plugin/client";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -8,6 +8,7 @@ import {
   runSearch,
   type SearchService,
 } from "../shared/contracts";
+import { seedFromPanelParams, type AgentPanelParams } from "../shared/agent-panel-params";
 
 /**
  * Agent panel: web search for one agent (0.8.7).
@@ -28,7 +29,7 @@ function asPromptBlock(text: string): string {
   return `\nWeb search results:\n\n${text}\n`;
 }
 
-export function BunnySearchAgentPanel(props: PluginAgentPanelProps) {
+export function BunnySearchAgentPanel(props: PluginAgentPanelProps<AgentPanelParams>) {
   const { theme, params } = props;
   const agentId = params.agentId;
   const composers = useComposers({ agentId });
@@ -38,11 +39,15 @@ export function BunnySearchAgentPanel(props: PluginAgentPanelProps) {
   // 0.10.10: the panel can be opened with a query already in it — the Command
   // Center item places it beside the chat and seeds it with the agent's task instead
   // of navigating to a screen.
-  // `PluginAgentPanelParams` types only `agentId`, but the host passes every param a
-  // panel was opened with; the Command Center item adds `q`.
-  const initialQuery =
-    (params as Readonly<Record<string, string | undefined>>).q ?? "";
-  const [query, setQuery] = useState(initialQuery);
+  // 0.10.11 (Paseo 0.20.0): `q` comes from the panel's declared params schema. A
+  // second open of the same panel retargets the tab in place — params replaced,
+  // `revision` bumped — so the seed is adopted whenever it changes. A reveal with
+  // the same seed does not touch the box, which keeps what the user is typing.
+  const seed = seedFromPanelParams(params);
+  const [query, setQuery] = useState(seed);
+  useEffect(() => {
+    setQuery(seed);
+  }, [seed]);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

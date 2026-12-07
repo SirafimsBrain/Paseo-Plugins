@@ -1,6 +1,60 @@
 # Compatibility — session-manager
 
-Current: plugin **0.9.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.19.0`.
+Current: plugin **0.9.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.20.0`.
+Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, **no deprecated API in use**
+and nothing newly deprecated, with one 0.20.0 UI regression fixed.
+
+## Plugin 0.9.4 — Paseo 0.20.0 pass (2026-12-07)
+
+Patch release (0.9.3 → 0.9.4): one defect fixed, pin and documentation. `requirements.paseo` stays
+`>=0.19.0` (the workspace layout API is 0.19.0's, still no 0.20.0-only API used), and no RPC name,
+settings key or SQLite shape changed.
+
+### The defect: a popover that no longer scrolls
+
+Paseo 0.20.0 changed plugin popovers to *a raw bounded canvas so plugins own their scrolling, padding
+and pinned footers* (`#12088`). `SessionSummaryPopover` in `client/sidebar-item.tsx` lists one row per
+detected provider store (cline, opencode, kilo, qwen, kimi, pi, …) plus the due/risky lines, and it
+relied on the host to scroll that content. On 0.20.0 the excess is clipped with no way to reach it.
+
+Fixed by giving the popover its own scroll region:
+
+```tsx
+<ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>{/* rows */}</ScrollView>
+// body: { flexShrink: 1 }, bodyContent: { gap: 8 }
+```
+
+The title row with **Close** and the **Rescan** action stay outside the `ScrollView`, so the footer is
+pinned and the header does not scroll away — the shape 0.20.0's change asks plugins to own. `padding`
+and `backgroundColor` were already on the root, so the raw canvas needed nothing else.
+
+### 0.20.0 changes that do not reach this plugin
+
+| Change | Why it does not apply |
+| --- | --- |
+| `@deprecated` set | unchanged from 0.19.2; `openPanel` was already replaced in 0.9.3, and `workspaceLayout.open`, `addWorkspacePanel`, `addAgentPanel`, `addSidebarFooterItem`, `addSlashCommand`, `addSettingsScreen`, `addCommandCenterItem`, `server.handle` and `addHook` are current |
+| Panel `params` schemas, `identity`, `tab.setTitle`, `minWidth` | not adopted; recorded as the way to open the agent panel for one provider, and to size the Explorer panel |
+| Actions and keybindings | not adopted; recorded for `/sessions` and the cleanup items |
+| Composer pill items, `<AgentChat>`, `<HtmlFrame>` | not applicable: this plugin has no composer control, chat view or embedded page |
+| Command Center sub-lists | host-side model/profile/file/theme lists; the plugin's five items are unchanged |
+| `openExternalUrl` unified policy | the plugin opens no external URL |
+| Agent MCP tools (lineage, mode ceilings, `paseo.*` labels) | the plugin registers no agent tool and writes no label |
+| Claude Code ≥ 2.1.326 for MCP servers | the plugin injects no MCP server |
+
+### Suggestions recorded, not implemented
+
+* A `params` schema on the agent panel (`provider`) with `identity` + `tab.setTitle`, so "clean this
+  provider's sessions" is a keyed tab named after the provider rather than one generic list.
+* `minWidth` for the `explorer` location of `session-manager`.
+* Actions and keybindings for the `/sessions` entry and the two cleanup Command Center items.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.20.0; `npm test` — 17 files / **130 tests** pass
+(unchanged: the fix is JSX, and this plugin's suites cover the pure modules). Not verified live: the
+plugin was not loaded into a 0.20.0 app for this pass, so the popover's scroll region was reviewed
+against the release note and the styles, not observed on screen.
+
+## Earlier passes
+
 Verified against **Paseo 0.19.0 (2026-12-03)** — compatible after **one deprecation
 migration** (`openPanel` → `workspaceLayout.open`), **no deprecated API left in use**;
 see *Plugin 0.8.3 — Paseo 0.19.0 pass* first, then *Plugin 0.8.2 — Paseo 0.18.1 pass*

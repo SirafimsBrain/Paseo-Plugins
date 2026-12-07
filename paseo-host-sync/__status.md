@@ -1,7 +1,7 @@
 # Status — paseo-host-sync
 
-Current: plugin **0.1.0**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
-`@getpaseo/plugin ^0.19.0`, verified against **Paseo 0.19.0 (2026-12-03)**.
+Current: plugin **0.1.1**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
+`@getpaseo/plugin ^0.20.0`, verified against **Paseo 0.20.0 (2026-12-07)**.
 
 This file carries the status notes that the *Status* column of the root `README.md` only
 summarises. Compatibility evidence lives in [`__compatibility.md`](./__compatibility.md),
@@ -9,10 +9,11 @@ technical detail in [`__doc.md`](./__doc.md).
 
 ## Verdict
 
-Compatible with Paseo 0.19.0. `npm run typecheck` and `npm test` (13 tests) pass.
+Compatible with Paseo 0.20.0. `npm run typecheck` and `npm test` (13 tests) pass.
 
 ## Release notes
 
+- **0.1.1** — Paseo **0.20.0** compatibility pass (third digit +1: pin and documentation; no behaviour changed). The 0.19.2 → 0.20.0 declarations are additive for everything the panel registers and add **no new `@deprecated` mark**: `addWorkspacePanel` (with `locations`), `useHosts`, `usePaseo().hosts.list/add/remove` and the panel props it reads (`theme`, `host`, `layout`) are unchanged, so nothing migrated. The new 0.20 panel surface — `params` schemas with `identity`, `tab.setTitle`, `minWidth`, `PluginWorkspacePanelProps.openScreen` — is opt-in and unused; the panel is a single instance per workspace by design. Recorded, not coded: `minWidth` for the Explorer location, a `params`/`identity` pair so a single host can be opened as its own tab named after it with `tab.setTitle`, and `openScreen` for jumping from a host row to the host settings. Evidence: typecheck exit 0 against SDK 0.20.0, **1 file / 13 tests** pass (unchanged). Not verified live: the panel was not opened against a running 0.20.0 app in this pass.
 - **0.1.0** — first version. A workspace panel (registered for the `workspace` and
   `explorer` locations, so it is available for every project and workspace) that shows the
   app's host list next to the daemon's host registry, with a state badge per host, a

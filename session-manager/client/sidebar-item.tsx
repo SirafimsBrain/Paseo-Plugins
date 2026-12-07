@@ -2,7 +2,7 @@ import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugi
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { AgentSession, ProviderStatus } from "../shared/session-manager";
 import { listSessions } from "../shared/session-manager";
 import { DEFAULT_SETTINGS, sessionManagerSettings } from "../shared/settings";
@@ -91,6 +91,12 @@ function SessionSummaryPopover({
         minWidth: layout.compact ? 240 : 300,
         backgroundColor: theme.colors.surface1,
       },
+      // Paseo 0.20.0 draws plugin popovers on a raw bounded canvas and leaves
+      // scrolling to the plugin, so a provider list longer than the canvas is
+      // scrolled here instead of being clipped with no way down. The header and
+      // the actions stay outside the scroll area ("pinned footers").
+      body: { flexShrink: 1 },
+      bodyContent: { gap: 8 },
       headerRow: {
         flexDirection: "row" as const,
         alignItems: "center" as const,
@@ -143,6 +149,7 @@ function SessionSummaryPopover({
         </Pressable>
       </View>
 
+      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
       {phase === "loading" ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={theme.colors.accent} />
@@ -196,6 +203,7 @@ function SessionSummaryPopover({
             ))}
         </>
       ) : null}
+      </ScrollView>
 
       <View style={styles.actions}>
         <Pressable

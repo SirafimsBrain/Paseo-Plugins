@@ -1,5 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { agentReload, runSearch } from "./shared/contracts";
+import { agentPanelParams } from "./shared/agent-panel-params";
 import { BunnySearchAgentPanel } from "./client/agent-panel";
 import { BunnySearchComposerItem } from "./client/composer-item";
 import { SCREEN_ID } from "./client/screen-id";
@@ -71,10 +72,14 @@ export default function contribute(client: PluginClientContext) {
 
   // Agent panel (0.8.7): the same search box, scoped to one agent and inserting into
   // that agent's composer, for users who keep the panel open while writing a prompt.
+  // The `q` seed the Command Center item sends is a declared param (0.10.11): the
+  // host validates it, and opens of the same panel retarget one tab instead of
+  // piling up copies.
   client.addAgentPanel({
     id: "bunny-search-agent",
     title: "Bunny Search",
     icon: "Globe",
+    params: agentPanelParams,
     Component: BunnySearchAgentPanel,
   });
 

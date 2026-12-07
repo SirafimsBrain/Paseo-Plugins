@@ -2157,3 +2157,37 @@ plugin's *Cloudflare Quick Tunnel* for the console.
 **Not verified:** a successful end-to-end update on this machine (the fix exists in the
 working tree only until it is pushed), and opening a real tunnel through either
 provider.
+
+## Plugin 1.4.5 — Paseo 0.20.0 pass (2026-12-07)
+
+Patch release: pin `@getpaseo/plugin ^0.20.0` and this note. The 0.19.2 → 0.20.0 declarations are
+additive for every symbol the plugin compiles against and add no `@deprecated` mark, so nothing
+migrated and no source file changed.
+
+### Two 0.20.0 behaviour changes, checked against the code
+
+1. **`openExternalUrl` now applies the unified link policy.** `javascript:`, `data:` and `file:` are
+   blocked, `http(s)` goes to the system browser, and an unusable URL is ignored rather than handed to
+   the OS. The four call sites (`client/sidebar-view.tsx`, `console-panel.tsx`, `console-screen.tsx`,
+   `console-settings-panel.tsx`) all open `result.url` from the console RPC, which is the plugin's own
+   `http://127.0.0.1:<port>` listener — allowed. Nothing is lost; a future "open the generated `.rdp`"
+   action could not use this helper, and would need a platform opener in the daemon instead.
+2. **`terminateProcessWith` in `server/process.d.ts`.** The host now exports a process-tree
+   termination helper with a bounded wait and `SIGKILL` escalation (and Windows handling).
+   `ExternalSessionRegistry.signalProcess` signals `-pid` (the detached group) and falls back to the
+   pid, which is the right shape on Linux but **sends `SIGTERM` only** — a viewer that ignores it keeps
+   its window and the row stays `running`. Recorded as a candidate: adopting the helper would change
+   the kill path, which a patch release should not.
+
+### Recorded for a later release
+
+* `minWidth` on the `explorer` panel (the connection list is the narrowest surface here).
+* A `params` schema (`connection`) with `identity` and `tab.setTitle` so "open this connection's
+  sessions beside the agent" is a keyed tab named after the host instead of the whole console.
+* `PluginWorkspacePanelProps.openScreen` for a row action that jumps to the console screen.
+* Actions + keybindings for "Open console" and "Lock vault" — the two entries that are used most.
+
+**Verification:** `npm run typecheck` exit 0 (plugin sources and `console/tsconfig.json`), `npm test`
+23 files / 242 tests pass — unchanged, as a pin-only release should be. **Not verified live:** no
+0.20.0 window and no real RDP/VNC viewer, so the external-window path keeps the evidence recorded
+above and in the earlier passes.

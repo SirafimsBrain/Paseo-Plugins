@@ -1,8 +1,36 @@
 # Compatibility — remote-control
 
-Current: plugin **1.4.4**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.19.0).
-Verified against **Paseo 0.19.1 (2026-12-05)** — **compatible as-is**.
+Current: plugin **1.4.5**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.20.0`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.20.0).
+Verified against **Paseo 0.20.0 (2026-12-07)** — **compatible as-is**, no source change.
+
+## Plugin 1.4.5 — Paseo 0.20.0 pass (2026-12-07)
+
+Patch release: pin to `^0.20.0` and this note. `requirements.paseo` stays `>=0.16.0`, the console's
+HTTP/SSE protocol, RPC names, `hosts.json`-adjacent stores and the tunnel provider id are unchanged.
+
+| 0.20.0 change | Reach here |
+| --- | --- |
+| `@deprecated` set | **unchanged** from 0.19.2; the plugin's registrations (`addWorkspacePanel` ×2, `addAgentPanel`, `addSidebarHeaderItem`, `addSidebarView`, `addWorkspaceRowBadgeItem`, `addComposerItem`, `addNewWorkspaceItem`, `addScreen`, `addCommandCenterItem` ×3, `addSlashCommand`, `server.handle`, `addHook`) are all current API |
+| panel `params` / `identity` / `tab.setTitle` / `minWidth` | unused; recorded as the way to open one connection's sessions in its own named tab, and to size the Explorer panel |
+| actions / keybindings | unused; the console entries are Command Center items today |
+| composer pill items | unused; `addComposerItem` ("Connect to host") is current API |
+| `<AgentChat>` / `<HtmlFrame>` | not adopted — the console is a separate window with its own HTTP server, not an embedded page |
+| Command Center sub-lists | host-side navigation; the plugin's global items are unchanged |
+| `openExternalUrl` unified policy | the only URL the plugin opens is the console's loopback `http://127.0.0.1:<port>` (sidebar view, panel, screen, settings); `http(s)` is allowed, so nothing is blocked — a future `file:`-based "open the .rdp" action could not use this helper |
+| `terminateProcessWith` (new in `server/process.d.ts`) | **recorded, not adopted.** `ExternalSessionRegistry.signal` sends the signal to the detached process group and falls back to the pid — right on Linux, but it is `SIGTERM` only and never escalates. The host helper adds bounded wait and `SIGKILL` escalation, and handles Windows. Adopting it would change the kill path a patch release is not meant to touch |
+| Claude Code ≥ 2.1.326 for MCP servers | not reached: this plugin injects no MCP servers |
+
+Reverse review: the paths 0.20.0 could disturb were re-read — `openExternalUrl` call sites (all
+loopback console URLs), the panel/screen `workspaceLayout.open` calls (`paseo/terminal` with
+`placement: beside`, inside `try/catch` with the host's own behaviour as fallback), and the process
+lifecycle (`spawn` detached + `unref`, exit handler recording the code, run-dir cleanup). No defect
+was found that this release changes; the `SIGTERM`-only kill and the other panel suggestions are
+recorded above.
+
+Evidence: `npm run typecheck` exit 0 (plugin sources **and** the console's own `tsconfig`), `npm test`
+— 23 files / **242 tests** pass (unchanged: no source moved). Not verified live: no 0.20.0 window and
+no real RDP/VNC viewer were exercised, so the external-window path keeps its earlier evidence.
 
 This file holds the extended compatibility information that no longer lives in the root `README.md` (which keeps only the main verdict) or in this plugin's `README.md`. Technical evidence stays in [`__doc.md`](./__doc.md).
 

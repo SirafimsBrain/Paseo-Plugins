@@ -1,6 +1,60 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.10.10**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0`.
+Current: plugin **0.10.11**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible,
+no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.10.11 — Paseo 0.20.0 compatibility pass (2026-12-07)
+
+Patch release (0.10.10 → 0.10.11): no new capability, one defect fixed, and the pin moved.
+`requirements.paseo` stays `>=0.17.0`; **`requirements.app` rises `>=0.19.0` → `>=0.20.0`**,
+because the panel now declares a `params` schema, which only a 0.20.0 app validates and routes.
+
+| Area | Change in `@getpaseo/plugin` 0.20.0 | Reach here |
+| --- | --- | --- |
+| Deprecations | the set is **unchanged** (the same marks as 0.19.2: `server.before` / `server.on`, `addSurface`, `addSidebarItem`, `openSurface`, `openPanel`, the panel `context` / `agentId` fields, `SettingsGroup`, the `client/react-native` entry, `useRevealedText`, the provider report fields) | none used: the plugin registers `addHook`, `addScreen`, `addSidebarHeaderItem`, `addAgentPanel`, `addComposerItem`, `addSettingsScreen`, `addCommandCenterItem`, `addSlashCommand` and one `defineAgentTool` |
+| Actions and keybindings | `addAction`, `addKeybinding`, `useActionScope`, `useActionHandler`, `<Shortcut>`, `PluginCommandCenterActionItem` | not adopted (recorded as a recommendation: a keybinding for `/bunny-search`) |
+| Composer pills | `addComposerPillItem`, `<ComposerPill>`, popover props with `workspaceId` / `agentId` | not adopted; the current `addComposerItem` + `<Action>` registration still works unchanged |
+| Panels | `params` zod schemas, `identity(params)`, `tab.setTitle`, `minWidth` | **adopted for the agent panel** (below) |
+| Embedded UI | `<AgentChat>`, `<HtmlFrame>` | not adopted |
+| Screens | `PluginScreenProps.openScreen` added | additive; the screen keeps using the navigation handle |
+| Link opening | `openExternalUrl` now applies the unified policy (`javascript:` / `data:` / `file:` blocked) | the plugin opens one URL, the search service's web UI from the plugin settings (http(s)); an unusable scheme is now ignored by the host instead of being handed to the OS |
+| Agent MCP tools | caller lineage, cross-provider mode ceilings, reserved `paseo.*` label names | not reached: `bunny_web_search` is a `defineAgentTool` attachment, it writes no label and requests no permission |
+
+### The defect: undeclared panel params, and a retarget nobody read
+
+`index.client.tsx` opened `{ panelId: "bunny-search-agent", params: { q, agentId } }` while the
+panel declared no schema, and `agent-panel.tsx` read the seed through
+`(params as Readonly<Record<string, string | undefined>>).q`. Two consequences:
+
+1. The seed was an undocumented pass-through: 0.20's documented contract is "`params` validated by
+   the panel's schema", and a panel without one gets `{ agentId }` as its *type*, so the cast was the
+   only thing keeping `q` alive.
+2. `q` was read once, in `useState`. 0.20 reuses an open tab for a same-panel open, **replaces
+   `params`, and bumps `revision`** instead of adding a tab — so a second "Search the web for this
+   agent's task" updated the params and the box kept the previous query.
+
+Fixed: `shared/agent-panel-params.ts` declares
+`z.object({ agentId: z.string().min(1).optional(), q: z.string().max(512).optional() })`.
+`agentId` is host-enforced and is declared anyway so the schema validates a whole tab target
+whichever way the host hands it over (extra fields only, or the complete record), and so the agent a
+panel belongs to can never be stripped by validation. The panel is typed
+`PluginAgentPanelProps<AgentPanelParams>`, uses `seedFromPanelParams`, and
+`useEffect(() => setQuery(seed), [seed])` adopts a new seed while leaving what the user typed alone
+when a reveal re-sends the same one. `addAgentPanel` passes the schema, so the host validates the
+target and the duplicate-tab behaviour becomes explicit.
+
+The 512-character cap mirrors `MAX_SLASH_QUERY_LENGTH`: a title longer than that (the seed is the
+agent's title) would otherwise fail validation and drop the action into its screen fallback.
+
+Evidence: `npm run bundle` exit 0 (`dist/mcp-server.js` reports `SERVER_VERSION = "0.10.11"`),
+`npm run typecheck` exit 0 against SDK 0.20.0, `npm test` — **16 files / 205 tests** (0.10.10: 15 /
+199; the new file is `tests/agent-panel-params.test.ts`). Not verified live: the plugin was not
+reloaded into this machine's daemon, so the retarget was exercised through the schema and the pure
+seed helper, not by opening the panel twice in a real app.
+
+## Earlier passes
+
 Verified against **Paseo 0.19.0 (2026-12-03)** — compatible, no API migration needed
 and **no deprecated API in use**; see *Plugin 0.9.10 — Paseo 0.19.0 pass* first, then
 *Plugin 0.9.9 — Paseo 0.18.1 pass*, *Plugin 0.8.7 — the 0.17.x improvements*,

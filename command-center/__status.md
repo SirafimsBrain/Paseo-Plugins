@@ -1,6 +1,6 @@
 # Status — command-center
 
-Current: plugin **0.15.6**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.0` +
+Current: plugin **0.15.7**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0` +
 `@getpaseo/client ^0.19.0`, verified against **Paseo 0.19.0 (2026-12-03)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -16,6 +16,7 @@ Compatible; additive-only SDK diff and no deprecated API in use. The API 0.19.0
 
 ## Release notes
 
+- **0.15.7** — Paseo **0.20.0** compatibility pass (third digit +1: pins and documentation; no behaviour changed). The 0.19.2 → 0.20.0 declaration diff is additive for every symbol this plugin compiles against (`addHook`, `registerSettings`, `server.handle`, `defineSubscription`/`defineAgentTool`, `addScreen`, `addSidebarHeaderItem`, `addAgentPanel`, `addWorkspaceRowBadgeItem`, `addComposerItem`, `addSlashCommand`, `addAttachmentSource`, `addSettingsScreen`, `workspaceLayout.open`, `usePaseo`/`useRpc`/`useSettings`) and adds **no new `@deprecated` mark**; nothing migrated and nothing was deprecated in use (the five Command Center items use `openScreen`, the panels are registrations, the agent panel and workspace badge are contributions). The 0.20 surface it does not use — actions/keybindings, composer pill items, panel `params` schemas with `identity` and `tab.setTitle`, `minWidth`, `<AgentChat>` / `<HtmlFrame>`, Command Center sub-lists — is opt-in. **One install-level finding:** `@getpaseo/plugin@0.20.0` declares `@getpaseo/client@0.20.0` as a **peer**, so bumping only the plugin fails `npm install` with `ERESOLVE`; both pins moved together. Recorded, not coded: 0.20.0's breaking change needs **Claude Code ≥ 2.1.326** for any Claude agent with MCP servers, including agents a prompt command creates from its stored provider config. Evidence: typecheck exit 0 (both `@getpaseo/plugin` and `@getpaseo/client` at 0.20.0), **22 files / 215 tests** pass, unchanged.
 - **0.15.6** — the Paseo 0.19.0 recommendations, implemented (second digit +1: new
   functionality). `skipUntrustedWorkspaces` (default **on**) withholds
   `command_center_run` and the launch-only MCP servers from an agent in a workspace

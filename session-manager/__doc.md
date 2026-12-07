@@ -1516,3 +1516,55 @@ know on this host) or the panel is not available.
 Exporting from a workspace the ledger marks untrusted asks twice: the first press
 explains that the archive carries conversation transcripts, the second one writes it.
 A trusted workspace keeps the single press.
+
+## 29. Plugin 0.9.4 — Paseo 0.20.0 pass: the popover scrolls itself (2026-12-07)
+
+Patch release in the 0.20.0 compatibility pass: one defect fixed, pin and documentation. The
+0.19.2 → 0.20.0 declarations add no `@deprecated` mark and remove nothing this plugin compiles
+against, so there was no migration — `openPanel` had already moved to `workspaceLayout.open` in
+0.9.3.
+
+### 29.1 The regression
+
+Paseo 0.20.0 changed plugin popovers to *a raw bounded canvas so plugins own their scrolling,
+padding and pinned footers* (`#12088`). Before that, popover content was hosted inside a scrolling
+container the host provided; after it, anything taller than the canvas is clipped.
+
+`SessionSummaryPopover` (`client/sidebar-item.tsx`) is exactly that shape: a title row, a summary
+line, a divider, one row per detected provider store — the list grows with every agent CLI the
+machine has — and a Rescan action at the bottom. On 0.20.0 the middle of that list became
+unreachable.
+
+### 29.2 The fix
+
+The popover now owns the scroll region, which is the contract 0.20.0 asks for:
+
+```
+View (styles.root: padding, gap, minWidth, surface1)
+├── View (styles.headerRow: title + Close, pinned)
+├── ScrollView (styles.body: flexShrink 1)
+│     contentContainerStyle = styles.bodyContent (gap 8)
+│     └── loading / error / provider rows
+└── View (styles.actions: Rescan, pinned)
+```
+
+Header and actions stay outside the `ScrollView` deliberately: the release note names "pinned
+footers", and a Close button that scrolls away is the failure mode to avoid. `padding` and
+`backgroundColor` were already on the root, so the raw canvas needed no other change, and a host that
+still provides its own scroll container simply gets a nested scrollable that fits.
+
+### 29.3 Verification
+
+`npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 17 files / 130 tests pass — this plugin's
+suites cover the pure modules (`session-summary`, provider discovery, the untrusted ledger), not JSX,
+so the fix is covered by the typecheck and the styles rather than by an assertion.
+
+**Not verified live:** the plugin was not loaded into a 0.20.0 app in this pass, so the popover's
+scroll region was reviewed against the release note and the styles, not observed on screen.
+
+### 29.4 Recorded, not implemented
+
+* `params` schema (`provider`) with `identity` and `tab.setTitle` on the agent panel: "clean this
+  provider's sessions" as a tab named after it.
+* `minWidth` for the `explorer` location.
+* Actions + keybindings for `/sessions` and the two cleanup items.

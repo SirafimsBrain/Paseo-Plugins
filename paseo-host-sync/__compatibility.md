@@ -5,6 +5,29 @@
 | Paseo | Date | SDK | Result |
 | ----- | ---- | --- | ------ |
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |
+| 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
+
+## Plugin 0.1.1 — Paseo 0.20.0 pass (2026-12-07)
+
+Patch release: the development pin moved to `^0.20.0` and the compatibility note was rewritten.
+`requirements` stay `{ "paseo": ">=0.19.0", "app": ">=0.19.0" }`, because nothing 0.20.0-only is
+adopted. The declaration diff is additive and adds no `@deprecated` mark; every symbol the panel
+compiles against (`addWorkspacePanel` with `locations`, panel props `theme` / `host` / `layout`,
+`useHosts`, `usePaseo().hosts.list/add/remove`, React Native primitives and `client/ui`'s
+`ScrollView` / `TextInput` / `copyText` / `useToast`) kept its shape.
+
+| 0.20.0 addition | Status here |
+| --- | --- |
+| panel `params` schemas, `identity(params)` | unused: one panel per workspace is the intended shape |
+| `tab.setTitle` | unused (recorded: a per-host tab would name itself after the host) |
+| `minWidth` | unused (recorded: the Explorer location would benefit) |
+| `PluginWorkspacePanelProps.openScreen` | unused (recorded: jump from a row to Settings → Hosts) |
+| actions / keybindings, composer pills, `<AgentChat>` / `<HtmlFrame>` | not applicable to a read/reconcile panel |
+| `openExternalUrl` unified policy | the panel opens no external URL; **Copy id** uses `copyText` |
+
+Evidence: `npm run typecheck` exit 0 against 0.20.0; `npm test` — 1 file / 13 tests pass. Not verified
+live: no daemon reload and no 0.20.0 window in this pass, so the panel's rendering (including the
+copy/register flows) rests on the earlier 0.19.0 verification.
 
 ## Requirement
 

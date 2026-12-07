@@ -1786,3 +1786,76 @@ opens the `bunny-search-agent` panel beside the workspace with `params: { q, age
 (`workspaceLayout.open`, `placement: { type: "beside" }`), so the answer appears next to
 the agent that asked for it, and the panel reads `q` from its params as the initial
 query. `openScreen` remains the fallback for a host without the layout API.
+
+## 28. Plugin 0.10.11 — Paseo 0.20.0 pass: the panel's params are declared (2026-12-07)
+
+Patch release in the 0.20.0 compatibility pass: one defect fixed, the pin moved to `^0.20.0`, and
+`requirements.app` raised to `>=0.20.0`. The 0.19.2 → 0.20.0 declaration diff adds no `@deprecated`
+mark and removes nothing this plugin compiles against, so there was no migration to do.
+
+### 28.1 What 0.20.0 changed underneath the agent panel
+
+`#12026` gave workspace and agent panels author-defined zod `params` schemas and `identity` keys, and
+defined what a second open of an already-open panel means: same panel + same identity reuses the tab,
+**replaces `params` in place**, and increments `revision`. Before that, params were a raw record
+(`PluginPanelTargetParams`, now widened to allow `undefined`).
+
+The agent panel shipped in 0.10.10 relied on that raw record:
+
+```ts
+const initialQuery = (params as Readonly<Record<string, string | undefined>>).q ?? "";
+const [query, setQuery] = useState(initialQuery);
+```
+
+It worked because the host stores every param of a tab target and hands the record to the component,
+but three things were wrong with it: the seed was undocumented (nothing told the host `q` was part of
+the panel's contract), the props were a lie the cast hid, and the seed was read once — so the
+retarget semantics 0.20 introduced could not reach the box. Pressing *Search the web for this agent's
+task* again after the panel was open updated `params`, bumped `revision`, and left the previous query
+in the input.
+
+### 28.2 The fix
+
+`shared/agent-panel-params.ts`:
+
+```ts
+export const agentPanelParams = z.object({
+  agentId: z.string().min(1).optional(), // host-enforced; declared so a full target validates
+  q: z.string().max(512).optional(),     // seed sent by the Command Center item
+});
+export function seedFromPanelParams(params: Readonly<AgentPanelParams>): string {
+  return params.q ?? "";
+}
+```
+
+* **`agentId` inside the schema is deliberate.** The host owns the agent scope of an agent panel; a
+  schema that only names the extra fields is validated against the extra fields, but a schema that
+  also passes the value through is safe under either interpretation. Declaring it can only keep the
+  target, never lose it.
+* **`q` is capped at 512.** The seed is the agent's title; a title longer than the cap would fail
+  validation and turn the action's beside-open into its screen fallback. The cap matches
+  `MAX_SLASH_QUERY_LENGTH`.
+* **The panel adopts a changed seed.** `useEffect(() => setQuery(seed), [seed])` resets the box when a
+  retarget carries a new seed, and does nothing when a reveal re-sends the same one — the user keeps
+  what they were typing.
+* **`addAgentPanel({ params: agentPanelParams })`** makes the target part of the registration, which
+  is what the host validates and what the duplicate-tab rule now keys on.
+
+### 28.3 Verification
+
+`npm run bundle` exit 0 with `SERVER_VERSION = "0.10.11"` in `dist/mcp-server.js`;
+`npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 16 files / 205 tests (0.10.10: 15 / 199).
+`tests/agent-panel-params.test.ts` pins the schema (the Command Center target, an empty target, an
+extra-fields-only target, a rejected number / `null` / object / empty `agentId`, and the 512-character
+boundary) and `seedFromPanelParams`. Not verified live: no daemon reload for this pass, so opening the
+panel twice in a real app — the case the fix is about — was not observed on screen.
+
+### 28.4 Recorded, not coded
+
+* **Claude Code ≥ 2.1.326** is now required for any Claude agent with MCP servers (0.20.0 breaking
+  change: credentials move from launch arguments to stdin). Every Claude agent this plugin augments
+  carries one, so an older CLI turns the session open into a host error. The plugin cannot upgrade a
+  user's CLI; the fix belongs to the user or the provider.
+* A keybinding for the side-panel search (`addAction` + `addKeybinding`) is the natural next step now
+  that 0.20 ships it.
+* `minWidth` on the agent panel would keep the result list readable in the Explorer.

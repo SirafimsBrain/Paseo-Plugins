@@ -1,8 +1,8 @@
 # Status — remote-control
 
-Current: plugin **1.4.4**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.19.0`
+Current: plugin **1.4.5**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.20.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
-`@getpaseo/relay` at the same version), verified against **Paseo 0.19.1 (2026-12-05)**
+`@getpaseo/relay` at the same version), verified against **Paseo 0.20.0 (2026-12-07)**
 — **compatible as-is**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -12,11 +12,13 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 ## Verdict
 
-Compatible as-is; no deprecated or removed API used, no lifecycle hook registered, every
-RPC answers on 0.19.0. The API 0.19.0 deprecates (`openPanel`) was never called here.
+Compatible as-is on 0.20.0; no deprecated or removed API used, no lifecycle hook registered,
+every RPC and the console's HTTP/SSE endpoint answer unchanged. The API 0.19.0 deprecates
+(`openPanel`) was never called here, and 0.20.0 deprecates nothing new.
 
 ## Release notes
 
+- **1.4.5** — Paseo **0.20.0** compatibility pass (third digit +1: pin and documentation; no source change). The 0.19.2 → 0.20.0 declarations are additive for everything the plugin compiles against and add **no new `@deprecated` mark**; the new panel surface (`params` schemas, `identity`, `tab.setTitle`, `minWidth`) and the new actions/keybindings, composer pill items, `<AgentChat>` / `<HtmlFrame>` and Command Center sub-lists are opt-in and unused. Two 0.20.0 *behaviour* changes were checked against the code: `openExternalUrl`'s unified policy blocks `javascript:` / `data:` / `file:` — the plugin opens only the console's loopback `http://127.0.0.1:<port>` URL, so nothing is lost — and `server/process.d.ts` gained `terminateProcessWith`, the host's own escalating process-tree kill. The plugin's `signalProcess(-pid)` is correct on Linux but sends **only `SIGTERM`**, so a viewer that ignores it keeps its window; adopting the helper is recorded as a candidate rather than applied, since it would change the kill path this release promises not to touch. Recorded as well: `minWidth` on the `explorer` panel, a `params` schema with `tab.setTitle` for "open this connection's sessions beside the agent", and `openScreen` in the panel props for the console links. Evidence: typecheck exit 0 against SDK 0.20.0, **23 files / 242 tests** pass (unchanged). Not verified live: no 0.20.0 window and no real RDP/VNC client in this pass.
 - **1.4.4** — the real fix for the failed `paseo plugin update` (third digit +1: bugfix).
   Paseo 0.19.1 ships the built-in plugin `cloudflared-tunnel`, which already owns the
   host-wide tunnel provider id `cloudflared`; the daemon publishes plugin providers
