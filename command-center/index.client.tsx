@@ -1,6 +1,7 @@
 import type {
   PluginClientContext,
   PluginSidebarItemProps,
+  PluginWorkspaceCommandContext,
 } from "@getpaseo/plugin/client";
 import { defineAttachmentSource } from "@getpaseo/plugin";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
@@ -14,7 +15,15 @@ import {
   searchCommandsForAttachment,
 } from "./shared/commands";
 import { createSchedule } from "./shared/schedules";
-import { SCREEN_ID, screenParams, screenTitle, toOpenScreenParams } from "./shared/screen-params";
+import {
+  SCREEN_ID,
+  screenParams,
+  screenTitle,
+  toOpenScreenParams,
+  type ScreenView,
+} from "./shared/screen-params";
+import { LIBRARY_PANEL_ID, libraryPanelIdentity, libraryPanelParams } from "./shared/library-panel";
+import { CommandCenterLibraryPanel } from "./client/library-panel";
 import { CommandCenterComposerItem } from "./client/composer-item";
 import { CommandCenterAgentPanel } from "./client/agent-panel";
 import { CommandCenterWorkspaceBadge } from "./client/workspace-badge";
@@ -36,6 +45,29 @@ function CommandCenterSidebarItem({
       onPress={() => openScreen({ screenId: SCREEN_ID })}
     />
   );
+}
+
+/**
+ * Opens the library panel beside the workspace (0.17.0), with the screen as the
+ * fallback for a client that cannot place a tab (an unknown workspace throws).
+ * One function for the actions and the menu row, so the two cannot disagree
+ * about where the library appears.
+ */
+function openLibraryBeside(
+  context: Pick<PluginWorkspaceCommandContext, "workspaceLayout" | "openScreen">,
+  view: ScreenView,
+): void {
+  try {
+    context.workspaceLayout.open(
+      { panelId: LIBRARY_PANEL_ID, params: { view } },
+      { placement: { type: "beside" } },
+    );
+  } catch {
+    context.openScreen({
+      screenId: SCREEN_ID,
+      params: toOpenScreenParams(screenParams(view)),
+    });
+  }
 }
 
 export default function contribute(client: PluginClientContext) {
@@ -90,8 +122,8 @@ export default function contribute(client: PluginClientContext) {
     icon: "TerminalSquare",
     keywords: ["command", "center", "workspace"],
     context: "workspace",
-    onSelect({ openScreen }) {
-      openScreen({ screenId: SCREEN_ID });
+    onSelect({ workspaceLayout, openScreen }) {
+      openLibraryBeside({ workspaceLayout, openScreen }, "library");
     },
   });
 
@@ -139,6 +171,9 @@ export default function contribute(client: PluginClientContext) {
     id: "command-center-agent",
     title: "Command Center",
     icon: "TerminalSquare",
+    // The panel is a history row plus a run button per command; narrower than
+    // this the template preview and the model picker collapse to one word.
+    minWidth: 380,
     Component: CommandCenterAgentPanel,
   });
 
@@ -149,6 +184,44 @@ export default function contribute(client: PluginClientContext) {
     title: "Command Center run status",
     icon: "TerminalSquare",
     Component: CommandCenterWorkspaceBadge,
+  });
+
+  // Paseo 0.20 actions and keybindings (0.16.0): the library and the history were
+  // reachable only through ⌘K, a slash command or the sidebar row. They are
+  // rebindable actions now, so Settings → Shortcuts lists them and the library is
+  // one keystroke away.
+  client.addAction({
+    id: "open-library",
+    title: "Open the Command Center library",
+    icon: "TerminalSquare",
+    context: "workspace",
+    run(context) {
+      openLibraryBeside(context, "library");
+    },
+  });
+  client.addKeybinding({ action: "open-library", combo: "Mod+Shift+K" });
+  client.addAction({
+    id: "open-history",
+    title: "Open the Command Center history",
+    icon: "TerminalSquare",
+    context: "workspace",
+    run(context) {
+      openLibraryBeside(context, "history");
+    },
+  });
+
+  // The library as a workspace panel (0.17.0, Paseo 0.20.0). The screen stays
+  // for the global entries and `/cc`; this is the surface that can sit BESIDE an
+  // agent, with `view` choosing the tab and `q` seeding the search.
+  client.addWorkspacePanel({
+    id: LIBRARY_PANEL_ID,
+    title: "Command Center",
+    icon: "TerminalSquare",
+    locations: ["workspace"],
+    params: libraryPanelParams,
+    identity: libraryPanelIdentity,
+    minWidth: 480,
+    Component: CommandCenterLibraryPanel,
   });
 
   client.addSettingsScreen({

@@ -77,7 +77,16 @@ export function splitWorkspaceKey(key: string): { serverId: string; workspaceId:
   return { serverId: '', workspaceId: key };
 }
 
-export function CommandCenterSurface({ theme, host, params, navigation }: PluginScreenProps) {
+export function CommandCenterSurface({
+  theme,
+  host,
+  params,
+  navigation,
+  initialQuery,
+}: PluginScreenProps & {
+  /** Seed for the search box, sent by the library panel's `q` param (0.17.0). */
+  initialQuery?: string;
+}) {
   const paseo = usePaseo();
   const toast = useToast();
   const listRpc = useRpc(listCommands);
@@ -133,8 +142,8 @@ export function CommandCenterSurface({ theme, host, params, navigation }: Plugin
   const [modelsLoading, setModelsLoading] = useState(false);
   const [categories, setCategories] = useState<CommandCategory[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchVisible, setSearchVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(initialQuery ?? "");
+  const [searchVisible, setSearchVisible] = useState((initialQuery ?? "").length > 0);
   const [sharing, setSharing] = useState(false);
   /** Library ordering (0.11.0): favorites-first or most-runs-first. */
   const [sortMode, setSortMode] = useState<CommandSort>("default");

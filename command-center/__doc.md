@@ -1767,7 +1767,7 @@ Nothing in behaviour. The two items that matter are outside the plugin's contrac
 
 | 0.20.0 change | Why it does not reach the code |
 | --- | --- |
-| Claude Code with MCP servers needs CLI ≥ 2.1.326 (breaking) | a prompt command's stored MCP servers create exactly such an agent; the host enforces the version, the plugin has no CLI to upgrade |
+| Claude Code with MCP servers must speak 0.20.0's stdin MCP transport (breaking) | a prompt command's stored MCP servers create exactly such an agent; the host enforces it, the plugin has no CLI to upgrade and pins no version |
 | Agent MCP tools enforce caller lineage, cross-provider mode ceilings and `paseo.*` label rules | `command_center_run` is a `defineAgentTool` attachment: no labels written, no permission tier requested |
 | Command Center model/profile/file/theme sub-lists | host-rendered navigation; the plugin's own items keep their ids, titles and `onSelect` |
 | Plugin popovers on a raw bounded canvas | the plugin registers no popover |
@@ -1784,6 +1784,86 @@ not exercised against a running 0.20.0 app.
 
 * Actions + keybindings for the library (`addAction` + `addKeybinding`), so a saved command is one
   keystroke away and the host draws its badges.
+
+## 29. Plugin 0.16.0 — the library and its keystroke (2026-12-07)
+
+Second minor of the 0.20.0 work: the first recommendation of §28.4, implemented. The library panel
+is section 30 of this note and ships as its own commit within the same release, so each piece stays
+reviewable on its own.
+
+### 29.1 Two actions, one keybinding
+
+```ts
+client.addAction({ id: "open-library", context: "workspace", icon: "TerminalSquare",
+  title: "Open the Command Center library", run(context) { openLibraryBeside(context, "library"); } });
+client.addKeybinding({ action: "open-library", combo: "Mod+Shift+K" });
+client.addAction({ id: "open-history", context: "workspace", run(context) { openLibraryBeside(context, "history"); } });
+```
+
+Both are `workspace` actions because the link they build names a place of the library, and
+`openLibraryBeside` (section 30.2) needs a workspace to place the panel in; it falls back to the
+screen when the layout throws, which is why the imports of `SCREEN_ID` and `screenParams` remain. `run` is what makes them work without a mounted handler — this
+plugin registers none. The `Mod+Shift+K` default is a starting point: users rebind it in
+**Settings → Shortcuts**, where the host also lists the action by the title it was registered with.
+
+### 29.2 Width, and the CLI wording
+
+The agent panel declares `minWidth: 380`: its template preview and model picker are unreadable in a
+narrower Explorer column.
+
+The Claude Code gate stays the host's. A prompt command's stored MCP servers create an agent that
+Paseo 0.20.0 refuses on an old CLI, and this plugin neither reads nor pins a CLI version — it
+documents the capability (*a Claude Code build that speaks Paseo's stdin MCP transport*) instead of
+a number that would go stale in four files.
+
+### 29.3 Verification
+
+`npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 22 files / 215 tests pass — unchanged in
+count, because both additions are registrations and the deep links are covered by the existing
+`screen-params` suite. Not verified live: the keybinding was not pressed in a running 0.20.0 app.
+
+## 30. The library as a workspace panel (0.16.0, separate commit) (2026-12-07)
+
+The large piece of the release, kept as its own commit: it adds a surface, not a registration.
+`requirements.paseo` stays `>=0.17.0` (the layout API is 0.19.0's; the panel surface is 0.20.0's
+client side), and the screen is unchanged.
+
+### 30.1 One surface, two entrances
+
+```tsx
+client.addWorkspacePanel({
+  id: LIBRARY_PANEL_ID,            // "command-center-library"
+  title: "Command Center", icon: "TerminalSquare", locations: ["workspace"],
+  params: libraryPanelParams,      // { view?: ScreenView, q?: string ≤ 200 }
+  identity: libraryPanelIdentity,  // params.view ?? "library"
+  minWidth: 480,
+  Component: CommandCenterLibraryPanel,
+});
+```
+
+The panel renders `CommandCenterSurface` — the same component the screen renders — with the
+panel's params mapped onto the screen params it already parses. That is why the release is small in
+code: no second library, no second deep-link dialect, no duplicated run/history/dashboard logic.
+`initialQuery` is the one addition to the surface: `q` seeds the search box and opens the field.
+
+### 30.2 Where each entrance lands
+
+| Entrance | Surface | Why |
+| --- | --- | --- |
+| *Open Command Center (this workspace)*, `open-library` action, `Mod+Shift+K`, `open-history` | the panel, **beside** the agent | the workspace is known, so `workspaceLayout.open` can place a tab and the transcript stays visible |
+| *Open Command Center*, the dashboard row, `/cc`, sidebar row, deep links | the screen | a global/agent context has no workspace to place a panel in |
+
+`openLibraryBeside` owns the placement and the `openScreen` fallback; both actions and the menu row
+call it, so the three cannot disagree. The identity keys on `view` alone: a new query updates
+`params` in place and bumps `revision`, and the panel's `tab.state` (the persisted filters of the
+sessions-shaped tabs) survives.
+
+### 30.3 Verification
+
+`npm run typecheck` exit 0; `npm test` 23 files / 221 tests pass (22 / 215 before;
+`tests/library-panel.test.ts` pins the schema, the identity keys, the four titles and the mapping
+to screen params). Not verified live: the panel was not opened in a 0.20.0 window, so the beside
+placement was reviewed against `workspace-layout.d.ts`, not seen.
 * The library as a workspace panel with a `params` schema (`tab`, `q`) and `minWidth`; since 0.20
   merges parameterless panels into the main tab group, the panel would sit beside the agent.
 * `client.i18n` for the attachment source's English-only labels.

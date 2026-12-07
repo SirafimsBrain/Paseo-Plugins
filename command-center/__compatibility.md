@@ -1,8 +1,32 @@
 # Compatibility — command-center
 
-Current: plugin **0.15.7**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+Current: plugin **0.16.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
 `@getpaseo/client ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, no API
 migration and **no deprecated API in use**.
+
+## Plugin 0.16.0 — actions, keybinding and the library panel (2026-12-07)
+
+Minor release (0.15.7 → 0.16.0, second digit +1: new functionality): the 0.20.0 recommendations of
+§28.4 that this plugin can use. Everything below ships in one release; the panel is the large piece
+and was kept as its own commit within it.
+
+| Adopted | Where |
+| --- | --- |
+| `client.addAction` ×2 (context `workspace`) | *Open the Command Center library* and *Open the Command Center history* |
+| `client.addKeybinding` | `Mod+Shift+K` for the library, rebindable in Settings → Shortcuts |
+| `addWorkspacePanel` with `params` + `identity` + `minWidth: 480` | `command-center-library`, rendering the existing `CommandCenterSurface` |
+| `tab.setTitle` | `Command Center — Commands / History / Schedules / Dashboard` |
+| `workspaceLayout.open(..., { placement: { type: "beside" } })` | the workspace row and both actions, with `openScreen` as the fallback |
+| `minWidth` | `380` on the Command Center agent panel |
+
+`params: { view, q }`: the view keys the tab (`identity`), the query is a retargeting hint that
+seeds the search box without creating a tab per search. The **screen remains** — a global entry and
+`/cc` have no workspace to place a panel in — so the two surfaces share one component and one
+`screenParams` link definition rather than diverging.
+
+The Claude Code requirement is documented as a **capability**, not a version: a prompt command
+that stores MCP servers creates an agent the 0.20.0 host gates on its stdin MCP transport, and the
+plugin neither reads nor pins a CLI release.
 
 ## Plugin 0.15.7 — Paseo 0.20.0 compatibility pass (2026-12-07)
 
@@ -38,8 +62,9 @@ it — is byte-identical across the step, so the bridge needed no change.
 
 ### Recorded, not coded
 
-* **Claude Code ≥ 2.1.326** for Claude agents carrying MCP servers (0.20.0 breaking change). A prompt
-  command that stores MCP servers creates exactly such an agent; the host now rejects an older CLI.
+* **Claude Code must speak 0.20.0's stdin MCP transport** for agents carrying MCP servers (the
+  release's breaking change). A prompt command that stores MCP servers creates exactly such an
+  agent; the host rejects an older CLI, and this plugin pins no release and reads no version.
 * The nine Command Center items could become `addAction` + `addKeybinding` rows so `/cc`-style runs
   are reachable from the keyboard, and the host would draw the shortcut badges.
 * The library screen could become a workspace panel with a `params` schema (`tab`), so ⌘K can open a
