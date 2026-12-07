@@ -1,6 +1,6 @@
 # Status — paseo-host-sync
 
-Current: plugin **0.1.1**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
+Current: plugin **0.2.0**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
 `@getpaseo/plugin ^0.20.0`, verified against **Paseo 0.20.0 (2026-12-07)**.
 
 This file carries the status notes that the *Status* column of the root `README.md` only
@@ -13,6 +13,7 @@ Compatible with Paseo 0.20.0. `npm run typecheck` and `npm test` (13 tests) pass
 
 ## Release notes
 
+- **0.2.0** — the 0.20.0 panel recommendations, implemented (second digit +1: new functionality). The panel now declares `params` (`{ host }`, a `serverId`), an `identity` (`params.host ?? "all"`) and `minWidth: 460`, so a single host can hold a tab of its own — named after the host with `tab.setTitle` — while the unfiltered table keeps its tab. A row's **Open in its own tab** action is the caller that supplies the param (`useWorkspaceLayout(...).open` beside the current tab); the named host's row moves to the top with an accent border, and the rest of the tree stays visible, because the panel's question is which hosts differ. The fourth recorded idea — `openScreen` for a jump to **Settings → Hosts** — is dropped rather than faked: `openScreen` opens a *plugin* screen, and the host's settings are not one. Evidence: typecheck exit 0, **2 files / 17 tests** pass (13 before; `tests/panel.test.ts` pins the schema, identity and title). Not verified live: no 0.20.0 window, so the per-host tab was reviewed against the SDK types and styles.
 - **0.1.1** — Paseo **0.20.0** compatibility pass (third digit +1: pin and documentation; no behaviour changed). The 0.19.2 → 0.20.0 declarations are additive for everything the panel registers and add **no new `@deprecated` mark**: `addWorkspacePanel` (with `locations`), `useHosts`, `usePaseo().hosts.list/add/remove` and the panel props it reads (`theme`, `host`, `layout`) are unchanged, so nothing migrated. The new 0.20 panel surface — `params` schemas with `identity`, `tab.setTitle`, `minWidth`, `PluginWorkspacePanelProps.openScreen` — is opt-in and unused; the panel is a single instance per workspace by design. Recorded, not coded: `minWidth` for the Explorer location, a `params`/`identity` pair so a single host can be opened as its own tab named after it with `tab.setTitle`, and `openScreen` for jumping from a host row to the host settings. Evidence: typecheck exit 0 against SDK 0.20.0, **1 file / 13 tests** pass (unchanged). Not verified live: the panel was not opened against a running 0.20.0 app in this pass.
 - **0.1.0** — first version. A workspace panel (registered for the `workspace` and
   `explorer` locations, so it is available for every project and workspace) that shows the

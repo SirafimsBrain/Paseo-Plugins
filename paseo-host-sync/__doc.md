@@ -19,6 +19,48 @@ surface is opt-in:
 Verification: `npm run typecheck` exit 0 against SDK 0.20.0, `npm test` 1 file / 13 tests pass. Not
 verified live: no 0.20.0 window was opened for this pass, so the rendered table, the **Copy id**
 action and the register/remove flows still rest on the 0.19.0 verification recorded in §9.
+
+## 12. Plugin 0.2.0 — one tab per host (2026-12-07)
+
+Second minor of the 0.20.0 work: the panel recommendations of §11, implemented. Still no server
+entry, no RPC and no write outside `paseo.hosts.*`.
+
+### 12.1 The declared contract
+
+`shared/panel.ts` holds the panel's id, its params schema and its identity:
+
+```ts
+hostSyncPanelParams = z.object({ host: z.string().min(1).max(256).optional() });
+hostSyncPanelIdentity = (params) => params.host ?? "all";
+```
+
+`addWorkspacePanel({ params, identity, minWidth: 460 })` hands that to the host: an open with a
+`host` reuses that host's tab and updates its params in place, an open without one lands on the
+unfiltered table, and a second open for the same host no longer adds a copy. The width matters
+because the table is four columns (label, state, id + actions) and the Explorer squeezes it to
+one-word rows.
+
+### 12.2 What the param does in the panel
+
+The named host's row moves to the top and gets an accent border; the tree itself is never filtered,
+because the question the panel answers is "which hosts differ", and hiding the others would answer
+it wrongly. A press on **Open in its own tab** on any other row opens that host's tab beside the
+current one through `useWorkspaceLayout(workspaceId)`, so the param always has a caller.
+`tab.setTitle(hostSyncPanelTitle(label, serverId))` names the tab after the host once the registry
+answers and restores the static title when the tab has no host; `setTitle` never changes the tab's
+identity, so the effect is safe on the handle's own writes.
+
+### 12.3 `openScreen` was recorded and could not be used
+
+§11's fourth row proposed `PluginWorkspacePanelProps.openScreen` for a jump to **Settings → Hosts**.
+That is not what the prop does: `openScreen` opens a *plugin* screen (`{ screenId, params }`), and
+Paseo's own settings are host UI, not a plugin screen. This plugin registers no screen, so the idea
+would have produced a call to an id that does not exist. It is dropped rather than faked.
+
+Verification: `npm run typecheck` exit 0; `npm test` 2 files / 17 tests pass (§11: 1 / 13 — the new
+`tests/panel.test.ts` pins the schema, the identity keys and the title). Not verified live: no
+0.20.0 window, so the per-host tab and the accent row were reviewed against the SDK types and the
+styles, not seen on screen.
 # paseo-host-sync — technical documentation
 
 ## 1. Problem statement

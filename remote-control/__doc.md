@@ -2191,3 +2191,49 @@ migrated and no source file changed.
 23 files / 242 tests pass — unchanged, as a pin-only release should be. **Not verified live:** no
 0.20.0 window and no real RDP/VNC viewer, so the external-window path keeps the evidence recorded
 above and in the earlier passes.
+
+## Plugin 1.5.0 — the recorded improvements (2026-12-07)
+
+Minor release on top of the 0.20.0 pass (1.4.5 → 1.5.0, second digit +1: new functionality). The
+console's HTTP/SSE protocol, RPC names and the vault are unchanged.
+
+### 1. The Windows kill path, and why not `terminateProcessWith`
+
+The recorded candidate was `terminateProcessWith` from `server/process.d.ts`. It is **declared but
+not exported**: `@getpaseo/plugin/server` exports `terminateProcess`, and the `With` variant the
+0.20.0 declarations document is internal to the package. Importing `dist/server/process.js` would
+bind the plugin to a path the package does not publish, so the exported helper is used instead and
+only where it adds something:
+
+| Platform | Path | Why |
+| --- | --- | --- |
+| POSIX | `process.kill(-pid, SIGTERM)`, falling back to `pid` | the viewer is a detached group leader; the negative pid also reaches the helpers it spawned |
+| Windows | `terminateProcess(child, SIGTERM)` → `taskkill /PID <pid> /T /F` | the viewer starts behind a command-script launcher there, and the old negative-pid signal hit only the launcher: the window stayed open and the row stayed `running` |
+
+`terminateProcess` on POSIX is just `child.kill(signal)`, which would *lose* the group kill, so it
+is deliberately not used there. The registry now keeps the spawned `ChildProcess` handle
+(`RegisterExternalSessionInput.child`), clears it when the window exits, and never serializes it —
+the `list()` projection drops both `runDir` and `child`. The `kill()` answer stays synchronous; the
+Windows call is fire-and-forget, as it shells out.
+
+### 2. A connection's own tab
+
+The panel declares `params: { connection }`, `identity(params) = connection ?? "all"` and
+`minWidth: 360`. A row's **Focus tab** action opens that connection's panel beside the current one
+(`useWorkspaceLayout`), the named row gets an accent left border, and `tab.setTitle` names the tab
+`Remote · <name>`. The tree is not filtered: the panel is a launcher, and hiding the other machines
+would remove the thing it is for.
+
+### 3. Actions, the console screen, and the agent panel
+
+`open-console` (`global`, `Mod+Shift+M`) and `lock-vault` (`global`) mirror the two Command Center
+rows, with `run` defined. The panel gained a **Console screen** button that uses
+`PluginWorkspacePanelProps.openScreen({ screenId })` — the in-app console for a client that cannot
+open a browser tab. `minWidth: 340` on the agent panel. The agent-located panel passes `openScreen`
+through its wrapper; it still reads nothing per agent.
+
+**Verification:** `npm run typecheck` exit 0 (plugin and `console/tsconfig.json`), `npm test`
+24 files / 247 tests pass (23 / 242 before; the new suite pins the params, identity and title).
+**Not verified live:** no 0.20.0 window, no Windows host and no real RDP/VNC viewer, so the tree
+kill is covered by the typecheck and the platform branch only — it was not observed ending a window
+on Windows, and the per-connection tab was not seen on screen.

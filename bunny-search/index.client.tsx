@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginAgentCommandContext, PluginClientContext } from "@getpaseo/plugin/client";
 import { agentReload, runSearch } from "./shared/contracts";
 import { agentPanelParams } from "./shared/agent-panel-params";
 import { BunnySearchAgentPanel } from "./client/agent-panel";
@@ -10,6 +10,25 @@ import { BunnySearchSurface } from "./client/surface";
 
 /** Longest slash-command argument sent as a query; providers truncate far below this. */
 const MAX_SLASH_QUERY_LENGTH = 512;
+
+/**
+ * Opens the search panel beside the agent, seeded with its task (0.10.10), and falls
+ * back to the screen when the layout cannot place a tab (an unknown workspace throws).
+ *
+ * One function for the Command Center item and the 0.11.0 plugin action: the two are
+ * the same workflow reached by a menu row or by a key, and they must not drift.
+ */
+function openAgentSearch(context: PluginAgentCommandContext): void {
+  const params = { q: context.agent.title ?? "" };
+  try {
+    context.workspaceLayout.open(
+      { panelId: "bunny-search-agent", params: { ...params, agentId: context.agent.id } },
+      { placement: { type: "beside" } },
+    );
+  } catch {
+    context.openScreen({ screenId: SCREEN_ID, params });
+  }
+}
 
 export default function contribute(client: PluginClientContext) {
   // Sidebar header row: connection status dot + navigation to the screen (0.8.7).
@@ -80,6 +99,9 @@ export default function contribute(client: PluginClientContext) {
     title: "Bunny Search",
     icon: "Globe",
     params: agentPanelParams,
+    // The result list is a column of wrapped lines next to the chat; below this
+    // width it turns into one-word rows.
+    minWidth: 380,
     Component: BunnySearchAgentPanel,
   });
 
@@ -110,18 +132,20 @@ export default function contribute(client: PluginClientContext) {
     icon: "Search",
     keywords: ["bunny", "search", "web", "quick", "draft", "agent"],
     context: "agent",
-    onSelect({ agent, openScreen, workspaceLayout }) {
-      const params = { q: agent.title ?? "" };
-      try {
-        workspaceLayout.open(
-          { panelId: "bunny-search-agent", params: { ...params, agentId: agent.id } },
-          { placement: { type: "beside" } },
-        );
-      } catch {
-        openScreen({ screenId: SCREEN_ID, params });
-      }
-    },
+    onSelect: openAgentSearch,
   });
+
+  // Paseo 0.20 actions and keybindings (0.11.0): the same beside-search as a
+  // rebindable action, so it is one keystroke away and appears in Settings →
+  // Shortcuts. `run` covers every call a mounted panel does not handle.
+  client.addAction({
+    id: "search-for-agent",
+    title: "Search the web for this agent's task",
+    icon: "Search",
+    context: "agent",
+    run: openAgentSearch,
+  });
+  client.addKeybinding({ action: "search-for-agent", combo: "Mod+Shift+B" });
 
   client.addCommandCenterItem({
     id: "repair-search-tools",

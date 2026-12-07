@@ -1,8 +1,25 @@
 # Compatibility — remote-control
 
-Current: plugin **1.4.5**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.20.0`
+Current: plugin **1.5.0**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.20.0`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.20.0).
-Verified against **Paseo 0.20.0 (2026-12-07)** — **compatible as-is**, no source change.
+Verified against **Paseo 0.20.0 (2026-12-07)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.5.0 — the recorded improvements (2026-12-07)
+
+Minor release (1.4.5 → 1.5.0, second digit +1: new functionality). No RPC name, console route,
+store shape or tunnel provider id changed.
+
+| Adopted | Where |
+| --- | --- |
+| `terminateProcess` (`@getpaseo/plugin/server`) | the Windows kill path in `server/sessions.ts`; POSIX keeps the process-group signal |
+| `params` + `identity` + `tab.setTitle` | the connection panel, keyed by `connection` |
+| `minWidth` | `360` on the panel, `340` on the agent panel |
+| `PluginWorkspacePanelProps.openScreen` | the **Console screen** button |
+| `addAction` ×2 + `addKeybinding` | `open-console` (`Mod+Shift+M`) and `lock-vault` |
+
+**`terminateProcessWith` is not usable from a plugin.** The 0.20.0 declarations describe it in
+`server/process.d.ts`, but `@getpaseo/plugin/server` exports only `terminateProcess`; the widening
+variant is package-internal. The exported helper is what the Windows branch uses.
 
 ## Plugin 1.4.5 — Paseo 0.20.0 pass (2026-12-07)
 

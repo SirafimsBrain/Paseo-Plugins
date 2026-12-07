@@ -9,15 +9,21 @@ import { RemoteControlWorkspaceBadge } from "./client/workspace-badge";
 import { RemoteControlComposerItem } from "./client/composer-item";
 import { RemoteControlNewWorkspaceItem } from "./client/new-workspace-item";
 import { state, vaultLock } from "./shared/rpc";
+import { REMOTE_PANEL_ID, remotePanelIdentity, remotePanelParams } from "./shared/panel-params";
 
 export default function contribute(client: PluginClientContext): () => void {
   // Right sidebar (explorer location): connection list with launch actions
   // (ssh → terminal tab, rdp/vnc → external window) + console access.
   client.addWorkspacePanel({
-    id: "remote-control",
+    id: REMOTE_PANEL_ID,
     title: "Remote Control",
     icon: "Terminal",
     locations: ["explorer"],
+    // 1.5.0 (Paseo 0.20.0): a connection can hold a tab of its own, named after
+    // itself, so two machines' sessions can be watched side by side.
+    params: remotePanelParams,
+    identity: remotePanelIdentity,
+    minWidth: 360,
     Component: RemoteControlPanel,
   });
 
@@ -29,6 +35,7 @@ export default function contribute(client: PluginClientContext): () => void {
     id: "remote-control-agent",
     title: "Remote Control",
     icon: "Terminal",
+    minWidth: 340,
     Component: RemoteControlAgentPanel,
   });
 
@@ -122,6 +129,28 @@ export default function contribute(client: PluginClientContext): () => void {
     keywords: ["remote", "vault", "lock", "secret"],
     context: "global",
     async onSelect({ rpc }) {
+      await rpc(vaultLock, {});
+    },
+  });
+
+  // Paseo 0.20 actions and keybindings (1.5.0): the console and the vault lock as
+  // rebindable actions instead of Command Center rows only.
+  client.addAction({
+    id: "open-console",
+    title: "Open remote-control console",
+    icon: "Globe",
+    context: "global",
+    run({ openScreen }) {
+      openScreen({ screenId: SCREEN_ID });
+    },
+  });
+  client.addKeybinding({ action: "open-console", combo: "Mod+Shift+M" });
+  client.addAction({
+    id: "lock-vault",
+    title: "Lock remote-control vault",
+    icon: "Lock",
+    context: "global",
+    async run({ rpc }) {
       await rpc(vaultLock, {});
     },
   });

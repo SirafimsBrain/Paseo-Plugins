@@ -20,6 +20,7 @@ export function RemoteControlAgentPanel(props: PluginAgentPanelProps) {
       workspaceId={props.workspaceId}
       navigation={props.navigation}
       tab={props.tab}
+      openScreen={props.openScreen}
       scope="agent"
     />
   );

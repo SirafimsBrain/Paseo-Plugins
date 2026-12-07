@@ -71,6 +71,16 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
 - Verified against Paseo 0.19.0 (2026-12-03), SDK `@getpaseo/plugin ^0.19.0`;
   `npm run typecheck` and `npm test` (13 tests) pass.
 
+## Version 0.2.0 — one tab per host (2026-12-07)
+
+The panel now declares `params: { host }`, an identity (`params.host ?? "all"`) and
+`minWidth: 460`. A **Open in its own tab** action on any row opens that host's row as a
+tab of its own beside the current one, and the tab is named after the host — so two
+machines' registrations can be compared without scrolling one long list. The named host's
+row moves to the top with an accent border; the tree is never filtered, because the panel's
+question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
+implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
+
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.

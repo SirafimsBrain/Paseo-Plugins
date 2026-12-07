@@ -1,8 +1,24 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.10.11**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
+Current: plugin **0.11.0**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
 `@getpaseo/plugin ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.11.0 — the action, the width, and the CLI wording (2026-12-07)
+
+Minor release (0.10.11 → 0.11.0, second digit +1: new functionality). No API change, no new
+requirement; `requirements.app` stays `>=0.20.0` because the panel `params` schema below is still
+the newest API in use.
+
+| Adopted in 0.11.0 | Where |
+| --- | --- |
+| `client.addAction` (context `agent`) | `index.client.tsx` — *Search the web for this agent's task*, `run` = the same beside-open the Command Center item uses |
+| `client.addKeybinding` | `Mod+Shift+B`, rebindable in Settings → Shortcuts |
+| `minWidth` on a panel | `380` on the agent panel |
+
+The Claude Code requirement is documented as a **capability**, not a version: the plugin reads no
+CLI version and depends on no Claude Code release. Paseo 0.20.0's stdin MCP transport is enforced
+by the host when it opens the agent, so a minimum written here would be a constant nothing checks.
 
 ## Plugin 0.10.11 — Paseo 0.20.0 compatibility pass (2026-12-07)
 

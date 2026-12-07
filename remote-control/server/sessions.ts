@@ -14,13 +14,16 @@
 //   `exited` with an unknown code (the explicit exit handler is the normal
 //   path; this is only a safety net) and keeps the newest finished rows;
 // - `kill` sends SIGTERM to the process group (the window is the child of a
-//   detached launch) and removes the run dir; for a finished row it only
+//   detached launch) through the host's `terminateProcessWith` — which is a
+//   tree kill on Windows — and removes the run dir; for a finished row it only
 //   dismisses it from the list;
 // - `dispose` removes run dirs on plugin reload but leaves windows alone,
 //   exactly as terminals survive a plugin reload.
 
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
+import { terminateProcess } from "@getpaseo/plugin/server";
+import type { ChildProcess } from "node:child_process";
 
 export type ExternalSessionProtocol = "rdp" | "vnc";
 
@@ -60,6 +63,11 @@ export interface RegisterExternalSessionInput {
   runDir?: string | null;
   /** Workspace the window was opened from, when the launcher knows it. */
   workspaceId?: string | null;
+  /**
+   * The spawned handle, when the launcher still has it (1.5.0). Its only use is
+   * the Windows tree kill in `terminateProcess`; the POSIX path needs the pid.
+   */
+  child?: ChildProcess;
 }
 
 export interface ExternalSessionRegistryOptions {
@@ -69,7 +77,7 @@ export interface ExternalSessionRegistryOptions {
   /** Liveness probe, injectable for tests. */
   isAlive?: (pid: number) => boolean;
   /** Signal delivery, injectable for tests. */
-  signal?: (pid: number, signal: NodeJS.Signals) => void;
+  signal?: (pid: number, signal: NodeJS.Signals, child?: ChildProcess) => void;
   /** Removes a run directory, injectable for tests. */
   cleanup?: (runDir: string) => void;
   /** Finished rows kept for the Sessions view (default 20). */
@@ -78,6 +86,8 @@ export interface ExternalSessionRegistryOptions {
 
 interface StoredSession extends ExternalSessionInfo {
   runDir: string | null;
+  /** Spawn handle, for the Windows tree kill; never serialized. */
+  child?: ChildProcess;
 }
 
 function pidIsAlive(pid: number): boolean {
@@ -95,14 +105,43 @@ function pidIsAlive(pid: number): boolean {
  * A viewer may spawn helpers (Remmina, for example); the negative pid reaches
  * them too.
  */
-function signalProcess(pid: number, signal: NodeJS.Signals): void {
+function signalGroup(pid: number, signal: NodeJS.Signals | number): void {
   try {
-    process.kill(-pid, signal);
+    process.kill(-pid, signal as NodeJS.Signals);
     return;
   } catch {
     // not a group leader (or already gone) — fall through to the pid
   }
-  process.kill(pid, signal);
+  process.kill(pid, signal as NodeJS.Signals);
+}
+
+/**
+ * Stops a window (1.5.0, Paseo 0.20.0's `server/process`).
+ *
+ * On POSIX the hand-written signal is still the right one: the viewer is a
+ * detached process-group leader, so the negative pid reaches the helpers it
+ * spawned (Remmina, for example), which `child.kill()` would miss.
+ *
+ * On Windows it is the host helper instead: there the viewer starts behind a
+ * command-script launcher, and signalling the launcher's pid left the actual
+ * window open — the row stayed `running` while nothing was killed.
+ * `terminateProcess` is the SDK's Windows tree kill (`taskkill /T /F`) and
+ * falls back to `child.kill()` elsewhere, which is why it is only used for
+ * the platform it exists for. Deliberately fire-and-forget: `kill()` answers a
+ * synchronous RPC, and the Windows path spawns a process.
+ */
+function terminateSessionProcess(
+  pid: number,
+  signal: NodeJS.Signals,
+  child?: ChildProcess,
+): void {
+  if (process.platform === "win32" && child !== undefined) {
+    void terminateProcess(child, signal).catch(() => {
+      // Best effort: a window that already closed needs no report.
+    });
+    return;
+  }
+  signalGroup(pid, signal);
 }
 
 function removeRunDir(runDir: string): void {
@@ -117,7 +156,7 @@ export class ExternalSessionRegistry {
   private readonly sessions = new Map<string, StoredSession>();
   private readonly now: () => number;
   private readonly isAlive: (pid: number) => boolean;
-  private readonly signal: (pid: number, signal: NodeJS.Signals) => void;
+  private readonly signal: (pid: number, signal: NodeJS.Signals, child?: ChildProcess) => void;
   private readonly cleanup: (runDir: string) => void;
   private readonly maxExited: number;
   private notifying = false;
@@ -132,7 +171,7 @@ export class ExternalSessionRegistry {
   constructor(options: ExternalSessionRegistryOptions = {}) {
     this.now = options.now ?? (() => Date.now());
     this.isAlive = options.isAlive ?? pidIsAlive;
-    this.signal = options.signal ?? signalProcess;
+    this.signal = options.signal ?? terminateSessionProcess;
     this.cleanup = options.cleanup ?? removeRunDir;
     this.maxExited = options.maxExited ?? 20;
     this.onChange = options.onChange ?? null;
@@ -166,7 +205,11 @@ export class ExternalSessionRegistry {
       signal: null,
       exitedAt: null,
     };
-    this.sessions.set(info.id, { ...info, runDir: input.runDir ?? null });
+    this.sessions.set(info.id, {
+      ...info,
+      runDir: input.runDir ?? null,
+      ...(input.child ? { child: input.child } : {}),
+    });
     this.notify();
     return info;
   }
@@ -195,6 +238,7 @@ export class ExternalSessionRegistry {
       this.cleanup(session.runDir);
       session.runDir = null;
     }
+    session.child = undefined;
   }
 
   /** Keeps the finished rows bounded (oldest exited first). */
@@ -237,7 +281,8 @@ export class ExternalSessionRegistry {
       this.capExited();
       this.notify();
     }
-    const { runDir: _runDir, ...info } = session;
+    // Neither the handle nor the run dir is part of what the console sees.
+    const { runDir: _runDir, child: _child, ...info } = session;
     return info;
   }
 
@@ -250,7 +295,7 @@ export class ExternalSessionRegistry {
     if (!session) return false;
     if (session.state === "running") {
       try {
-        this.signal(session.pid, "SIGTERM");
+        this.signal(session.pid, "SIGTERM", session.child);
       } catch {
         // Already gone: still clean up and report success, the goal is reached.
       }

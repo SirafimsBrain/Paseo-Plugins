@@ -16,6 +16,11 @@ import { DEFAULT_SETTINGS, sessionManagerSettings } from "../shared/settings";
 import { formatBytes, isOldEnough, needsForce } from "../shared/session-summary";
 import { ageLabel, errorMessage, sessionKey, sortSessions } from "./present";
 import {
+  SESSIONS_PANEL_ID,
+  sessionsPanelTitle,
+  type SessionsPanelParams,
+} from "../shared/panel-params";
+import {
   clearSessionManagerIntent,
   getSessionManagerIntent,
   subscribeSessionManagerIntent,
@@ -115,7 +120,8 @@ export function SessionManagerPanel({
   navigation,
   tab,
   workspaceId,
-}: PluginWorkspacePanelProps) {
+  params,
+}: PluginWorkspacePanelProps<SessionsPanelParams>) {
   const listRpc = useRpc(listSessions);
   const deleteBatchRpc = useRpc(deleteSessions);
   const exportRpc = useRpc(exportSession);
@@ -186,6 +192,11 @@ export function SessionManagerPanel({
     setFilterState({ ...filterState, ageDays: next });
   const setArchivedOnly = (next: boolean): void =>
     setFilterState({ ...filterState, archivedOnly: next });
+  // 0.10.0 (Paseo 0.20.0): a `provider` param opens this list as that provider's
+  // own tab. The param is a retargeting hint, not a lock — the chips still move
+  // the filter, and a second open for the same provider updates this tab.
+  const paramProvider = params.provider ?? null;
+  const { setTitle } = tab;
   const [oldestFirst, setOldestFirst] = useState<boolean>(DEFAULT_SETTINGS.sortOldestFirst);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState<SessionTarget[] | null>(null);
@@ -271,6 +282,42 @@ export function SessionManagerPanel({
     setSelected(rows.map(sessionKey));
   }, [rows]);
 
+  const labelOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const status of providerStatuses) map.set(status.id, status.label);
+    return map;
+  }, [providerStatuses]);
+
+  // The tab is named after its provider once the listing names it; without a
+  // provider the static panel title is restored. `setTitle` never changes the
+  // tab's identity, so the effect does not restart on a title write.
+  useEffect(() => {
+    if (paramProvider === null) {
+      setTitle(null);
+      return;
+    }
+    setTitle(sessionsPanelTitle(labelOf.get(paramProvider), paramProvider));
+  }, [paramProvider, labelOf, setTitle]);
+
+  useEffect(() => {
+    if (paramProvider === null) return;
+    setFilterState({ ...filterState, providerFilter: paramProvider });
+    // A param change is the trigger; the persisted filter is read, not watched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramProvider]);
+
+  /** Opens one provider's cleanup list beside this tab, as a tab of its own. */
+  const openProviderTab = (provider: string) => {
+    try {
+      workspaceLayout.open(
+        { panelId: SESSIONS_PANEL_ID, params: { provider } },
+        { placement: { type: "beside" } },
+      );
+    } catch {
+      toast.error("This workspace cannot open another tab right now");
+    }
+  };
+
   const counts = useMemo(() => {
     const map = new Map<string, number>();
     for (const session of sessions) {
@@ -278,12 +325,6 @@ export function SessionManagerPanel({
     }
     return map;
   }, [sessions]);
-
-  const labelOf = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const status of providerStatuses) map.set(status.id, status.label);
-    return map;
-  }, [providerStatuses]);
 
   const statusOf = useMemo(() => {
     const map = new Map<string, (typeof providerStatuses)[number]>();
@@ -914,8 +955,8 @@ export function SessionManagerPanel({
                 <Text style={styles.muted} numberOfLines={2}>
                   {store.label}: {store.count} session(s) · {store.size}
                 </Text>
-                {store.compactable ? (
-                  <View style={styles.actions}>
+                <View style={styles.actions}>
+                  {store.compactable ? (
                     <Pressable
                       accessibilityRole="button"
                       disabled={compactMutation.isPending}
@@ -927,8 +968,16 @@ export function SessionManagerPanel({
                           : "Compact database (VACUUM)"}
                       </Text>
                     </Pressable>
-                  </View>
-                ) : null}
+                  ) : null}
+                  {providerFilter !== store.id ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => openProviderTab(store.id)}
+                    >
+                      <Text style={styles.muted}>Open in its own tab</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             ))}
             <Text style={[styles.muted, { marginTop: 8 }]}>

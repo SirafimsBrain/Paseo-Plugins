@@ -8,7 +8,7 @@
 // by `vncpasswd -f`, with `VNC_PASSWORD`/`VNC_USERNAME` in the child
 // environment as the version-dependent fallback.
 
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Connection } from "../../shared/connections";
@@ -123,7 +123,7 @@ function spawnWindow(
   plan: SpawnPlan,
   log: (message: string) => void,
   onExit?: (exit: WindowExit) => void,
-): number {
+): { pid: number; child: ChildProcess } {
   const short = path.basename(plan.binary);
   const child = spawn(plan.binary, plan.args, {
     detached: true,
@@ -150,7 +150,7 @@ function spawnWindow(
   if (child.pid === undefined) {
     throw new Error(`failed to spawn ${short}`);
   }
-  return child.pid;
+  return { pid: child.pid, child };
 }
 
 /**
@@ -169,14 +169,19 @@ function spawnTracked(
     sessionId: null,
     pending: null,
   };
-  const pid = spawnWindow(plan, log, (exit) => {
+  const spawned = spawnWindow(plan, log, (exit) => {
     if (state.sessionId === null) {
       state.pending = exit;
       return;
     }
     sessions?.markExited(state.sessionId, { code: exit.code, signal: exit.signal });
   });
-  const session = sessions ? sessions.register(register(pid)) : null;
+  const pid = spawned.pid;
+  // The handle is kept for the Windows tree kill (`terminateProcess`); a pid
+  // alone is not enough there (1.5.0).
+  const session = sessions
+    ? sessions.register({ ...register(pid), child: spawned.child })
+    : null;
   state.sessionId = session?.id ?? null;
   if (session && state.pending !== null) {
     sessions?.markExited(session.id, { code: state.pending.code, signal: state.pending.signal });

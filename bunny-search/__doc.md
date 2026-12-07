@@ -1852,10 +1852,49 @@ panel twice in a real app — the case the fix is about — was not observed on 
 
 ### 28.4 Recorded, not coded
 
-* **Claude Code ≥ 2.1.326** is now required for any Claude agent with MCP servers (0.20.0 breaking
-  change: credentials move from launch arguments to stdin). Every Claude agent this plugin augments
-  carries one, so an older CLI turns the session open into a host error. The plugin cannot upgrade a
-  user's CLI; the fix belongs to the user or the provider.
+* **Claude Code must speak 0.20.0's stdin MCP transport** (the breaking change: credentials moved
+  from launch arguments to stdin). Every Claude agent this plugin augments carries an MCP server, so
+  a CLI older than that turns the session open into a host error. The plugin pins no release and
+  reads no version: the host owns the gate, and the upgrade belongs to the user or the provider.
 * A keybinding for the side-panel search (`addAction` + `addKeybinding`) is the natural next step now
   that 0.20 ships it.
 * `minWidth` on the agent panel would keep the result list readable in the Explorer.
+
+## 29. Plugin 0.11.0 — the action, the panel width, and the CLI requirement (2026-12-07)
+
+Second minor of the 0.20.0 work (second digit +1: new functionality). Two surfaces from
+§28.4, plus the wording change the release's breaking change asked for.
+
+### 29.1 One action, two entrances
+
+`client.addAction({ id: "search-for-agent", context: "agent", run })` with
+`client.addKeybinding({ action: "search-for-agent", combo: "Mod+Shift+B" })` — the default the
+user can rebind in **Settings → Shortcuts**. The Command Center item keeps its row (and now
+appears as that action's entry) and both call the same `openAgentSearch(context)`: place the
+agent panel `beside`, seed it with the agent's title, fall back to the screen when the layout
+throws. The fallback is the reason the function exists — duplicating it in an action is how the
+two paths would end up disagreeing about where the results appear.
+
+`run` is required for the action to work outside a mounted panel: nothing in this plugin
+registers an action handler, so the contribution's own `run` is the only path.
+
+### 29.2 Panel width
+
+The agent panel declares `minWidth: 380`. The panel is a search field plus wrapped result lines;
+in the Explorer's narrower column the lines broke to one or two words per row. The host caps the
+value so the main workspace keeps its own minimum, and ignores it on compact/mobile overlays.
+
+### 29.3 The Claude Code requirement: capacity, not a number
+
+The plugin depends on no Claude Code version. Paseo 0.20.0's breaking change is that MCP
+credentials travel over stdin, so a Claude Code build that predates that transport is refused by
+the **host**, not by this plugin, and there is nothing here to upgrade or gate on. The
+requirement is documented as the capability (*a build that reads MCP configuration over stdin,
+as Paseo 0.20.0 does*), because a hard-coded minimum in a plugin that never reads the CLI's
+version would be a constant nobody verifies.
+
+### 29.4 Verification
+
+`npm run bundle` exit 0 with `SERVER_VERSION = "0.11.0"`; `npm run typecheck` exit 0;
+`npm test` 16 files / 205 tests pass. Not verified live: no daemon reload, so the keybinding
+was not pressed and the panel width was not seen on screen.

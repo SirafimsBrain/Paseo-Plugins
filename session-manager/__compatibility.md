@@ -1,8 +1,22 @@
 # Compatibility — session-manager
 
-Current: plugin **0.9.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.20.0`.
+Current: plugin **0.10.0**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.20.0`.
 Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, **no deprecated API in use**
 and nothing newly deprecated, with one 0.20.0 UI regression fixed.
+
+## Plugin 0.10.0 — per-provider tabs, actions and keybindings (2026-12-07)
+
+Minor release (0.9.4 → 0.10.0, second digit +1: new functionality). `requirements.paseo` stays
+`>=0.19.0`: the layout API is 0.19.0's, and the 0.20.0 panel surface is client-side.
+
+| Adopted | Where |
+| --- | --- |
+| `params` schema + `identity` + `tab.setTitle` | the **workspace** panel, keyed by `provider` — the agent panel has no caller that could supply one |
+| `minWidth` | `480` on the workspace list, `380` on the agent panel |
+| `addAction` ×2 + `addKeybinding` | *Open agent sessions* (`Mod+Shift+S`) and *Select agent sessions older than 30 days*, both `workspace` |
+
+Every action defines `run`: this plugin mounts no `useActionHandler`, so the contribution is the
+only path. The panel's *Open in its own tab* action is what supplies `params.provider`.
 
 ## Plugin 0.9.4 — Paseo 0.20.0 pass (2026-12-07)
 

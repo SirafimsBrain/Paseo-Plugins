@@ -6,6 +6,24 @@
 | ----- | ---- | --- | ------ |
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
+| 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — per-host tabs (0.2.0): typecheck and 17 tests pass |
+
+## Plugin 0.2.0 — panel params, one tab per host (2026-12-07)
+
+Minor release (0.1.1 → 0.2.0, second digit +1: new functionality). Three 0.20.0 panel surfaces are
+now used; `requirements` stay `{ "paseo": ">=0.19.0", "app": ">=0.19.0" }` because the panel API
+these use is 0.20.0's client side only and the plugin's own floor is still the workspace panel.
+
+| Adopted | Where |
+| --- | --- |
+| `params` schema + `identity` | `shared/panel.ts`; one tab per `serverId`, one for the whole registry |
+| `tab.setTitle` | a host tab is named after its host once the registry answers |
+| `minWidth: 460` | the four-column table in the Explorer |
+| `useWorkspaceLayout(workspaceId)` | *Open in its own tab* on a row, which is the caller that supplies `params.host` |
+
+`PluginWorkspacePanelProps.openScreen` (the fourth recorded item) is **not** adopted: it opens a
+plugin screen, and **Settings → Hosts** is host UI rather than a plugin screen. This plugin
+registers no screen, so there is nothing for an id to point at.
 
 ## Plugin 0.1.1 — Paseo 0.20.0 pass (2026-12-07)
 

@@ -122,6 +122,16 @@ installation. Updates: `paseo plugin update session-manager`.
   provider adapter, so a run never touches the real home stores and never spawns
   a vendor CLI.
 
+## Version 0.10.0 — per-provider tabs and actions (2026-12-07)
+
+The panel takes a `provider` param: every store in the *Stores* list now carries **Open in
+its own tab**, which opens the list filtered to that provider beside the current tab — named
+`Sessions · <provider>` and reused on a second open instead of piling up copies. The param
+seeds the persisted filter, and the chips still change it. `minWidth: 480` keeps the filter
+row and the batch summary readable in the Explorer (`380` on the per-agent panel), and two
+rebindable actions mirror the menu entries: *Open agent sessions* (`Mod+Shift+S`) and
+*Select agent sessions older than 30 days*.
+
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, `requirements.paseo >=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible, no API migration, and **0.9.4 fixes one 0.20.0 UI regression**: 0.20.0 draws plugin popovers on a raw bounded canvas and leaves scrolling, padding and pinned footers to the plugin, so the sidebar footer's summary popover — a provider list that grows with every detected CLI — is now scrolled inside its own `ScrollView` with the header and the actions kept outside it, instead of being clipped with no way down. 0.20.0 deprecates nothing new and the `openPanel` → `workspaceLayout.open` move already shipped in 0.9.3. Earlier, at 0.19.0 (2026-12-03), the plugin was compatible after **one deprecation migration**: Paseo 0.19.0 deprecated `openPanel` (removal after 2027-05-01) in favour of the workspace layout API, so `/sessions` and the four Command Center items now open the panel through `workspaceLayout.open({ panelId })`. The layout handle does not exist in an earlier SDK, so the floor moved with the API from `>=0.15.0` to `>=0.19.0` — the first time this plugin's floor follows a client API. Earlier evidence remains valid: the 0.16.0 → 0.17.1 SDK diff is additive only, and `agent.turn.after.timeline` (removed in 0.16.0) was never used here. The floor stays `>=0.15.0`: the per-agent panel (`addAgentPanel`) and `/sessions` (`addSlashCommand`) exist from 0.15.0, and the only 0.17-only field (`focusHost`) is gated at runtime on `navigation.supportsFocusHost`. Current plugin version: **0.8.3** (0.8.3: Paseo 0.19.0 compatibility pass and the `openPanel` migration; 0.8.2: Paseo 0.18.1 verification; 0.8.1: Pi provider; 0.7.1: per-agent panel, `/sessions`, agent link via `focusHost`; 0.6.1: Paseo 0.17.1 verification; SQLite compaction since 0.6.0; sidebar status row since 0.5.0; Kimi Code provider since 0.4.0).

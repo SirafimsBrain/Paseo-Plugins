@@ -1568,3 +1568,43 @@ scroll region was reviewed against the release note and the styles, not observed
   provider's sessions" as a tab named after it.
 * `minWidth` for the `explorer` location.
 * Actions + keybindings for `/sessions` and the two cleanup items.
+
+## 30. Plugin 0.10.0 — per-provider tabs and actions (2026-12-07)
+
+Second minor of the 0.20.0 work: all three recommendations of §29.4, implemented where the data
+allows. No RPC name, settings key or SQLite shape changed; `requirements.paseo` stays `>=0.19.0`.
+
+### 30.1 The provider params landed on the workspace panel
+
+§29.4 proposed `params: { provider }` on the **agent** panel. Nothing can supply that field: an
+agent panel is opened by the host for an agent, and the plugin has no per-agent provider picker to
+run before the open — a schema no caller can fill is a contract with no instance. The same idea has
+a real caller on the workspace panel, so it landed there instead:
+
+```ts
+sessionsPanelParams = z.object({ provider: z.string().min(1).max(64).optional() });
+sessionsPanelIdentity = (params) => params.provider ?? "all";
+```
+
+Each detected store in the *Stores* list carries **Open in its own tab**, which calls
+`workspaceLayout.open({ panelId, params: { provider } }, { placement: { type: "beside" } })`. The
+tab is named with `tab.setTitle(sessionsPanelTitle(label, provider))`, the param seeds the persisted
+provider filter on arrival, and a second open for the same provider retargets that tab rather than
+adding a copy. The filter is a hint, not a lock: the chips still move it, and the persisted filter
+in `tab.state` is untouched until the param says otherwise.
+
+`minWidth: 480` on the workspace list (the filter chips and the batch summary need the room) and
+`380` on the agent panel.
+
+### 30.2 Actions and keybindings
+
+`open-sessions` (`workspace`, `Mod+Shift+S`) and `cleanup-old-sessions` (`workspace`, no default
+key) reuse `openSessionsPanel` and the intent store, so an action, `/sessions`, a Command Center row
+and the status popover all drive one path. `run` is defined on both: the plugin mounts no action
+handler.
+
+### 30.3 Verification
+
+`npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 18 files / 135 tests pass (17 / 130
+before; `tests/panel-params.test.ts` pins the schema, identity and title). Not verified live: no
+0.20.0 app was opened, so the per-provider tab and the keybinding rest on the types and the styles.

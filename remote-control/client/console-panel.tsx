@@ -11,6 +11,8 @@ import { openExternalUrl } from "@getpaseo/plugin/client";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { z } from "zod";
 import { openConsoleUrl } from "./open-console";
+import { REMOTE_PANEL_ID, remotePanelTitle, type RemotePanelParams } from "../shared/panel-params";
+import { SCREEN_ID } from "./console-screen";
 import { SessionList } from "./session-list";
 import {
   connectionTarget,
@@ -37,8 +39,13 @@ import {
 export type RemoteControlPanelScope = "workspace" | "agent";
 
 export interface RemoteControlPanelProps
-  extends Pick<PluginWorkspacePanelProps, "theme" | "workspaceId" | "navigation" | "tab"> {
+  extends Pick<
+    PluginWorkspacePanelProps,
+    "theme" | "workspaceId" | "navigation" | "tab" | "openScreen"
+  > {
   scope?: RemoteControlPanelScope;
+  /** Caller-sent focus hint (1.5.0); the agent panel has no connection to name. */
+  params?: Readonly<RemotePanelParams>;
 }
 
 /**
@@ -60,6 +67,8 @@ export function RemoteControlPanel({
   workspaceId,
   navigation,
   tab,
+  openScreen,
+  params,
   scope = "workspace",
 }: RemoteControlPanelProps) {
   const projectRootPath = useWorkspace(workspaceId, (workspace) => workspace.projectRootPath);
@@ -90,6 +99,33 @@ export function RemoteControlPanel({
     panelViewSchema,
     DEFAULT_PANEL_VIEW,
   );
+
+  // 1.5.0 (Paseo 0.20.0): `params.connection` focuses one saved connection and
+  // names the tab after it. The tree stays whole; the row is highlighted and
+  // moved to the top, so the tab opens on what it was opened for.
+  const focusedId = params?.connection ?? null;
+  const focusedConnection =
+    focusedId === null ? null : (connections.find((row) => row.id === focusedId) ?? null);
+  const { setTitle } = tab;
+  useEffect(() => {
+    if (focusedId === null) {
+      setTitle(null);
+      return;
+    }
+    setTitle(remotePanelTitle(focusedConnection?.name, focusedId));
+  }, [focusedId, focusedConnection?.name, setTitle]);
+
+  /** Opens one connection as a tab of its own beside this one. */
+  const openConnectionTab = (connectionId: string) => {
+    try {
+      layout.open(
+        { panelId: REMOTE_PANEL_ID, params: { connection: connectionId } },
+        { placement: { type: "beside" } },
+      );
+    } catch {
+      setError("This workspace cannot open another tab right now");
+    }
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -235,7 +271,15 @@ export function RemoteControlPanel({
         : "locked";
 
   const renderConnectionRow = (connection: ConnectionRow) => (
-    <View key={connection.id} style={styles.row}>
+    <View
+      key={connection.id}
+      style={[
+        styles.row,
+        connection.id === focusedId
+          ? { borderLeftWidth: 2, borderLeftColor: accent, paddingLeft: 4 }
+          : null,
+      ]}
+    >
       <View style={styles.rowInfo}>
         <Text style={{ color: fg, fontSize: 12 }} numberOfLines={1}>
           {connection.name}
@@ -258,6 +302,14 @@ export function RemoteControlPanel({
           {connection.protocol === "ssh" ? "Open in tab" : "Open window"}
         </Text>
       </Pressable>
+      {focusedId !== connection.id ? (
+        <Pressable
+          onPress={() => openConnectionTab(connection.id)}
+          style={[styles.button, styles.launchButton, { borderColor: theme.colors.border }]}
+        >
+          <Text style={{ color: muted, fontSize: 11 }}>Focus tab</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -283,6 +335,14 @@ export function RemoteControlPanel({
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable onPress={open} style={[styles.button, { borderColor: accent }]}>
           <Text style={{ color: accent, fontSize: 12 }}>Open console</Text>
+        </Pressable>
+        {/* 1.5.0: the console's own screen, in-app, for a client that cannot
+            open a browser tab (Paseo 0.20 exposes `openScreen` to panels). */}
+        <Pressable
+          onPress={() => openScreen?.({ screenId: SCREEN_ID })}
+          style={[styles.button, { borderColor: theme.colors.border }]}
+        >
+          <Text style={{ color: muted, fontSize: 12 }}>Console screen</Text>
         </Pressable>
         <Pressable
           onPress={() => void exportToFile()}

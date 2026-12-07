@@ -6,9 +6,14 @@ import { SessionManagerSettingsScreen } from "./client/settings-screen";
 import { setSessionManagerIntent } from "./client/intent";
 import { SessionManagerSidebarItem } from "./client/sidebar-item";
 import { refreshSession } from "./shared/session-manager";
+import {
+  SESSIONS_PANEL_ID,
+  sessionsPanelIdentity,
+  sessionsPanelParams,
+} from "./shared/panel-params";
 
 const SETTINGS_SCREEN_ID = "session-manager-settings";
-const PANEL_ID = "session-manager";
+const PANEL_ID = SESSIONS_PANEL_ID;
 
 /**
  * Opens the sessions panel through the workspace layout (Paseo 0.19.0).
@@ -30,6 +35,12 @@ export default function contribute(client: PluginClientContext) {
     title: "Agent Sessions",
     icon: "Database",
     locations: ["workspace", "explorer"],
+    // 0.10.0 (Paseo 0.20.0): one cleanup list per provider. The params filter
+    // the list, the identity keeps the tabs apart, and the panel names its tab
+    // after the provider instead of showing "Agent Sessions" three times.
+    params: sessionsPanelParams,
+    identity: sessionsPanelIdentity,
+    minWidth: 520,
     Component: SessionManagerPanel,
   });
   // 0.7.0: the same listing, scoped to one agent. `params.agentId` is the only
@@ -38,6 +49,7 @@ export default function contribute(client: PluginClientContext) {
     id: "session-manager-agent",
     title: "Agent sessions",
     icon: "Database",
+    minWidth: 380,
     Component: AgentSessionsPanel,
   });
   // 0.7.0: `/sessions [old [days]] | archived | settings` — the chat-side entry
@@ -122,6 +134,29 @@ export default function contribute(client: PluginClientContext) {
         throw new Error(result.error ?? "Could not reopen the agent session.");
       }
       setSessionManagerIntent({ refresh: true });
+      openSessionsPanel(workspaceLayout);
+    },
+  });
+  // Paseo 0.20 actions and keybindings (0.10.0): `/sessions` and the two cleanup
+  // entries as rebindable actions, so they appear in Settings → Shortcuts and can
+  // be run without typing a slash command.
+  client.addAction({
+    id: "open-sessions",
+    title: "Open agent sessions",
+    icon: "Database",
+    context: "workspace",
+    run({ workspaceLayout }) {
+      openSessionsPanel(workspaceLayout);
+    },
+  });
+  client.addKeybinding({ action: "open-sessions", combo: "Mod+Shift+S" });
+  client.addAction({
+    id: "cleanup-old-sessions",
+    title: "Select agent sessions older than 30 days",
+    icon: "Database",
+    context: "workspace",
+    run({ workspaceLayout }) {
+      setSessionManagerIntent({ ageDays: 30, selectShown: true });
       openSessionsPanel(workspaceLayout);
     },
   });

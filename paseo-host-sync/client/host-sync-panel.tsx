@@ -1,8 +1,8 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { useHosts, usePaseo } from "@getpaseo/plugin/client";
+import { useHosts, usePaseo, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { ScrollView, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { scaledFont, type HostTypography } from "../shared/host-fonts";
 import {
@@ -18,6 +18,11 @@ import {
   type SyncRow,
 } from "../shared/host-sync";
 import { useHostTypography } from "./use-host-typography";
+import {
+  HOST_SYNC_PANEL_ID,
+  hostSyncPanelTitle,
+  type HostSyncPanelParams,
+} from "../shared/panel";
 
 /**
  * The subset of the daemon's host summary this panel reads. Declared
@@ -58,8 +63,18 @@ function errorMessage(error: unknown, fallback: string): string {
 
 type ButtonTone = "primary" | "neutral" | "danger";
 
-export function HostSyncPanel({ theme, host, layout }: PluginWorkspacePanelProps) {
+export function HostSyncPanel({
+  theme,
+  host,
+  layout,
+  params,
+  tab,
+  workspaceId,
+}: PluginWorkspacePanelProps<HostSyncPanelParams>) {
   const paseo = usePaseo();
+  // 0.2.0 (Paseo 0.20.0): a row opens its host in a tab of its own, keyed by
+  // `params.host`; the layout handle is what places it.
+  const workspaceLayout = useWorkspaceLayout(workspaceId);
   const hosts = useHosts();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -94,6 +109,43 @@ export function HostSyncPanel({ theme, host, layout }: PluginWorkspacePanelProps
     [hosts, directory.data],
   );
   const summary = useMemo(() => summarizeRows(rows), [rows]);
+
+  const focused =
+    params.host === undefined
+      ? null
+      : (rows.find(
+          (row) => row.serverId === params.host || row.daemonHost?.serverId === params.host,
+        ) ?? null);
+  /** The focused host's row first, so a host tab opens on its own row. */
+  const orderedRows = useMemo(() => {
+    if (focused === null) return rows;
+    return [focused, ...rows.filter((row) => row.key !== focused.key)];
+  }, [rows, focused]);
+
+  // A host tab is named after the host once the registry answers; the static
+  // panel title stays for the unfiltered table. `setTitle` never changes the
+  // tab's identity, so it is safe as the only dependency beside the label.
+  const { setTitle } = tab;
+  useEffect(() => {
+    if (params.host === undefined) {
+      setTitle(null);
+      return;
+    }
+    setTitle(hostSyncPanelTitle(focused?.label, params.host));
+  }, [params.host, focused?.label, setTitle]);
+
+  /** Opens one host as a tab of its own beside this one. */
+  const openHostTab = (row: SyncRow) => {
+    if (row.serverId === null) return;
+    try {
+      workspaceLayout.open(
+        { panelId: HOST_SYNC_PANEL_ID, params: { host: row.serverId } },
+        { placement: { type: "beside" } },
+      );
+    } catch {
+      toast.error("This workspace cannot open another tab right now");
+    }
+  };
 
   const register = useMutation({
     mutationFn: async (input: { connection: string; label: string }) =>
@@ -315,9 +367,17 @@ export function HostSyncPanel({ theme, host, layout }: PluginWorkspacePanelProps
     const registration = row.daemonHost;
     const isDrafting = draftKey === row.key;
     const isArmed = registration !== null && pendingRemove === registration.registrationId;
+    const isFocused =
+      row.serverId !== null && row.serverId === params.host;
 
     return (
-      <View key={row.key} style={styles.card}>
+      <View
+        key={row.key}
+        style={[
+          styles.card,
+          isFocused ? { borderColor: theme.colors.accent } : null,
+        ]}
+      >
         <View style={styles.cardHeader}>
           <Text style={styles.rowLabel}>{row.label}</Text>
           <View style={[styles.badge, { borderColor: badgeColor(row) }]}>
@@ -330,6 +390,9 @@ export function HostSyncPanel({ theme, host, layout }: PluginWorkspacePanelProps
           <View style={styles.idRow}>
             <Text style={styles.idText}>{row.serverId}</Text>
             {action("Copy id", "neutral", () => copyHostId(row.serverId as string))}
+            {row.serverId !== params.host
+              ? action("Open in its own tab", "neutral", () => openHostTab(row))
+              : null}
           </View>
         ) : (
           <Text style={styles.detail}>No server id yet — the daemon has not reached this host</Text>
@@ -434,7 +497,7 @@ export function HostSyncPanel({ theme, host, layout }: PluginWorkspacePanelProps
               No hosts yet. Add one in Paseo, then register it here so agents can reach it.
             </Text>
           ) : (
-            rows.map(renderRow)
+            orderedRows.map(renderRow)
           )}
           <Text style={styles.footer}>
             “Registered” means the host is in the daemon registry (`hosts.json`) that agent tools

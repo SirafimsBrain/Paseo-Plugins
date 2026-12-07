@@ -119,6 +119,18 @@ The UI file picker for a real `.mottybak` is exercised separately (the customer
 supplies a sample before the UI debugging pass); the decoder and mapping are
 covered by tests that seal a backup exactly the way Motty does.
 
+## Version 1.5.0 — recorded improvements (2026-12-07)
+
+- **Windows windows actually close.** The registry keeps the spawned process handle and, on
+  Windows, stops a window with the SDK's `terminateProcess` (`taskkill /T /F`); on POSIX the
+  group signal stays, because it reaches the viewer's own helpers and `child.kill()` would
+  not. `minWidth: 360` on the panel, `340` on the agent panel.
+- **A connection's own tab.** A row's **Focus tab** action opens that connection beside the
+  current panel, named `Remote · <name>`; the tree stays whole and the named row is marked.
+- **Actions and the console screen.** *Open remote-control console* has `Mod+Shift+M`, *Lock
+  remote-control vault* is an action too, and the panel gained a **Console screen** button
+  for clients that cannot open a browser tab.
+
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, `requirements.paseo >=0.16.0`, SDK `@getpaseo/plugin ^0.20.0` (which also pulls `@getpaseo/client`, `protocol` and `relay` at 0.20.0) — compatible, with **no deprecated API in use**, **no new `@deprecated` mark** in the 0.19.2 → 0.20.0 declarations, and no source change needed; **1.4.5 is the pin-and-documentation release**. Two 0.20.0 behaviour changes are worth recording for this plugin. `openExternalUrl` now enforces Paseo's unified link policy (`javascript:` / `data:` / `file:` are blocked, `http(s)` goes to the system browser): every URL this plugin opens is the console's own loopback `http://127.0.0.1:<port>` address, so nothing it opens is affected — but a future "open the RDP file" action could not use it. And `server/process.d.ts` gained `terminateProcessWith(child, signal, deps)`, the host's own cross-platform process-tree kill with escalation; the plugin still signals the detached process group itself (`process.kill(-pid)` with a pid fallback), which is correct on Linux but does not escalate to `SIGKILL` on a viewer that ignores `SIGTERM` — recorded as a candidate, not applied. Paseo 0.19.0 deprecates `openPanel` in favour of the workspace layout API, which this plugin never called (console entries use `openScreen`, SSH launches go through `paseo.terminals.create`). Its network changes were checked against the URLs it actually builds: the console binds `127.0.0.1`, inside the loopback set 0.19.0 now enforces, and no `*.localhost` URL is emitted. Earlier evidence: the 0.17.1 → 0.18.1 SDK diff is additive only (notifications, `onNotificationOpen`, `terminal.create.before` / `command.run.before`, launch wraps, a read-only `workspaceId` on `agent.create.before`), the `@getpaseo/client` declarations this plugin calls are byte-identical, and every registration, RPC handler, binary payload and `paseo.*` call it makes kept its signature. The floor stays `>=0.16.0` because the APIs it relies on (subscriptions, binary RPC payloads, sidebar views, composer items, New-workspace items, workspace metadata) all arrive in 0.16.0 and nothing newer is adopted; 1.1.1 was the release that adopted the 0.16.0 surface; 1.2.0 implemented the 0.17.1 pass's recommendations (destination rows, an agent-location panel, a remembered panel view). Version **1.3.2** (1.3.0–1.3.1 added the Motty backup import; 1.3.2 is the Paseo 0.19.0 verification patch).
