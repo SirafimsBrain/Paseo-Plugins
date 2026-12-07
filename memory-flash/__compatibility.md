@@ -1,7 +1,19 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.18.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+Current: plugin **0.19.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
 verified against **Paseo 0.20.0 (2026-12-07)**.
+
+## Plugin 0.19.0 — lock-step version with the client's workspace panel (2026-12-07)
+
+The two plugins carry one version number, so the client's 0.19.0 panel release moves this one too.
+**There is no host-side change**: the panel, its `params` schema, `identity`, `tab.setTitle`,
+`minWidth` and `workspaceLayout` handle all live in the client entry, which this plugin does not have.
+No RPC name, MCP tool name, settings key, HTTP endpoint, database schema or bundled transport changed,
+and `requirements.paseo` stays `>=0.17.0` (the API floor of what the daemon side actually calls).
+`dist/mcp-server.js` was rebuilt because it embeds `PLUGIN_VERSION`.
+
+Evidence: `npm run bundle` exit 0, `npm run typecheck` exit 0 against SDK 0.20.0, `npm test` —
+26 files / **296 tests** (unchanged: nothing behavioural moved).
 
 ## Plugin 0.18.2 — Paseo 0.20.0 compatibility pass and transport hardening (2026-12-07)
 

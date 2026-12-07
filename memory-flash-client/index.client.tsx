@@ -4,8 +4,16 @@ import type {
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { ConnectionsSurface } from "./client/connections-surface";
+import { MemoryHostsPanel } from "./client/hosts-panel";
 import { ConnectionsSettingsScreen } from "./client/settings-screen";
 import { agentReload } from "./shared/contracts";
+import {
+  HOSTS_PANEL_ID,
+  HOSTS_PANEL_MIN_WIDTH,
+  HOSTS_PANEL_TITLE,
+  hostsPanelIdentity,
+  hostsPanelParams,
+} from "./shared/panel";
 
 const SCREEN_ID = "memory-flash-client";
 
@@ -31,6 +39,19 @@ function MemoryHostsSidebarItem({
 }
 
 export default function contribute(client: PluginClientContext) {
+  // The same connection list as a workspace panel (0.19.0). A panel is what can
+  // be opened *beside* an agent; the screen below stays because the sidebar row
+  // and the global Command Center item navigate to a screen, not into a pane.
+  client.addWorkspacePanel({
+    id: HOSTS_PANEL_ID,
+    title: HOSTS_PANEL_TITLE,
+    icon: "Database",
+    minWidth: HOSTS_PANEL_MIN_WIDTH,
+    params: hostsPanelParams,
+    identity: hostsPanelIdentity,
+    Component: MemoryHostsPanel,
+  });
+
   client.addScreen({
     id: SCREEN_ID,
     title: "Memory Hosts",
@@ -60,6 +81,29 @@ export default function contribute(client: PluginClientContext) {
     context: "global",
     onSelect({ openScreen }) {
       openScreen({ screenId: SCREEN_ID });
+    },
+  });
+
+  // Opens the panel in the side pane, so the memory hosts sit next to the agent
+  // chat instead of taking over the workspace. Throwing is how a command
+  // reports a refused open: the host shows it as an error toast.
+  client.addCommandCenterItem({
+    id: "open-memory-hosts-panel",
+    title: "Open memory hosts beside this agent",
+    icon: "Database",
+    keywords: ["memory", "remote", "host", "panel", "beside", "side", "mcp"],
+    context: "agent",
+    onSelect({ workspaceLayout }) {
+      try {
+        workspaceLayout.open(
+          { panelId: HOSTS_PANEL_ID },
+          { placement: { type: "beside" } },
+        );
+      } catch (error) {
+        throw new Error(
+          `Could not open the memory hosts panel: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     },
   });
 

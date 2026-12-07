@@ -1944,3 +1944,20 @@ never ends) and two cases in `tests/http-server.test.ts` (the endpoint answers `
 rebuilt. Not verified: a live remote MCP client sending a malformed body to the running endpoint —
 the daemon on this host is 0.20.0 and the plugin is `running`, but the pathological payloads were
 exercised in-process, not over the network.
+
+## 27. 0.19.0 — version-only lock-step release (2026-12-07)
+
+The two plugins ship one version number, so memory-flash-client's 0.19.0 (the memory screen became a
+workspace panel — [client §25](../memory-flash-client/__doc.md)) moves this plugin to 0.19.0 as well.
+Nothing on the host side moved: the MCP tools, the HTTP endpoint, the RPCs, the settings, the SQLite
+schema and both transports are byte-for-byte the same code as 0.18.2, and `requirements.paseo` stays
+`>=0.17.0` — panel `params` schemas, `identity`, `tab.setTitle`, `minWidth` and `workspaceLayout` are
+client-entry surfaces, and this plugin has no client entry.
+
+The only artifact that changes is `dist/mcp-server.js`, rebuilt because it embeds `PLUGIN_VERSION`
+(now `0.19.0`, which is what the bundled server reports in `initialize`'s `serverInfo` and in
+`memory-flash.status`). `tests/version.test.ts` pins the constant to `package.json`.
+
+Verification is the full suite again, not a spot check: `npm run bundle` exit 0, `npm run typecheck`
+exit 0 against SDK 0.20.0, `npm test` 26 files / **296 tests** — the same numbers as 0.18.2, which is
+the expected result for a release with no behavioural change.

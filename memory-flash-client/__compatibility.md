@@ -1,7 +1,40 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.18.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+Current: plugin **0.19.0**, `requirements.paseo >=0.20.0`, `@getpaseo/plugin ^0.20.0`,
 verified against **Paseo 0.20.0 (2026-12-07)**.
+
+## Plugin 0.19.0 — the memory screen as a workspace panel (2026-12-07)
+
+Feature release (0.18.2 → 0.19.0), lock-step with `memory-flash` 0.19.0. `requirements.paseo` rises
+`>=0.17.0` → **`>=0.20.0`**, because this is the first release that uses API which does not exist on
+an older host: panel `params` schemas, `identity(params)`, `tab.setTitle`, `minWidth` on a workspace
+panel, and the `workspaceLayout` handle a command opens a panel through. No RPC name, settings key or
+`connections.json` field changed; the agent hooks, the probe and the connection store are untouched.
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Where the list lives | a screen only (`addScreen`) | `addScreen` **and** `addWorkspacePanel({ id: "hosts", minWidth: 320 })`, sharing one component |
+| Panel params | — | `shared/panel.ts`: `z.object({ connection: z.string().min(1).optional() })`, so `{}` is valid (the panel is offered in parameterless launchers) and only a flat non-empty string narrows it |
+| Tab coalescing | — | `identity(params) = params.connection ?? "all"`: one tab per saved host, one aggregate tab; re-opening the same host updates `params`, bumps `revision` and keeps `tab.state` |
+| Tab title | the static panel title | `tab.setTitle(hostsPanelTitle(label))` — `Memory · <host>`, resolved from the connection list, reset to `Memory Hosts` when the param is absent or the host is gone |
+| Reaching it beside an agent | the ⌘K item opened the screen | new agent-context item **"Open memory hosts beside this agent"** → `workspaceLayout.open({ panelId: "hosts" }, { placement: { type: "beside" } })`; a refused open is thrown with a readable message, so the host shows an error |
+| Focused view | the surface listed everything | `ConnectionsSurface` accepts `focusedConnectionId`; a panel tab shows that host only and says so, the screen lists everything |
+
+Why the screen stayed: the sidebar header row and the global Command Center item navigate with
+`openScreen`, and no plugin sidebar contribution can place a tab into a pane. The panel is therefore
+an addition, not a replacement — the two render the same surface, so there is one implementation to
+keep correct.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.20.0; `npm test` — **12 files, 123 tests** (0.18.2:
+10 / 108). New coverage: `tests/panel.test.ts` (schema accepting `{}`, rejecting a number / `null` /
+an object / an empty id / a non-object; identity keys; title fallback) and
+`tests/client-contribution.test.ts`, which loads the real `index.client.tsx` with a fake
+`PluginClientContext` and a React Native stub and asserts the registration itself — panel id, icon,
+`minWidth`, schema, identity, the screen/sidebar/settings registrations that must survive, and that
+the agent action opens `{ panelId: "hosts" }` with `placement: { type: "beside" }` and surfaces a
+refused open. Not verified live: the plugin is `disabled` on this machine, so no real Paseo window
+opened the panel; the placement, the tab title and the focused view were exercised through the test
+double and the declarations, not on screen.
 
 ## Plugin 0.18.2 — Paseo 0.20.0 compatibility pass (2026-12-07)
 

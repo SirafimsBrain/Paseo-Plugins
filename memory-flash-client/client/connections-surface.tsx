@@ -26,8 +26,17 @@ import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } fr
  * Sections: client identity, coexistence with memory-flash, the
  * connection list with per-connection Check, and the add form (with a
  * "Test" probe that runs before the connection is saved).
+ *
+ * Rendered twice (0.19.0): by the "Memory Hosts" screen, which lists every
+ * host, and by the workspace panel, which passes `focusedConnectionId` so a
+ * tab opened for one host shows that host only.
  */
-export function ConnectionsSurface({ theme }: PluginScreenProps) {
+type ConnectionsSurfaceProps = Pick<PluginScreenProps, "theme"> & {
+  /** Workspace panel: show only this saved connection. */
+  focusedConnectionId?: string;
+};
+
+export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSurfaceProps) {
   const typography = useHostTypography();
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
@@ -152,6 +161,11 @@ export function ConnectionsSurface({ theme }: PluginScreenProps) {
   const statusColor = (entry: ConnectionView): string =>
     entry.status === "ok" ? success : entry.status === "error" ? danger : fgMuted;
 
+  // A panel tab belongs to one host; the screen shows them all.
+  const visibleConnections = focusedConnectionId
+    ? connections.filter((entry) => entry.id === focusedConnectionId)
+    : connections;
+
   return (
     <View style={styles.container}>
       <ScrollView style={styles.flex}>
@@ -161,6 +175,11 @@ export function ConnectionsSurface({ theme }: PluginScreenProps) {
         <Text style={{ color: fgMuted, fontSize: font(12), marginTop: 2, ...uiFontStyle }}>
           This machine connects to memory-flash HTTP endpoints over an API key. On the memory host: enable the HTTP endpoint in Memory Flash → Remote access, generate a key, then paste the URL and secret below.
         </Text>
+        {focusedConnectionId ? (
+          <Text style={{ color: fgMuted, fontSize: font(11), marginTop: 4, ...uiFontStyle }}>
+            Showing one host. The Memory Hosts screen lists every configured host.
+          </Text>
+        ) : null}
 
         {status ? (
           <View style={[styles.card, { borderColor: border }]}>
@@ -181,12 +200,14 @@ export function ConnectionsSurface({ theme }: PluginScreenProps) {
           </View>
         ) : null}
 
-        {connections.length === 0 ? (
+        {visibleConnections.length === 0 ? (
           <Text style={{ color: fgMuted, fontSize: font(12), marginTop: 12, ...uiFontStyle }}>
-            No memory hosts yet. Generate an API key on a memory-flash host and add it below.
+            {focusedConnectionId
+              ? "This memory host is no longer configured. Open the Memory Hosts screen to see the saved hosts."
+              : "No memory hosts yet. Generate an API key on a memory-flash host and add it below."}
           </Text>
         ) : (
-          connections.map((entry) => (
+          visibleConnections.map((entry) => (
             <View key={entry.id} style={[styles.card, { borderColor: border }]}>
               <Text style={{ color: fg, fontSize: font(13), fontWeight: "600" as const, ...uiFontStyle }}>
                 {entry.label}{entry.enabled ? "" : " (disabled)"}

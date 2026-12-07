@@ -969,3 +969,90 @@ Two observations are recorded rather than changed:
 verified live: the plugin is `disabled` on this machine, so the connection probe was exercised
 against the stub host in `tests/probe.test.ts` rather than a real memory host; the platform itself
 was read from the 0.20.0 declarations, not from the running app's UI.
+
+## 25. The memory screen as a workspace panel (2026-12-07, 0.19.0)
+
+Feature release in lock-step with `memory-flash` 0.19.0. The 0.18.2 pass recorded 0.20.0's panel
+surface as "not adopted"; this release adopts it for the one place it earns its keep — the memory
+hosts belong next to the agent that uses them, not only in a full-workspace screen.
+
+### 25.1 What a panel adds over the screen
+
+`addWorkspacePanel` puts a plugin view into a workspace **pane**, where `addScreen` can only replace
+the whole workspace. That is the difference the user asked for: search memory (and check a host,
+rotate a key, add a connection) while the agent conversation stays on screen. The registration is:
+
+```ts
+client.addWorkspacePanel({
+  id: "hosts",
+  title: "Memory Hosts",
+  icon: "Database",
+  minWidth: 320,
+  params: hostsPanelParams,     // { connection?: string }
+  identity: hostsPanelIdentity, // connection ?? "all"
+  Component: MemoryHostsPanel,
+});
+```
+
+`context: "workspace"` is omitted on purpose: the field is deprecated in 0.20.0 and the registration
+kind already selects the scope.
+
+### 25.2 Params, identity and the tab title
+
+`shared/panel.ts` keeps the three pure pieces, so they are testable without React Native:
+
+* **`hostsPanelParams`** — `z.object({ connection: z.string().min(1).optional() })`. The host validates
+  `params` before it opens a tab and refuses a value that is not a flat `string | number | undefined`,
+  so a non-primitive would make the tab target unpersistable. `{}` must stay valid: a panel whose
+  schema rejects `{}` disappears from the parameterless tab launchers, which is exactly the button a
+  user reaches for first.
+* **`hostsPanelIdentity`** — `params.connection ?? "all"`. Same host ⇒ same key ⇒ one tab that is
+  retargeted (`params` replaced, `revision` bumped, `tab.state` preserved); different hosts ⇒ different
+  tabs. Generated connection ids are `conn_<base36>` (`server/connections.ts`), so the aggregate key
+  cannot collide with a real host.
+* **`hostsPanelTitle`** — `Memory · <host>` for a known host, `Memory Hosts` otherwise. The panel
+  resolves the label from `listConnections` inside an effect keyed on `connectionId`, `revision` and
+  `setTitle` (`tab.setTitle` keeps a stable identity by contract, so the effect does not re-run on a
+  title write). A removed host, an unreadable registry or a missing param all fall back to the static
+  title instead of leaving a stale name on the tab.
+
+`minWidth: 320` is the narrowest width at which the connection cards keep their URL, key prefix and
+status on one line each; the host still caps it so the main workspace keeps at least 360 px, and
+compact/mobile overlays ignore it.
+
+### 25.3 Reaching it beside the agent
+
+The screen is what the sidebar row and the global ⌘K item open: both navigate with `openScreen`, and no
+plugin sidebar contribution can place a tab into a pane. The panel therefore comes with an
+agent-context Command Center action of its own — **"Open memory hosts beside this agent"** — which
+calls `workspaceLayout.open({ panelId: "hosts" }, { placement: { type: "beside" } })`. `beside` is the
+side pane, created on first use; on a phone it resolves to the main pane, which is the documented
+behaviour rather than a special case. A throw from `open` (an unknown workspace on this client, a
+placement the panel does not allow) is re-thrown as `Could not open the memory hosts panel: …`, so the
+host's error toast names the feature instead of a bare stack message.
+
+A bare `panelId` refers to the calling plugin's own panel; the host stores it qualified as
+`memory-flash-client/hosts`.
+
+### 25.4 One component, two entry points
+
+`ConnectionsSurface` gained one optional prop, `focusedConnectionId`. The panel passes
+`params.connection`; the screen passes nothing. In focus mode the list is filtered to that host, a
+muted line says the screen lists every host, and a host that was deleted after its tab was opened
+says so instead of claiming there are no hosts at all. The add form stays available in both modes —
+adding a host from a side pane is a legitimate flow, and removing it would be a behaviour difference
+between two views of one list.
+
+### 25.5 Verification and what was not seen
+
+`npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 12 files / 123 tests (0.18.2: 10 / 108):
+`tests/panel.test.ts` covers the schema (`{}` accepted; a number, `null`, an object, an empty id and a
+non-object rejected), the identity keys and the title fallback; `tests/client-contribution.test.ts`
+loads the real client entry with a fake `PluginClientContext` (and a React Native stub, since only the
+app supplies that module) and asserts the shipped registration — panel id, icon, `minWidth`, schema,
+identity, the screen/sidebar/settings registrations that had to survive, the `beside` target of the
+agent action and the message a refused open produces. The first draft of that test asserted the screen
+shared the panel's id; it does not (`memory-flash-client` vs `hosts`), and the test now pins the two
+distinct ids instead. Not verified: the panel on a real Paseo window — the plugin is `disabled` on this
+machine, so the placement, the live tab title and the focused view rest on the declarations and the
+test double.
