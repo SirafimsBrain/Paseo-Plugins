@@ -433,3 +433,40 @@ is never left with only a raw exception. A rejected `focus()` after successful
 insertion is a soft notice, not an error. On an empty composer the block is inserted
 without the leading blank lines. Prompt text is built inside the button handlers, not
 on every render.
+
+## 15. Plugin 0.3.2 — agent list via the app's own host connection (2026-12-08)
+
+### 15.1 The failure mode
+
+Live evidence on `omnirouter`: the app was connected to the host and showed a running
+agent (`471d4184-…`), but the panel said "Available remote agents (0)" plus
+`Unknown host srv_PIvN6zEhhfOd requestType=hosts.route.open.request code=host_unknown`.
+`paseo host ls` on the local daemon showed the `omnirouter` registration with
+`SERVER = (null)` and `STATUS = offline`: the daemon-side connected-host route had never
+reached that host. The row's `srv_PIvN6zEhhfOd` is the app-side host id (paired by label),
+which the daemon route cannot resolve at all. Listing agents only through
+`paseo.hosts.client(serverId)` therefore reported "no agents" for a host the app was
+actively using.
+
+### 15.2 The fix
+
+The remote-agent query now tries two sources in order:
+
+1. `getPaseoClient(serverId)` from `@getpaseo/plugin/client` — borrows the app's own
+   connection to the configured host as an ordinary `PaseoApi` (`agents.list` with the
+   same `includeBackground` option and `entries[].agent` shape). It throws synchronously
+   for an offline or replaced app connection, which is caught. The borrowed client belongs
+   to the app's connection and is never disposed by the plugin.
+2. `paseo.hosts.client(serverId)` — the daemon route, kept for registry-only rows (no app
+   host) and hosts the daemon can reach; disposed after use as before.
+
+If both fail, the combined error is surfaced as
+`app connection: …; daemon route: …`. While an error is present the dropdown header shows
+"(unavailable)" instead of a misleading "(0)", and the "No available remote agents" empty
+state is suppressed (it previously rendered next to the error).
+
+Registration status text (`host_offline`, missing `serverId`) still reflects the daemon
+registry only — that is accurate: agent-to-agent *orchestration* through the local daemon
+does require the daemon route, and the inserted prompt blocks keep telling the receiving
+agent to preflight it. What 0.3.2 fixes is the panel's own *observation* of hosts the app
+is connected to.

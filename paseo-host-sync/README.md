@@ -34,8 +34,10 @@ leaving the app.
   the prompt.
 - **Available remote agents** — a collapsible dropdown on every registered server with a
   non-null `serverId`, listing remote agent id, title, status, provider/model, remote
-  `workspaceId`, and `cwd`, most recently active first. Archived agents are omitted; closed
-  agents remain listed because Paseo can resume them.
+  `workspaceId`, and `cwd`, most recently active first. Agents are read through the app's
+  own connection to the host first (so a host the app is using shows its agents even when
+  the daemon-side registry route is offline), falling back to the daemon route. Archived
+  agents are omitted; closed agents remain listed because Paseo can resume them.
 - **Insert** (per agent) — inserts a compact English prompt for one existing remote agent,
   including exact `serverId`, full `agentId`, server/agent identity, verified
   provider/model/workspace context when available, `paseo_get_agent_status` preflight,
@@ -103,6 +105,14 @@ row moves to the top with an accent border; the tree is never filtered, because 
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
 
+## Version 0.3.2 — agent list via the app's own host connection (2026-12-08)
+
+Fixes "Available remote agents (0) / Unknown host … host_unknown" shown for a host the
+app was connected to while the daemon's registry route was offline: the agent list now
+borrows the app's own host connection (`getPaseoClient`) first and falls back to the
+daemon route (`paseo.hosts.client`), and an errored list no longer renders a misleading
+"(0)" / "No available remote agents" next to the error.
+
 ## Version 0.3.1 — compact orchestration blocks, agent dropdown, insertion fallback (2026-12-08)
 
 Regression fixes for 0.3.0: the inserted/copied orchestration prompts are now compact
@@ -123,7 +133,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.3.1**.
+Current plugin version: **0.3.2**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

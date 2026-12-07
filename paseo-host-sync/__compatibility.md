@@ -9,6 +9,18 @@
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — per-host tabs (0.2.0): typecheck and 17 tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — remote orchestration + per-server refresh (0.3.0): typecheck and 26 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact orchestration blocks, agent dropdown, insertion fallback (0.3.1): typecheck and 28 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — agent list via app host connection (0.3.2): typecheck and 28 tests pass |
+
+## Plugin 0.3.2 — agent list via the app's own host connection (2026-12-08)
+
+Patch release (0.3.1 → 0.3.2, third digit +1: fix; no `requirements` change). Adds one
+adopted API: `getPaseoClient(serverId)` from `@getpaseo/plugin/client` — the app's own
+borrowed host connection, tried before the daemon route `paseo.hosts.client(serverId)`
+for `agents.list`. Fixes the observed `host_unknown`/"(0)" report on a host the app was
+connected to while its daemon registration was offline (`SERVER=(null)` in `paseo host
+ls`). Error UX: "(unavailable)" header, no empty-state text beside an error, combined
+`app connection: …; daemon route: …` message. Evidence: typecheck + 28 tests; daemon
+state verified read-only via CLI; live panel click not re-verified. Detail in `__doc.md` §15.
 
 ## Plugin 0.3.1 — compact orchestration blocks, agent dropdown, insertion fallback (2026-12-08)
 

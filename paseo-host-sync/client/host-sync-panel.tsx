@@ -1,5 +1,6 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import {
+  getPaseoClient,
   useComposers,
   useHosts,
   usePaseo,
@@ -177,7 +178,7 @@ export function HostSyncPanel({
   );
   const summary = useMemo(() => summarizeRows(rows), [rows]);
 
-  /** One independently refreshable remote-agent query per server id. */
+  /** Server ids the remote-agent queries are keyed by (unique, non-empty). */
   const serverIds = useMemo(
     () =>
       [
@@ -190,16 +191,40 @@ export function HostSyncPanel({
     [rows],
   );
 
+  /**
+   * One independently refreshable remote-agent query per server id.
+   *
+   * Two sources, tried in order:
+   * 1. `getPaseoClient(serverId)` borrows the app's own connection to the host.
+   *    It answers even when the daemon's connected-host route is down — the
+   *    common case when the app shows agents running on a host whose registry
+   *    registration reports `host_offline`/`host_unknown`.
+   * 2. `paseo.hosts.client(serverId)` opens the daemon-side route; it is the
+   *    only path for registry-only rows (no app host), and it must be disposed.
+   * The borrowed app client belongs to the app's connection and is never
+   * disposed here.
+   */
   const remoteAgentQueries = useQueries({
     queries: serverIds.map((serverId) => ({
       queryKey: remoteAgentsQueryKey(serverId),
       queryFn: async (): Promise<RemoteAgentSummary[]> => {
+        let appError: unknown = null;
+        try {
+          const api = getPaseoClient(serverId);
+          const result = await api.agents.list({ includeBackground: true });
+          return activeRemoteAgents(result.entries.map((entry) => toRemoteAgentSummary(entry.agent)));
+        } catch (error) {
+          appError = error;
+        }
         let remote: Awaited<ReturnType<typeof paseo.hosts.client>> | null = null;
         try {
           remote = await paseo.hosts.client(serverId);
           const result = await remote.agents.list({ includeBackground: true });
-          const agents = result.entries.map((entry) => toRemoteAgentSummary(entry.agent));
-          return activeRemoteAgents(agents);
+          return activeRemoteAgents(result.entries.map((entry) => toRemoteAgentSummary(entry.agent)));
+        } catch (daemonError) {
+          throw new Error(
+            `app connection: ${errorMessage(appError, "not connected")}; daemon route: ${errorMessage(daemonError, "route failed")}`,
+          );
         } finally {
           if (remote) await remote.dispose().catch(() => undefined);
         }
@@ -619,17 +644,22 @@ export function HostSyncPanel({
                       color={theme.colors.foregroundMuted}
                     />
                     <Text style={styles.dropdownTitle}>
-                      Available remote agents{query?.isFetching ? "…" : ` (${count})`}
+                      Available remote agents{" "}
+                      {query?.isFetching
+                        ? "…"
+                        : query?.error
+                          ? "(unavailable)"
+                          : ` (${count})`}
                     </Text>
                   </Pressable>
                   {query?.isFetching ? <ActivityIndicator /> : null}
                   {query?.error ? (
                     <Text style={styles.detail}>
-                      Remote agents unavailable:{" "}
+                      Remote agents unavailable (app connection and daemon route both failed):{" "}
                       {errorMessage(query.error, "Paseo remote agents could not be listed")}
                     </Text>
                   ) : null}
-                  {expanded && count === 0 && !query?.isFetching ? (
+                  {expanded && count === 0 && !query?.isFetching && !query?.error ? (
                     <Text style={styles.detail}>No available remote agents on this server.</Text>
                   ) : null}
                   {expanded
