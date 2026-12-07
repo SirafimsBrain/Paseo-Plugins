@@ -53,5 +53,15 @@ export function toRemoteAgentSummary(agent: PaseoAgentSnapshotLike): RemoteAgent
 
 /** Hide archived entries; closed agents remain listed because Paseo can resume them. */
 export function activeRemoteAgents(agents: readonly RemoteAgentSummary[]): RemoteAgentSummary[] {
-  return agents.filter((agent) => agent.id.trim().length > 0 && agent.archivedAt === null);
+  return agents
+    .filter((agent) => agent.id.trim().length > 0 && agent.archivedAt === null)
+    .slice()
+    .sort((a, b) => activityTime(b) - activityTime(a));
+}
+
+/** Most recent activity first; unparseable timestamps sort last. */
+function activityTime(agent: RemoteAgentSummary): number {
+  const raw = agent.lastUserMessageAt ?? agent.updatedAt ?? agent.createdAt;
+  const time = Date.parse(raw);
+  return Number.isNaN(time) ? -1 : time;
 }

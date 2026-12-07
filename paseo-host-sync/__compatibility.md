@@ -8,6 +8,20 @@
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — per-host tabs (0.2.0): typecheck and 17 tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — remote orchestration + per-server refresh (0.3.0): typecheck and 26 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact orchestration blocks, agent dropdown, insertion fallback (0.3.1): typecheck and 28 tests pass |
+
+## Plugin 0.3.1 — compact orchestration blocks, agent dropdown, insertion fallback (2026-12-08)
+
+Patch release (0.3.0 → 0.3.1, third digit +1: regression fixes and reshaping of the 0.3.0
+functionality; no new capability, no `requirements` change). Prompt formatters in
+`shared/orchestration-prompt.ts` emit compact unambiguous blocks (JSON payload sections
+removed; display values sanitized to one quoted line). `activeRemoteAgents` sorts by most
+recent activity. The agent list is a collapsible per-server dropdown in the panel. Any
+composer-insertion failure falls back to a clipboard copy with an explanatory toast; the
+used Paseo APIs are unchanged from 0.3.0 (`useComposers`, `PluginComposer.insertText`/
+`focus`, `paseo.hosts.client(serverId).agents.list`, `dispose`). Evidence: typecheck +
+**3 files / 28 tests**; live rendered-panel clicks and a real insertion not re-verified in
+this pass. Detail in `__doc.md` §14.
 
 ## Plugin 0.3.0 — remote orchestration + per-server refresh (2026-12-07)
 

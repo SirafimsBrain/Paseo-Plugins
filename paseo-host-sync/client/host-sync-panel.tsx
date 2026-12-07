@@ -5,7 +5,7 @@ import {
   usePaseo,
   useWorkspaceLayout,
 } from "@getpaseo/plugin/client";
-import { ScrollView, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -95,6 +95,11 @@ export function HostSyncPanel({
   const typography = useHostTypography();
   // Paseo exposes active/focused composers to plugins; insertion never sends.
   const focusedComposers = useComposers({ focused: true });
+  // Which server rows have their remote-agent dropdown expanded. Collapsed by
+  // default: a long flat agent feed made the panel unreadable.
+  const [expandedServers, setExpandedServers] = useState<ReadonlySet<string>>(
+    () => new Set<string>(),
+  );
 
   const queryKey = useMemo(() => ["paseo-host-sync", host.id], [host.id]);
   const remoteAgentsQueryKeyRoot = useMemo(() => [...queryKey, "remote-agents"], [queryKey]);
@@ -103,19 +108,46 @@ export function HostSyncPanel({
     return [...remoteAgentsQueryKeyRoot, serverId];
   }
 
-  function insertPromptBlock(text: string): void {
+  /**
+   * Insert a block into the focused composer. Paseo's `insertText` can throw
+   * synchronously (for example when the focused composer is a draft or the
+   * input refuses the change), so any failure falls back to copying the block
+   * to the clipboard instead of surfacing a raw exception to the user.
+   */
+  function insertPromptBlock(text: string, what: string): void {
     const composer = focusedComposers[0];
+    const copyFallback = (reason: string) => {
+      void copyText(text).then(
+        () => toast.show(`${reason}; ${what} copied to clipboard — paste it into the composer`, {
+          variant: "info",
+        }),
+        () => toast.error(`${reason}, and the clipboard is unavailable on this client`),
+      );
+    };
     if (!composer) {
-      toast.error("Focus an agent composer first");
+      copyFallback("No focused agent composer");
       return;
     }
-
-    // Insert a self-contained block at the cursor; preserve existing prompt text.
-    composer.insertText(`\n\n${text.trim()}\n`);
+    try {
+      // Insert a self-contained block at the cursor; preserve existing prompt text.
+      composer.insertText(composer.prompt.trim().length > 0 ? `\n\n${text}\n` : `${text}\n`);
+    } catch (error) {
+      copyFallback(errorMessage(error, "Composer insertion failed"));
+      return;
+    }
     void composer.focus().catch(() => {
-      toast.error("The inserted text could not be focused in the composer");
+      toast.show("Inserted, but the composer could not take focus", { variant: "info" });
     });
   }
+
+  const toggleAgentsDropdown = (serverId: string) => {
+    setExpandedServers((current) => {
+      const next = new Set(current);
+      if (next.has(serverId)) next.delete(serverId);
+      else next.add(serverId);
+      return next;
+    });
+  };
 
   // Per-row register form: only one host is being registered at a time, so the
   // draft lives beside the row key instead of inside every row's state.
@@ -399,6 +431,30 @@ export function HostSyncPanel({
         color: theme.colors.foregroundMuted,
         fontSize: scaledFont(10, typography),
       },
+      dropdownHeader: {
+        flexDirection: "row" as const,
+        alignItems: "center" as const,
+        gap: 6,
+        paddingVertical: 2,
+      },
+      dropdownTitle: {
+        color: theme.colors.foreground,
+        fontSize: scaledFont(12, typography),
+        fontWeight: "600" as const,
+      },
+      agentRow: {
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        backgroundColor: theme.colors.surface0,
+        borderRadius: 8,
+        padding: layout.compact ? 8 : 10,
+        gap: 3,
+      },
+      agentTitle: {
+        color: theme.colors.foreground,
+        fontSize: scaledFont(12, typography),
+        fontWeight: "600" as const,
+      },
       footer: {
         color: theme.colors.foregroundMuted,
         fontSize: scaledFont(10, typography),
@@ -497,6 +553,7 @@ export function HostSyncPanel({
                   serverLabel: row.label,
                   registrationId: registration?.registrationId ?? null,
                 }),
+                "server target",
               );
             })}
             {row.serverId !== params.host
@@ -527,30 +584,16 @@ export function HostSyncPanel({
 
         {row.serverId !== null ? (
           <View style={styles.draft}>
-            <Text style={styles.rowLabel}>Available remote agents</Text>
-            {remoteAgentQueryByServerId.get(row.serverId)?.isFetching ? (
-              <ActivityIndicator />
-            ) : null}
-            {remoteAgentQueryByServerId.get(row.serverId)?.error ? (
-              <Text style={styles.detail}>
-                Remote agents unavailable:{" "}
-                {errorMessage(
-                  remoteAgentQueryByServerId.get(row.serverId)?.error,
-                  "Paseo remote agents could not be listed",
-                )}
-              </Text>
-            ) : null}
-            {remoteAgentQueryByServerId.get(row.serverId)?.data?.length === 0 &&
-            !remoteAgentQueryByServerId.get(row.serverId)?.isFetching ? (
-              <Text style={styles.detail}>No available remote agents on this server.</Text>
-            ) : null}
-
-            {(remoteAgentQueryByServerId.get(row.serverId)?.data ?? []).map((agent) => {
+            {(() => {
               const serverId = row.serverId;
               if (serverId === null) return null;
-              const registrationId = registration?.registrationId ?? null;
+              const query = remoteAgentQueryByServerId.get(serverId);
+              const agents = query?.data ?? [];
+              const expanded = expandedServers.has(serverId);
+              const count = agents.length;
               const serverLabel = row.label;
-              const agentTarget = {
+              const registrationId = registration?.registrationId ?? null;
+              const agentTargetInput = (agent: RemoteAgentSummary) => ({
                 serverId,
                 serverLabel,
                 registrationId,
@@ -561,29 +604,69 @@ export function HostSyncPanel({
                 workspaceId: agent.workspaceId,
                 cwd: agent.cwd,
                 statusAtInsertion: agent.status,
-              };
-              const agentPrompt = formatPaseoRemoteAgentPrompt(agentTarget);
+              });
               return (
-                <View key={agent.id} style={styles.card}>
-                  <Text style={styles.rowLabel}>{agent.title?.trim() || "(untitled)"}</Text>
-                  <Text style={styles.idText}>{agent.id}</Text>
-                  <Text style={styles.detail}>
-                    {agent.status} · {agent.provider}
-                    {agent.model ? ` · ${agent.model}` : ""}
-                  </Text>
-                  {agent.workspaceId ? (
-                    <Text style={styles.detail}>workspaceId {agent.workspaceId}</Text>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={expanded ? "Collapse remote agents" : "Expand remote agents"}
+                    onPress={() => toggleAgentsDropdown(serverId)}
+                    style={styles.dropdownHeader}
+                  >
+                    <Icon
+                      name={expanded ? "ChevronDown" : "ChevronRight"}
+                      size={scaledFont(14, typography)}
+                      color={theme.colors.foregroundMuted}
+                    />
+                    <Text style={styles.dropdownTitle}>
+                      Available remote agents{query?.isFetching ? "…" : ` (${count})`}
+                    </Text>
+                  </Pressable>
+                  {query?.isFetching ? <ActivityIndicator /> : null}
+                  {query?.error ? (
+                    <Text style={styles.detail}>
+                      Remote agents unavailable:{" "}
+                      {errorMessage(query.error, "Paseo remote agents could not be listed")}
+                    </Text>
                   ) : null}
-                  {agent.cwd ? <Text style={styles.detail}>cwd {agent.cwd}</Text> : null}
-                  <View style={styles.actions}>
-                    {action("Insert agent target", "neutral", () => insertPromptBlock(agentPrompt))}
-                    {action("Copy agent target", "neutral", () =>
-                      copyTarget(agentPrompt, `Copied Paseo remote agent target ${agent.id}`),
-                    )}
-                  </View>
-                </View>
+                  {expanded && count === 0 && !query?.isFetching ? (
+                    <Text style={styles.detail}>No available remote agents on this server.</Text>
+                  ) : null}
+                  {expanded
+                    ? agents.map((agent) => (
+                        <View key={agent.id} style={styles.agentRow}>
+                          <Text style={styles.agentTitle} numberOfLines={1}>
+                            {agent.title?.trim() || "(untitled)"}
+                          </Text>
+                          <Text style={styles.idText} numberOfLines={1}>
+                            {agent.id}
+                          </Text>
+                          <Text style={styles.detail} numberOfLines={1}>
+                            {agent.status} · {agent.provider}
+                            {agent.model ? ` · ${agent.model}` : ""}
+                            {agent.workspaceId ? ` · wks ${agent.workspaceId}` : ""}
+                            {agent.cwd ? ` · ${agent.cwd}` : ""}
+                          </Text>
+                          <View style={styles.actions}>
+                            {action("Insert", "neutral", () =>
+                              insertPromptBlock(
+                                formatPaseoRemoteAgentPrompt(agentTargetInput(agent)),
+                                `agent target ${agent.id}`,
+                              ),
+                            )}
+                            {action("Copy", "neutral", () =>
+                              copyTarget(
+                                formatPaseoRemoteAgentPrompt(agentTargetInput(agent)),
+                                `Copied Paseo remote agent target ${agent.id}`,
+                              ),
+                            )}
+                          </View>
+                        </View>
+                      ))
+                    : null}
+                </>
               );
-            })}
+            })()}
           </View>
         ) : (
           <Text style={styles.detail}>

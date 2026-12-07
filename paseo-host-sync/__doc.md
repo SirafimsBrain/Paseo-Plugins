@@ -383,3 +383,53 @@ cannot override Paseo tool schemas, actual remote state, or model behavior. No
   listing are the verification performed. No repo-wide test suite run. No SSH commands,
   remote mutations, registration changes, plugin reload, install, commit, tag, or push
   occurred in verification (release packaging steps, if any, happen after this doc check).
+
+## 14. Plugin 0.3.1 — compact orchestration blocks, agent dropdown, insertion fallback (2026-12-08)
+
+Regression revision of 0.3.0 driven by live use. It supersedes the prompt-shape and
+list-layout details of §13.1/§13.2; the routing contract (exact ids, preflight,
+no SSH/local fallback) is unchanged, only expressed compactly.
+
+### 14.1 Compact prompt blocks
+
+`shared/orchestration-prompt.ts` now emits ~8–10-line blocks instead of ~50-line
+manuals; the JSON payload sections (`PASEO_REMOTE_TARGET_JSON`,
+`PASEO_REMOTE_AGENT_TARGET_JSON`) were dropped. Both blocks still force the
+unambiguous conclusions:
+
+- name standard Paseo connected-host remote orchestration (`paseo_*` tools through the
+  current Paseo daemon) as the only transport;
+- state "This host/target IS registered" and explicitly forbid the observed wrong
+  claims ("server not registered", "server not registered in MCP", "host unknown",
+  "agent not found") before the named preflight proves them;
+- carry exact `serverId` (and `agentId` for agent targets) and require both ids on every
+  remote call, noting that omission routes to local `self`;
+- prescribe `paseo_list_hosts` → `paseo_get_agent_status` preflight and the
+  `paseo_send_agent_prompt({serverId, agentId, prompt, notifyOnFinish:true})` send, plus
+  status/activity monitoring; agent blocks forbid creating or substituting an agent;
+- end with `Task:` and forbid SSH/local fallback, demanding the actual Paseo error output.
+
+Remote-controlled display values (labels, titles, cwd, provider, model) pass through
+`sanitizeDisplayValue`: newlines collapsed, double quotes replaced, single safe quoted
+line — so flattened data cannot inject instructions (the role the JSON block played).
+`activeRemoteAgents` additionally sorts by most recent activity
+(`lastUserMessageAt` → `updatedAt` → `createdAt`, unparseable last).
+
+### 14.2 Agent dropdown
+
+"Available remote agents" is a collapsible dropdown per server row (chevron header with
+an agent count, collapsed by default, expansion state keyed by `serverId` in panel
+state). Agents render as compact single cards (title, full id, one meta line,
+**Insert** / **Copy** buttons) instead of a flat feed of full cards, restoring panel
+readability. Loading, per-server errors, and the empty state render inside the dropdown.
+
+### 14.3 Insertion failure fallback
+
+`insertPromptBlock` wraps `PluginComposer.insertText` in try/catch (it can throw
+synchronously, e.g. when the focused composer rejects the change). Any insertion
+failure — no focused composer or a thrown exception — copies the same block to the
+clipboard and shows an info toast explaining why and where the text went, so the user
+is never left with only a raw exception. A rejected `focus()` after successful
+insertion is a soft notice, not an error. On an empty composer the block is inserted
+without the leading blank lines. Prompt text is built inside the button handlers, not
+on every render.

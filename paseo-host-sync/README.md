@@ -24,22 +24,26 @@ leaving the app.
   *Registered*, *Not registered* (app only) or *Registry only* (daemon only).
 - **Copy id** — copies the host's `serverId` to the clipboard, the identifier an agent
   needs for `paseo_list_hosts` results and MCP calls.
-- **Insert server target** — inserts an unambiguous English prompt block into the active
-  Paseo composer. The block names standard Paseo remote orchestration, the exact `serverId`,
-  registration/server label identity, required `paseo_list_hosts` preflight, `serverId`
-  routing on every remote call, safe `paseo_list_agents` / `paseo_send_agent_prompt` /
-  `paseo_get_agent_status` / `paseo_get_agent_activity` usage, no SSH/local fallback,
-  no invented ids, and real-error stop conditions. Insertion does not send the prompt.
-- **Available remote agents** — for every registered server with a non-null `serverId`,
-  lists remote agent id, title, status, provider/model, remote `workspaceId`, and `cwd`.
-  Archived agents are omitted; closed agents remain listed because Paseo can resume them.
-- **Insert agent target** — inserts a complete English prompt for one existing remote
-  agent, including exact `serverId`, full `agentId`, server/agent identity, verified
+- **Insert server target** — inserts a compact, unambiguous English prompt block into
+  the active Paseo composer (falling back to the clipboard when no composer is focused
+  or insertion is refused). The block names standard Paseo remote orchestration, the exact
+  `serverId`, required `paseo_list_hosts` preflight, `serverId` routing on every remote
+  call, safe `paseo_list_agents` / `paseo_send_agent_prompt` / `paseo_get_agent_status` /
+  `paseo_get_agent_activity` usage, no SSH/local fallback, no invented ids, no false
+  "server not registered" claims, and real-error stop conditions. Insertion does not send
+  the prompt.
+- **Available remote agents** — a collapsible dropdown on every registered server with a
+  non-null `serverId`, listing remote agent id, title, status, provider/model, remote
+  `workspaceId`, and `cwd`, most recently active first. Archived agents are omitted; closed
+  agents remain listed because Paseo can resume them.
+- **Insert** (per agent) — inserts a compact English prompt for one existing remote agent,
+  including exact `serverId`, full `agentId`, server/agent identity, verified
   provider/model/workspace context when available, `paseo_get_agent_status` preflight,
   `paseo_send_agent_prompt(serverId, agentId, ...)`, monitoring, no new agent, no
-  substitution, no SSH/local fallback, and actual Paseo error handling.
-- **Copy agent target** — copies the same full agent-orchestration prompt to the clipboard,
-  not only a bare agent id.
+  substitution, no SSH/local fallback, and actual Paseo error handling. If the composer
+  cannot accept the insertion, the block is copied to the clipboard instead.
+- **Copy** (per agent) — copies the same compact agent-orchestration block to the
+  clipboard, not only a bare agent id.
 - **Register** — for a host that exists only in the app. The panel opens a connection
   field prefilled with a guess (`ssh://<host-key>`) and a label field, then writes the
   registration to the daemon registry.
@@ -99,6 +103,14 @@ row moves to the top with an accent border; the tree is never filtered, because 
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
 
+## Version 0.3.1 — compact orchestration blocks, agent dropdown, insertion fallback (2026-12-08)
+
+Regression fixes for 0.3.0: the inserted/copied orchestration prompts are now compact
+(~8–10 lines instead of ~50) while staying unambiguous about standard Paseo remote
+orchestration; the remote-agent list is a collapsible dropdown sorted by recent activity;
+composer insertion failures (no focused composer, `insertText` throwing) fall back to
+copying the block to the clipboard instead of surfacing a raw exception.
+
 ## Version 0.3.0 — remote orchestration targets + per-server refresh (2026-12-07)
 
 Adds composer insertion for registered servers and existing remote agents, remote agent
@@ -111,7 +123,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.3.0**.
+Current plugin version: **0.3.1**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).
