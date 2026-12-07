@@ -14,6 +14,7 @@ import {
   type PaseoAvailability,
 } from "./daemon-gate";
 import { handleUnavailableRequest } from "./mcp-unavailable";
+import { createLineReader, MAX_LINE_LENGTH } from "./stdio-framing";
 
 /**
  * Memory Flash MCP server — JSON-RPC 2.0 over stdio (MCP protocol).
@@ -61,15 +62,12 @@ function main(): void {
     process.stdout.write(`${JSON.stringify(message)}\n`);
   };
 
-  let buffer = "";
-  process.stdin.setEncoding("utf-8");
-  process.stdin.on("data", (chunk: string) => {
-    buffer += chunk;
-    let newlineIndex: number;
-    while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
-      if (line.length === 0) continue;
+  // Bounded newline framing (0.18.2): a client that writes a long run of bytes
+  // without a newline used to grow this process without limit. The payload
+  // itself is validated by `handleJsonRpcRequest`, so a line that is not a
+  // JSON-RPC request is answered with -32600 instead of throwing here.
+  const reader = createLineReader({
+    onLine: (line) => {
       let request: JsonRpcRequest;
       try {
         request = JSON.parse(line) as JsonRpcRequest;
@@ -79,7 +77,7 @@ function main(): void {
           id: null,
           error: { code: -32700, message: "Parse error" },
         });
-        continue;
+        return;
       }
       const response: JsonRpcResponse | null = handleJsonRpcRequest(
         request,
@@ -88,8 +86,18 @@ function main(): void {
         (message) => process.stderr.write(`${message}\n`),
       );
       if (response) writeMessage(response);
-    }
+    },
+    onOverflow: (length) => {
+      process.stderr.write(`[memory-flash] dropped an oversized request (${length} chars)\n`);
+      writeMessage({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `Request exceeds ${MAX_LINE_LENGTH} characters.` },
+      });
+    },
   });
+  process.stdin.setEncoding("utf-8");
+  process.stdin.on("data", (chunk: string) => reader.push(chunk));
 
   process.stdin.on("end", () => {
     store.close();
@@ -120,26 +128,30 @@ function serveUnavailable(settings: ParsedSettings, availability: PaseoAvailabil
     process.stdout.write(`${JSON.stringify(message)}\n`);
   };
 
-  let buffer = "";
-  process.stdin.setEncoding("utf-8");
-  process.stdin.on("data", (chunk: string) => {
-    buffer += chunk;
-    let newlineIndex: number;
-    while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
-      if (line.length === 0) continue;
+  // Same bounded framing as the serving path (0.18.2).
+  const reader = createLineReader({
+    onLine: (line) => {
       let request: JsonRpcRequest;
       try {
         request = JSON.parse(line) as JsonRpcRequest;
       } catch {
         writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
-        continue;
+        return;
       }
       const response: JsonRpcResponse | null = handleUnavailableRequest(request, serverInfo);
       if (response) writeMessage(response);
-    }
+    },
+    onOverflow: (length) => {
+      process.stderr.write(`[memory-flash] dropped an oversized request (${length} chars)\n`);
+      writeMessage({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `Request exceeds ${MAX_LINE_LENGTH} characters.` },
+      });
+    },
   });
+  process.stdin.setEncoding("utf-8");
+  process.stdin.on("data", (chunk: string) => reader.push(chunk));
 
   process.stdin.on("end", () => process.exit(0));
   process.on("SIGINT", () => process.exit(0));

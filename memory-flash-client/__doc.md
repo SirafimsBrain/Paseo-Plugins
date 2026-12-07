@@ -920,3 +920,52 @@ valid, and `clientStatus` reported a verdict of unknown age. `startConnectionSwe
 Each verdict is persisted exactly like a manual Check (`persistCheck`), so the UI, `clientStatus` and the
 manual path agree.
 
+## 24. Paseo 0.20.0 — compatibility pass (2026-12-07, 0.18.2)
+
+Patch release in lock-step with `memory-flash` 0.18.2, and a **documentation-and-pin release** for
+this plugin: the 0.19.2 → 0.20.0 review found nothing in the client to change. The host floor stays
+`>=0.17.0`; no RPC name, settings key or `connections.json` field changed.
+
+### 24.1 The declaration diff
+
+`@getpaseo/plugin` 0.20.0 touches twelve declaration files and adds **no new `@deprecated` mark**.
+Everything the client compiles against kept its shape: `addHook` (`agent.create.before` /
+`agent.open.before`), `registerSettings`, `server.handle` (eleven RPCs), `addScreen`,
+`addSidebarHeaderItem`, `addSettingsScreen`, `SettingsSection`, `usePaseo` / `useRpc` / `useSettings`
+and `paseo.agents.ref().refresh()` / `.reload()`. The additions are opt-in and unused here: plugin
+actions and keybindings, composer pill items, panel `params` schemas with `identity(params)` and
+`tab.setTitle`, `minWidth`, `<AgentChat>` / `<HtmlFrame>`, Command Center action rows and sub-lists,
+`PluginScreenProps.openScreen`, `terminateProcessWith`, `isWrapperLaunch`, `usage.report` and ACP
+session retirement.
+
+Two *behaviours* changed in 0.20.0 rather than signatures, and neither reaches this plugin:
+`openExternalUrl` now enforces the unified link policy (the client opens no external URL), and agent
+MCP tools enforce caller lineage, cross-provider mode ceilings and a reserved `paseo.*` label
+namespace (the client only *reads* labels — `memory-flash-client: off` is not in the reserved
+namespace — and registers no agent MCP tool).
+
+### 24.2 Why no code change
+
+The reverse review (`hook → session-open decision → connection registry → probe`) looked for the
+class of defect 0.18.2 fixed in memory-flash — an unvalidated payload reaching a `switch` — and did
+not find it: the only JSON the client parses is its own `connections.json` (validated per record by
+`connectionSchema`, invalid records dropped) and the memory host's answers, which go through
+`readJson()` and are checked field by field before use. It also re-checked the paths 0.18.1 touched
+(the label gate, the sweep timer) and the failure modes recorded in §22: an unreadable agent record,
+unknown provider capabilities, a shared OpenCode service, a probe timeout shared across three steps.
+
+Two observations are recorded rather than changed:
+
+1. `normalizeUrl()` keeps a scheme other than `http(s)` as typed (`htps://…`), so it fails at probe
+   time with a network error instead of being rejected when saved. A save-time scheme check would be
+   a behaviour change, so it stays a recommendation.
+2. The probe's `fetch` follows redirects. On this host Node strips `Authorization` on a cross-origin
+   redirect, so a key is not forwarded to an unrelated host; a `redirect: "manual"` policy would make
+   that explicit but is not required.
+
+### 24.3 Verification
+
+`npm run typecheck` exit 0 against SDK 0.20.0, `npm test` 10 files / 108 tests (unchanged). Not
+verified live: the plugin is `disabled` on this machine, so the connection probe was exercised
+against the stub host in `tests/probe.test.ts` rather than a real memory host; the platform itself
+was read from the 0.20.0 declarations, not from the running app's UI.

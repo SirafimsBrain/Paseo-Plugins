@@ -1865,3 +1865,82 @@ the zod defaults would: `input.memoryIds.length` threw
 request. The handler now defaults `memoryIds` locally instead of trusting the host, so a direct call and
 an older host both work.
 
+## 26. Paseo 0.20.0 — compatibility pass and transport hardening (2026-12-07, 0.18.2)
+
+Patch release in lock-step with `memory-flash-client` 0.18.2. The host floor stays `>=0.17.0`; no
+RPC name, MCP tool name, settings key or database schema changed.
+
+### 26.1 The 0.20.0 declaration diff
+
+`@getpaseo/plugin` 0.19.2 → 0.20.0 touches twelve declaration files and adds **no new
+`@deprecated` mark** — the set stays at the same eighteen members the plugin already avoids. Every
+symbol the plugin compiles against kept its shape, so nothing had to migrate. The additions are
+plugin actions and keybindings (`addAction` / `addKeybinding` / `useActionScope` /
+`useActionHandler` / `<Shortcut>`), composer pill items, `params` zod schemas plus `identity(params)`
+tab coalescing and `tab.setTitle` for panels, `minWidth`, `<AgentChat>` / `<HtmlFrame>`, Command
+Center action rows and sub-lists, `PluginScreenProps.openScreen`, `terminateProcessWith`,
+`isWrapperLaunch` and `usage.report`. None of them is needed by this plugin today: it renders a
+screen, a settings section, a composer control and three Command Center items — no panel — and it
+opens no external URL. Two *behaviours* changed rather than signatures: `openExternalUrl` now
+applies the unified link policy (`javascript:` / `data:` / `file:` are blocked), and agent MCP tools
+now enforce caller lineage, cross-provider mode ceilings and a reserved `paseo.*` label namespace.
+Neither reaches this plugin: it opens no link, writes no label, and registers no agent MCP tool.
+
+### 26.2 The crash the review found in the shared dispatcher
+
+`handleJsonRpcRequest` is the single entry point of both transports, and it received whatever
+`JSON.parse` produced — never a shape check. The default branch ends with
+
+```ts
+if (request.method.startsWith("notifications/")) return null;
+```
+
+so a payload of `null`, `["{…}"]` (a JSON-RPC batch, which MCP does not use), `42`, or an object
+without `method` threw `TypeError: Cannot read properties of null (reading 'method')`. The throw
+escaped two different places:
+
+* **HTTP** — the request callback of `http.createServer`. Node treats an exception thrown there as
+  uncaught, so an authenticated `POST /mcp` with any of those bodies **killed the daemon** (and the
+  plugin, and every agent turn in flight with it).
+* **stdio** — the `process.stdin.on("data")` handler of the bundled MCP server, so a harness that
+  sent one malformed line **killed the memory server process** for that agent.
+
+`isJsonRpcRequest()` now validates the payload (`typeof value === "object"`, not `null`, not an
+array, `method` a non-empty string) and both dispatchers — the serving one and the Paseo-down gate —
+answer `invalidRequest()` (`-32600`, id `null`) instead. The HTTP transport validates the parsed body
+before `dispatch`, so the answer carries a JSON-RPC shape and the socket is not dropped. The
+dispatcher itself is additionally wrapped in `try/catch` in the HTTP transport: an unexpected throw
+becomes `-32603 Internal error` with the message logged, never an uncaught exception. Tool failures
+are unchanged — they stay `isError` MCP results, which is what an agent has to read.
+
+### 26.3 The unbounded stdio buffer
+
+Both stdio loops (`main` and `serveUnavailable`) appended every chunk to a `buffer` string and only
+consumed it at `\n`. Nothing capped the pending line, so a client that wrote a long run of bytes
+without ever sending a newline — a truncated request, a binary stream, a broken harness — made the
+process grow until it was killed. The framing now lives in `server/stdio-framing.ts`:
+
+* one message per line, blank lines skipped (unchanged);
+* past `MAX_LINE_LENGTH` (8 MiB characters, far beyond any real tool call) the rest of that line is
+  dropped, `onOverflow` reports the size once, and the client receives `-32600` naming the limit;
+* the next newline resumes normal service, so one oversized message cannot wedge the connection.
+
+### 26.4 A bounded auth-failure map
+
+`AuthFailureRateLimiter` keys its window by source address and only deleted an entry when that
+address finally authenticated successfully. On a wildcard bind (`httpHost: 0.0.0.0`, the documented
+remote-access setup) the map is fed by whatever reaches the port, so a scanner that only fails — or
+a hostile network filling the connection table — grew it without bound. Past 1024 tracked addresses
+the stale entries are dropped before the new failure is counted; the ordinary path is still one map
+lookup.
+
+### 26.5 Verification
+
+`npm run typecheck` exit 0 against SDK 0.20.0, `npm test` 26 files / 296 tests (0.18.1: 25 / 286).
+New coverage: `tests/jsonrpc-guard.test.ts` (nine invalid payload shapes against both dispatchers,
+recovery of the next valid request, framing including a 1 MiB legitimate tool call and a line that
+never ends) and two cases in `tests/http-server.test.ts` (the endpoint answers `-32600` to `null`,
+`[]`, a method-less object and `42`, and still answers `ping` afterwards). `dist/mcp-server.js` was
+rebuilt. Not verified: a live remote MCP client sending a malformed body to the running endpoint —
+the daemon on this host is 0.20.0 and the plugin is `running`, but the pathological payloads were
+exercised in-process, not over the network.

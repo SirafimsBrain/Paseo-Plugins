@@ -380,3 +380,42 @@ describe("McpHttpServer — protocol revision header and structured content (0.1
     expect(body.result.content[0].text).toContain('"total"');
   });
 });
+
+describe("McpHttpServer — invalid request payloads (0.18.2)", () => {
+  it("answers -32600 for a body that is not a JSON-RPC request and keeps serving", async () => {
+    const { secret } = store.generateApiKey({ label: "laptop" });
+
+    // `null`, a batch array and an object without `method` all used to throw a
+    // TypeError out of the request callback, which took the daemon down.
+    for (const payload of ["null", "[]", '{"jsonrpc":"2.0","id":1}', "42"]) {
+      const res = await postJson("/mcp", payload, withAuth(secret));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid Request" },
+      });
+    }
+
+    // The listener is still healthy after the rejected payloads.
+    const alive = await postJson(
+      "/mcp",
+      { jsonrpc: "2.0", id: 9, method: "ping" },
+      withAuth(secret),
+    );
+    expect(alive.status).toBe(200);
+    expect(await alive.json()).toEqual({ jsonrpc: "2.0", id: 9, result: {} });
+  });
+
+  it("does not answer 500 or drop the socket for a method-less notification", async () => {
+    const { secret } = store.generateApiKey({ label: "laptop" });
+    const res = await postJson(
+      "/mcp",
+      { jsonrpc: "2.0", method: 5 },
+      withAuth(secret),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.error.code).toBe(-32600);
+  });
+});

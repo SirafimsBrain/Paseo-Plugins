@@ -87,6 +87,28 @@ export interface JsonRpcResponse {
 export type JsonRpcLog = (message: string) => void;
 
 /**
+ * True for a payload this server can dispatch: a plain object carrying a
+ * non-empty string `method`.
+ *
+ * Transports hand `handleJsonRpcRequest` whatever `JSON.parse` produced, which
+ * is untrusted: `null`, an array (a JSON-RPC batch, which MCP does not use), a
+ * number, or an object without `method`. None of those may reach the `switch`:
+ * the old code read `request.method.startsWith(...)` in the default branch and
+ * a TypeError escaped the request handler, taking the daemon (HTTP transport)
+ * or the whole MCP server process (stdio transport) down with it.
+ */
+export function isJsonRpcRequest(value: unknown): value is JsonRpcRequest {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const method = (value as { method?: unknown }).method;
+  return typeof method === "string" && method.trim().length > 0;
+}
+
+/** `-32600 Invalid Request` — the answer to a payload that is not a request. */
+export function invalidRequest(id: number | string | null = null): JsonRpcResponse {
+  return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } };
+}
+
+/**
  * Handle a parsed JSON-RPC request. Returns the response to send, or
  * null for notifications (no response). Tool dispatch errors are
  * answered with an MCP `isError` result, not a JSON-RPC error, so
@@ -98,6 +120,8 @@ export function handleJsonRpcRequest(
   serverInfo: { name: string; version: string },
   log: JsonRpcLog = () => {},
 ): JsonRpcResponse | null {
+  // Protocol error, not an exception: see `isJsonRpcRequest`.
+  if (!isJsonRpcRequest(request)) return invalidRequest();
   const id = request.id ?? null;
   switch (request.method) {
     case "initialize": {

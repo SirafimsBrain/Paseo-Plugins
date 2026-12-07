@@ -21879,7 +21879,7 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.18.1";
+var PLUGIN_VERSION = "0.18.2";
 
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2025-06-18";
@@ -21893,8 +21893,17 @@ function negotiateProtocolVersion(requested) {
   return typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSION;
 }
 var MCP_INSTRUCTIONS = "Shared team memory for all coding agents: treat it as mandatory, not optional. Start a non-trivial task with 2-4 differently worded memory_search calls \u2014 one empty query is not a search \u2014 save every bugfix, decision and working solution with memory_save the moment it exists rather than at the end of the session, and always leave a memory_handoff before you stop, on success as well as on failure. Read a hit in full with memory_get instead of trusting the snippet, update an existing memory instead of writing a conflicting duplicate, tag every memory with the project name and a topic, and write titles, content and tags in English.";
+function isJsonRpcRequest(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const method = value.method;
+  return typeof method === "string" && method.trim().length > 0;
+}
+function invalidRequest(id = null) {
+  return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } };
+}
 function handleJsonRpcRequest(request, context, serverInfo, log = () => {
 }) {
+  if (!isJsonRpcRequest(request)) return invalidRequest();
   const id = request.id ?? null;
   switch (request.method) {
     case "initialize": {
@@ -22025,6 +22034,7 @@ function checkPaseoDaemon(options = {}) {
 
 // server/mcp-unavailable.ts
 function handleUnavailableRequest(request, serverInfo, message = PASEO_DOWN_MESSAGE) {
+  if (!isJsonRpcRequest(request)) return invalidRequest();
   const id = request.id ?? null;
   switch (request.method) {
     case "initialize":
@@ -22061,6 +22071,37 @@ function handleUnavailableRequest(request, serverInfo, message = PASEO_DOWN_MESS
   }
 }
 
+// server/stdio-framing.ts
+var MAX_LINE_LENGTH = 8 * 1024 * 1024;
+function createLineReader(options) {
+  const max = options.maxLineLength ?? MAX_LINE_LENGTH;
+  let buffer = "";
+  let discarding = false;
+  return {
+    push(chunk) {
+      if (discarding) {
+        const newline2 = chunk.indexOf("\n");
+        if (newline2 < 0) return;
+        discarding = false;
+        chunk = chunk.slice(newline2 + 1);
+      }
+      buffer += chunk;
+      let newline = buffer.indexOf("\n");
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (line.length > 0) options.onLine(line);
+        newline = buffer.indexOf("\n");
+      }
+      if (buffer.length > max) {
+        options.onOverflow?.(buffer.length);
+        buffer = "";
+        discarding = true;
+      }
+    }
+  };
+}
+
 // server/mcp-server.ts
 function main() {
   const settings = parseSettingsFile();
@@ -22085,15 +22126,8 @@ function main() {
     process.stdout.write(`${JSON.stringify(message)}
 `);
   };
-  let buffer = "";
-  process.stdin.setEncoding("utf-8");
-  process.stdin.on("data", (chunk) => {
-    buffer += chunk;
-    let newlineIndex;
-    while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
-      if (line.length === 0) continue;
+  const reader = createLineReader({
+    onLine: (line) => {
       let request;
       try {
         request = JSON.parse(line);
@@ -22103,7 +22137,7 @@ function main() {
           id: null,
           error: { code: -32700, message: "Parse error" }
         });
-        continue;
+        return;
       }
       const response = handleJsonRpcRequest(
         request,
@@ -22113,8 +22147,19 @@ function main() {
 `)
       );
       if (response) writeMessage(response);
+    },
+    onOverflow: (length) => {
+      process.stderr.write(`[memory-flash] dropped an oversized request (${length} chars)
+`);
+      writeMessage({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `Request exceeds ${MAX_LINE_LENGTH} characters.` }
+      });
     }
   });
+  process.stdin.setEncoding("utf-8");
+  process.stdin.on("data", (chunk) => reader.push(chunk));
   process.stdin.on("end", () => {
     store.close();
     process.exit(0);
@@ -22136,26 +22181,30 @@ function serveUnavailable(settings, availability) {
     process.stdout.write(`${JSON.stringify(message)}
 `);
   };
-  let buffer = "";
-  process.stdin.setEncoding("utf-8");
-  process.stdin.on("data", (chunk) => {
-    buffer += chunk;
-    let newlineIndex;
-    while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
-      if (line.length === 0) continue;
+  const reader = createLineReader({
+    onLine: (line) => {
       let request;
       try {
         request = JSON.parse(line);
       } catch {
         writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
-        continue;
+        return;
       }
       const response = handleUnavailableRequest(request, serverInfo);
       if (response) writeMessage(response);
+    },
+    onOverflow: (length) => {
+      process.stderr.write(`[memory-flash] dropped an oversized request (${length} chars)
+`);
+      writeMessage({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `Request exceeds ${MAX_LINE_LENGTH} characters.` }
+      });
     }
   });
+  process.stdin.setEncoding("utf-8");
+  process.stdin.on("data", (chunk) => reader.push(chunk));
   process.stdin.on("end", () => process.exit(0));
   process.on("SIGINT", () => process.exit(0));
   process.on("SIGTERM", () => process.exit(0));

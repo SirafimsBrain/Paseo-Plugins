@@ -1,5 +1,7 @@
 import { MCP_TOOLS } from "./mcp-tools";
 import {
+  invalidRequest,
+  isJsonRpcRequest,
   PROTOCOL_VERSION,
   type JsonRpcRequest,
   type JsonRpcResponse,
@@ -28,6 +30,9 @@ export function handleUnavailableRequest(
   serverInfo: { name: string; version: string },
   message: string = PASEO_DOWN_MESSAGE,
 ): JsonRpcResponse | null {
+  // Same untrusted-input rule as the serving path: a payload that is not a
+  // request gets the protocol error, never a TypeError from `startsWith`.
+  if (!isJsonRpcRequest(request)) return invalidRequest();
   const id = request.id ?? null;
   switch (request.method) {
     case "initialize":

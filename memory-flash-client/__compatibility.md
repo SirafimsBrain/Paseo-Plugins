@@ -1,7 +1,49 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.18.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
-verified against **Paseo 0.19.2 (2026-12-06)**.
+Current: plugin **0.18.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+verified against **Paseo 0.20.0 (2026-12-07)**.
+
+## Plugin 0.18.2 — Paseo 0.20.0 compatibility pass (2026-12-07)
+
+Patch release (0.18.1 → 0.18.2), lock-step with `memory-flash` 0.18.2. The host floor stays
+`>=0.17.0`; no RPC name, settings key or `connections.json` field changed, and this release carries
+**no client code change** — the verification found nothing to migrate.
+
+### What 0.20.0 changes for plugins
+
+| Area | Change in `@getpaseo/plugin` 0.20.0 | Reach here |
+| --- | --- | --- |
+| Deprecations | the set is **unchanged** — the same eighteen marks (`server.before` / `server.on`, `addSurface`, `addSidebarItem`, `openSurface`, `openPanel`, the panel `context` / `agentId` fields, `SettingsGroup`, the `client/react-native` entry, `useRevealedText`, the provider report fields) | none used |
+| Actions and keybindings | `client.addAction`, `client.addKeybinding`, `useActionScope`, `useActionHandler`, `<Shortcut>`, `PluginCommandCenterActionItem` | not adopted; recorded as a recommendation (a keybinding for "check all connections") |
+| Composer pills | `client.addComposerPillItem`, `PluginComposerPillItemProps`, `<ComposerPill>` | not adopted; the client registers no composer control |
+| Panels | `params` zod schemas, `identity(params)`, `tab.setTitle`, `minWidth` | not adopted: the plugin registers a screen and a settings section, no panel |
+| Embedded UI | `<AgentChat>`, `<HtmlFrame>` | not adopted |
+| Screens | `PluginScreenProps.openScreen` added | additive; the screen keeps `navigation` |
+| Server helpers | `terminateProcessWith`, `isWrapperLaunch`, `usage.report`, ACP session retirement | unused |
+| Link opening | `openExternalUrl` applies the unified link policy (`javascript:` / `data:` / `file:` blocked) | the plugin opens no external link, so nothing changes |
+| Agent MCP tools | caller lineage, cross-provider mode ceilings, reserved `paseo.*` label names | not reached: the plugin reads labels and never writes one, and registers no agent MCP tool |
+
+The declaration diff is additive for every symbol the client compiles against (`addHook`,
+`registerSettings`, `server.handle`, `addScreen`, `addSidebarHeaderItem`, `addSettingsScreen`,
+`SettingsSection`, `usePaseo` / `useRpc` / `useSettings`, `paseo.agents.ref()` — `refresh` /
+`reload`). 0.20.0's plugin-keyboard-shortcut work is opt-in (`addKeybinding`), so nothing the client
+already registers changes meaning.
+
+### Reverse review of the client
+
+The "bottom-up" pass over the client found no defect worth a code change: the connection probe
+already returns a structured result for every failure (an unparsable body, a non-object answer, a
+404/401 from the host), `connections.json` is validated record by record and written atomically with
+mode 0600, the sweep cannot overlap itself, and every hook path resolves an unreadable state to "do
+not inject". Two observations are recorded rather than changed: an MCP URL with a scheme other than
+`http(s)` is stored as typed and fails the probe with a network error instead of being rejected at
+save time, and the probe follows a redirect (Node's `fetch` strips `Authorization` across origins,
+so a key is not forwarded to a third-party host).
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.20.0; `npm test` — 10 files, **108 tests** pass
+(unchanged from 0.18.1: the review produced no behavioural change to cover). Still not verified live:
+the plugin is `disabled` on this machine, so the probe remains exercised against the stub host in
+`tests/probe.test.ts`, not a real remote memory host.
 
 ## Plugin 0.18.1 — code review: opt-out label and periodic checks (2026-12-06)
 

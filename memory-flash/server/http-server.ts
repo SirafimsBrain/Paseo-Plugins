@@ -3,6 +3,8 @@ import * as os from "node:os";
 import type { ApiKeyRecord } from "./store";
 import {
   handleJsonRpcRequest,
+  invalidRequest,
+  isJsonRpcRequest,
   SUPPORTED_PROTOCOL_VERSIONS,
   type JsonRpcRequest,
   type JsonRpcResponse,
@@ -143,6 +145,15 @@ export function resolveRoutableHost(host: string): string {
 const AUTH_FAILURE_WINDOW_MS = 60_000;
 /** Failed authentications per IP within the window before 429. */
 const MAX_AUTH_FAILURES = 10;
+/**
+ * Upper bound on tracked source addresses.
+ *
+ * The endpoint may listen on a wildcard address, so the map is fed by whatever
+ * reaches the port. Successful keys clear their own entry, but a scanner that
+ * only ever fails (or spoofed source addresses on a hostile network) would grow
+ * it forever; past this size the stale entries are dropped.
+ */
+const MAX_TRACKED_AUTH_IPS = 1024;
 
 interface HttpServerOptions {
   host: string;
@@ -163,7 +174,19 @@ class AuthFailureRateLimiter {
     );
     recent.push(now);
     this.failures.set(ip, recent);
+    if (this.failures.size > MAX_TRACKED_AUTH_IPS) this.prune(now);
     return recent.length > MAX_AUTH_FAILURES;
+  }
+
+  /**
+   * Drops addresses with no failure inside the window. Called only when the map
+   * is over its bound, so the ordinary path stays a single map lookup.
+   */
+  private prune(now: number): void {
+    for (const [ip, timestamps] of this.failures) {
+      const latest = timestamps[timestamps.length - 1] ?? 0;
+      if (now - latest >= AUTH_FAILURE_WINDOW_MS) this.failures.delete(ip);
+    }
   }
 
   recordSuccess(ip: string): void {
@@ -385,6 +408,14 @@ export class McpHttpServer {
         });
         return;
       }
+      // Parsed, not validated: `null`, an array, a scalar or an object without a
+      // `method` would have thrown inside the dispatcher, and an exception here
+      // escapes the request callback and takes the daemon down — from the
+      // network, with a valid key. Answer the protocol error instead.
+      if (!isJsonRpcRequest(request)) {
+        this.sendJson(res, 200, invalidRequest());
+        return;
+      }
       this.dispatch(request, key, res);
     });
   }
@@ -417,12 +448,27 @@ export class McpHttpServer {
       }
     }
 
-    const response: JsonRpcResponse | null = handleJsonRpcRequest(
-      request,
-      this.options.context,
-      this.options.serverInfo,
-      (message) => this.log(message),
-    );
+    let response: JsonRpcResponse | null;
+    try {
+      response = handleJsonRpcRequest(
+        request,
+        this.options.context,
+        this.options.serverInfo,
+        (message) => this.log(message),
+      );
+    } catch (cause) {
+      // Last line of defence: no payload may turn an authenticated request into
+      // an uncaught exception. A tool error is already an `isError` result above
+      // this, so reaching here means the dispatcher itself failed.
+      const message = cause instanceof Error ? cause.message : String(cause);
+      this.log(`[memory-flash] request ${request.method} failed: ${message}`);
+      this.sendJson(res, 200, {
+        jsonrpc: "2.0",
+        id: request.id ?? null,
+        error: { code: -32603, message: `Internal error: ${message}` },
+      });
+      return;
+    }
 
     if (response === null) {
       // Notification — accepted, nothing to send.

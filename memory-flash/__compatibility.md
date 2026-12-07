@@ -1,7 +1,49 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.18.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.19.2`,
-verified against **Paseo 0.19.2 (2026-12-06)**.
+Current: plugin **0.18.2**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
+verified against **Paseo 0.20.0 (2026-12-07)**.
+
+## Plugin 0.18.2 — Paseo 0.20.0 compatibility pass and transport hardening (2026-12-07)
+
+Patch release (0.18.1 → 0.18.2), lock-step with `memory-flash-client` 0.18.2. `requirements.paseo`
+stays `>=0.17.0`, and no RPC name, MCP tool name, settings key or database schema changed.
+
+### What 0.20.0 changes for plugins
+
+| Area | Change in `@getpaseo/plugin` 0.20.0 | Reach here |
+| --- | --- | --- |
+| Deprecations | the set is **unchanged** — the same eighteen marks (`server.before` / `server.on`, `addSurface`, `addSidebarItem`, `openSurface`, `openPanel`, the panel `context` / `agentId` fields, `SettingsGroup`, the `client/react-native` entry, `useRevealedText`, the provider report fields) | none used |
+| Actions and keybindings | `client.addAction`, `client.addKeybinding`, `useActionScope`, `useActionHandler`, `<Shortcut>`, `PluginCommandCenterActionItem` | not adopted (new surface); recorded as a recommendation |
+| Composer pills | `client.addComposerPillItem`, `PluginComposerPillItemProps`, `<ComposerPill>` | not adopted; the existing `addComposerItem` registration is current |
+| Panels | `params` zod schemas, `identity(params)` tab coalescing, `tab.setTitle`, `minWidth` on workspace / agent / file panels | not adopted: this plugin opens a screen and registers Command Center items, no panel |
+| Embedded UI | `<AgentChat>`, `<HtmlFrame>` with a CSP allow-list | not adopted |
+| Screens | `PluginScreenProps.openScreen` added | additive; the screen keeps its `navigation` handle |
+| Command Center | `addCommandCenterItem` also accepts an action item; sub-lists for models / profiles / files / themes | additive; the existing items are unchanged |
+| Server helpers | `terminateProcessWith`, `isWrapperLaunch`, `usage.report` on a discovery result, ACP session retirement | unused |
+| Link opening | `openExternalUrl` now applies Paseo's unified policy (`http(s)` → system browser, custom schemes with consent, `paseo://` in-app, `javascript:` / `data:` / `file:` blocked) | the plugin opens no external link |
+| Agent MCP tools | caller lineage, cross-provider mode ceilings and reserved `paseo.*` label names are enforced | not reached: the plugin reads labels and never writes one, and its `memory_flash_recall` is a `defineAgentTool` attachment, not an MCP server |
+
+The declaration diff `0.19.2 → 0.20.0` is additive for every symbol this plugin compiles against
+(`addHook`, `registerSettings`, `server.handle`, `defineSubscription`, `defineAgentTool`,
+`server.notifications`, `addScreen`, `addSidebarHeaderItem`, `addComposerItem`, `SettingsSection`,
+`usePaseo` / `useRpc` / `useSettings` / `useSubscription` / `useComposer`, `paseo.agents.ref()` —
+`refresh` / `reload` / `setMetadata` / `send`).
+
+### Defects found by the reverse review and fixed
+
+| Area | Defect | Fix |
+| --- | --- | --- |
+| JSON-RPC dispatch | `JSON.parse` output went straight into the `switch`. `null`, `["…"]` (a batch, which MCP does not use), `42`, or an object without `method` reached `request.method.startsWith(…)` in the default branch and threw a `TypeError` out of the transport: over HTTP it escaped the request callback and took the **daemon** down, over stdio it killed the **MCP server process** — reachable from the network with a valid key, and from an agent's own harness | `isJsonRpcRequest()` validates the payload inside `handleJsonRpcRequest` (and in the Paseo-down gate) and answers `-32600 Invalid Request` with a null id; the HTTP transport also rejects the body before dispatching, so the caller gets a JSON-RPC error rather than a 500 |
+| HTTP dispatch | any unexpected throw inside the dispatcher was an uncaught exception in the request callback | a last-resort `try/catch` answers `-32603 Internal error` and logs the message; tool failures keep their existing `isError` result |
+| stdio framing | both stdio loops accumulated stdin into an unbounded string while waiting for `\n`; a client that never sent one grew the process without limit | `server/stdio-framing.ts` bounds a pending line at 8 MiB characters, drops the rest of that line, reports it once and answers `-32600`; the framing semantics (one message per line, blank lines skipped) are unchanged |
+| Auth rate limiter | the per-IP failure map only ever grew; a wildcard bind is fed by whatever reaches the port, and only a successful key cleared an entry | past 1024 tracked addresses the stale entries are dropped before counting the new failure |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.20.0; `npm test` — **26 files, 296 tests** pass
+(0.18.1: 25 files, 286 tests; +10 for the payload and framing guards). The bundled stdio entry
+(`dist/mcp-server.js`) was rebuilt and is committed. Live: the daemon on this machine is **0.20.0**
+and loads the plugin (`[memory-flash] Plugin ready`, session opens answering from the agent-record
+and capability paths), but the invalid-payload cases were exercised in tests, not by hand against
+the live endpoint.
 
 ## Plugin 0.18.1 — code review: opt-out label, notifications, integrity (2026-12-06)
 
