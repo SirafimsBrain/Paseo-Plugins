@@ -80,6 +80,27 @@ export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInpu
   ].join("\n");
 }
 
+/**
+ * Orchestration instruction that explicitly requires CREATING a new agent on
+ * the remote host: workspace and provider/model are resolved on the
+ * destination (remote creation needs both; caller defaults apply only to the
+ * calling daemon), and the new agentId must be reported back — so the
+ * orchestrating agent never has to guess or explore how to connect.
+ */
+export function formatPaseoRemoteServerNewAgentPrompt(
+  input: PaseoRemoteServerPromptInput,
+): string {
+  const serverId = required(input.serverId, "serverId");
+  const label = sanitizeDisplayValue(input.serverLabel) ?? "(no label)";
+
+  return [
+    `PASEO ORCHESTRATION — create a NEW agent on Paseo host ${label} (serverId=${serverId}) and run the task below on it; do not run the task locally.`,
+    `Steps, in order: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports) → paseo_list_workspaces(serverId) and pick the workspace the task names (create one there only if the task asks for isolation) → paseo_list_profiles(serverId) and choose the profile whose notes best fit the task; if none fits, pick any provider configured on that host and say which you chose → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<short task title>", initialPrompt:<task below>, notifyOnFinish:true, settings:<profile modeId/thinking/features>}) → in your first reply report the new agentId, then monitor with paseo_get_agent_status({serverId, agentId}).`,
+    STOP_RULE,
+    "Task:",
+  ].join("\n");
+}
+
 /** Minimal orchestration instruction for one existing agent on one Paseo host. */
 export function formatPaseoRemoteAgentPrompt(input: PaseoRemoteAgentPromptInput): string {
   const serverId = required(input.serverId, "serverId");

@@ -40,6 +40,11 @@ leaving the app.
   using shows its agents even when the daemon-side registry route is offline), falling back
   to the daemon route. Archived agents are omitted; closed agents remain listed because
   Paseo can resume them.
+- **New-agent target** — **Insert new-agent target** / **Copy new-agent target** on each
+  server row insert a 4-line block that makes the receiving agent CREATE a new remote
+  agent with Paseo's documented creation contract (destination workspace + explicit
+  provider/model from that host's profiles, ordered tool steps, report the new agentId,
+  hard stop on unreachable host) — no guessing, no connectivity research.
 - **Insert** (per agent) — inserts a compact English prompt for one existing remote agent,
   including exact `serverId`, full `agentId`, server/agent identity, verified
   provider/model/workspace context when available, `paseo_get_agent_status` preflight,
@@ -107,6 +112,15 @@ row moves to the top with an accent border; the tree is never filtered, because 
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
 
+## Version 0.5.0 — new-agent target insertion (2026-12-08)
+
+New **Insert new-agent target** / **Copy new-agent target** buttons: a 4-line block that
+spells out Paseo's remote-creation contract ("destination workspace + explicit
+provider/model", per `docs/connected-hosts.md`) as ordered steps — list_hosts →
+list_workspaces → list_profiles (with an explicit no-profile fallback) → create_agent →
+report the new agentId — plus the same one-line hard stop. Passing only a serverId no
+longer leaves the orchestrating agent guessing whether/how to launch a remote agent.
+
 ## Version 0.4.0 — one-instruction blocks and multi-agent fan-out (2026-12-08)
 
 Inserted orchestration blocks follow the official workflow style
@@ -153,7 +167,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.4.0**.
+Current plugin version: **0.5.0**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

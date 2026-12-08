@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatPaseoRemoteAgentPrompt,
   formatPaseoRemoteAgentsPrompt,
+  formatPaseoRemoteServerNewAgentPrompt,
   formatPaseoRemoteServerPrompt,
   sanitizeDisplayValue,
 } from "../shared/orchestration-prompt";
@@ -35,6 +36,37 @@ describe("formatPaseoRemoteServerPrompt", () => {
 
   it("rejects an empty server id", () => {
     expect(() => formatPaseoRemoteServerPrompt({ serverId: "   " })).toThrow(/serverId/);
+  });
+});
+
+describe("formatPaseoRemoteServerNewAgentPrompt", () => {
+  it("orders explicit creation steps on the destination and reports the new agentId", () => {
+    const prompt = formatPaseoRemoteServerNewAgentPrompt({ serverId, serverLabel: "omnirouter" });
+
+    expect(prompt.split("\n").length).toBe(4);
+    expect(prompt).toContain(
+      `create a NEW agent on Paseo host "omnirouter" (serverId=${serverId})`,
+    );
+    expect(prompt).toContain("do not run the task locally");
+    // Steps must appear in the documented order: hosts -> workspaces -> profiles -> create.
+    const order = ["paseo_list_hosts", "paseo_list_workspaces", "paseo_list_profiles", "paseo_create_agent"].map(
+      (tool) => prompt.indexOf(tool),
+    );
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(prompt).toContain(
+      'paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<short task title>", initialPrompt:<task below>, notifyOnFinish:true, settings:<profile modeId/thinking/features>})',
+    );
+    expect(prompt).toContain("report the new agentId");
+    expect(prompt).toContain("if none fits, pick any provider configured on that host");
+    expect(prompt).toContain("create one there only if the task asks for isolation");
+    expect(prompt).toContain("report that in one line and stop");
+    expect(prompt).toContain("do not research how to connect");
+    expect(prompt).toMatch(/Task:\s*$/);
+  });
+
+  it("rejects an empty server id", () => {
+    expect(() => formatPaseoRemoteServerNewAgentPrompt({ serverId: "" })).toThrow(/serverId/);
   });
 });
 

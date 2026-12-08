@@ -539,3 +539,39 @@ the daemon-reported-serverId rule, and the stop rule.
 Evidence: typecheck + **3 files / 29 tests** (new fan-out tests; size asserts:
 3 lines per single block, header+targets+rule+Task for fan-out). Second digit
 bumped: the fan-out insertion is new functionality.
+
+## 18. Plugin 0.5.0 — new-agent target insertion (2026-12-08)
+
+### 18.1 Why
+
+Passing only a `serverId` and expecting the orchestrating agent to "just launch
+a remote agent by default" is a guess-fest: Paseo's documented rule is
+"remote creation requires a destination workspace and explicit provider/model;
+caller filesystem defaults apply only on the calling daemon"
+(`docs/connected-hosts.md`). Left to infer this, agents burn tokens exploring
+how to connect or what to pick. 0.5.0 removes the guessing: a dedicated block
+spells the creation contract as an ordered, closed list of steps.
+
+### 18.2 What changed
+
+- New `formatPaseoRemoteServerNewAgentPrompt(input)` — 4 lines (~1.06k chars):
+  1. target: create a NEW agent on host X (serverId given), never run locally;
+  2. ordered steps: `paseo_list_hosts` (enabled+online → daemon-reported
+     serverId) → `paseo_list_workspaces(serverId)` pick the workspace the task
+     names (create one only if the task asks for isolation) →
+     `paseo_list_profiles(serverId)` match profile notes to the task, with an
+     explicit fallback ("if none fits, pick any provider configured on that
+     host and say which you chose") → `paseo_create_agent({serverId,
+     workspaceId, provider:"<profile provider/model>", title, initialPrompt,
+     notifyOnFinish:true, settings:<profile modeId/thinking/features>})` →
+     report the new agentId in the first reply, then monitor the pair;
+  3. the same hard stop rule;
+  4. `Task:`.
+- Panel server row gained **Insert new-agent target** and **Copy new-agent
+  target** buttons next to "Insert server target". The existing server block
+  stays "pick an existing agent, create only if asked" — the new button is the
+  explicit creation intent.
+
+Evidence: typecheck + **3 files / 31 tests** (step-order assertion: hosts →
+workspaces → profiles → create_agent; create-agent payload shape; report-agentId
+requirement). Second digit bumped: new functionality.

@@ -14,6 +14,7 @@ import { scaledFont, type HostTypography } from "../shared/host-fonts";
 import {
   formatPaseoRemoteAgentPrompt,
   formatPaseoRemoteAgentsPrompt,
+  formatPaseoRemoteServerNewAgentPrompt,
   formatPaseoRemoteServerPrompt,
 } from "../shared/orchestration-prompt";
 import {
@@ -580,6 +581,30 @@ export function HostSyncPanel({
                   registrationId: registration?.registrationId ?? null,
                 }),
                 "server target",
+              );
+            })}
+            {action("Insert new-agent target", "neutral", () => {
+              const serverId = row.serverId;
+              if (serverId === null) return;
+              insertPromptBlock(
+                formatPaseoRemoteServerNewAgentPrompt({
+                  serverId,
+                  serverLabel: row.label,
+                  registrationId: registration?.registrationId ?? null,
+                }),
+                "new-agent server target",
+              );
+            })}
+            {action("Copy new-agent target", "neutral", () => {
+              const serverId = row.serverId;
+              if (serverId === null) return;
+              copyTarget(
+                formatPaseoRemoteServerNewAgentPrompt({
+                  serverId,
+                  serverLabel: row.label,
+                  registrationId: registration?.registrationId ?? null,
+                }),
+                `Copied Paseo new-agent server target ${serverId}`,
               );
             })}
             {row.serverId !== params.host

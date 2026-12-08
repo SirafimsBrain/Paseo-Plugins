@@ -12,6 +12,16 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — agent list via app host connection (0.3.2): typecheck and 28 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — preflight one check + hard stop in prompt blocks (0.3.3): typecheck and 29 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — one-instruction blocks + multi-agent fan-out (0.4.0): typecheck and 29 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — new-agent target insertion (0.5.0): typecheck and 31 tests pass |
+
+## Plugin 0.5.0 — new-agent target insertion (2026-12-08)
+
+Minor release (0.4.0 → 0.5.0: new functionality; no `requirements` change, no new SDK
+APIs). **Insert new-agent target / Copy new-agent target** buttons on each server row emit
+a 4-line block encoding Paseo's remote-creation contract (workspace + explicit
+provider/model from the destination host's profiles, ordered `paseo_list_hosts →
+paseo_list_workspaces → paseo_list_profiles → paseo_create_agent`, report the new agentId,
+shared hard stop). Evidence: typecheck + 31 tests. Detail in `__doc.md` §18.
 
 ## Plugin 0.4.0 — one-instruction blocks and multi-agent fan-out (2026-12-08)
 
