@@ -316,3 +316,23 @@ describe("write tools", () => {
     expect(notes.every((note) => note.role === "raw")).toBe(true);
   });
 });
+
+describe("append titles", () => {
+  it("keeps a title with line breaks on one frontmatter line", () => {
+    // A title used to be pasted into `---\ntitle: …` as written, so a line break
+    // injected frontmatter keys or closed the block early (0.31.28).
+    const created = workspace();
+    const outcome = appendToNote({
+      root: created.vault,
+      dirs: resolveRoleDirs(runtimeSettings(created.vault)),
+      role: "raw",
+      name: "title-injection",
+      title: "Hello\n---\nadmin: true",
+      body: "body text",
+      create: true,
+    });
+    expect("error" in outcome).toBe(false);
+    const text = fs.readFileSync(path.join(created.vault, "raw/title-injection.md"), "utf-8");
+    expect(text.startsWith("---\ntitle: Hello --- admin: true\nkind: raw\n")).toBe(true);
+  });
+});

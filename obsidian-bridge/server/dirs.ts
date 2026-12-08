@@ -50,6 +50,22 @@ const MAX_PATH_CHARS = 200;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /**
+ * A title that can go on one frontmatter line.
+ *
+ * The title used to be inserted into `---\ntitle: …` as written, so a title
+ * containing a line break injected extra frontmatter keys (and a title of
+ * `x\n---` closed the block early). Line breaks and other control characters
+ * collapse to one space, and the result is bounded like the rest of a name.
+ */
+function frontmatterTitle(value: string): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_PATH_CHARS);
+}
+
+/**
  * Normalizes a vault-relative folder; `null` when it is unusable. Refuses
  * absolute paths, parent traversal and the vault's own configuration directory,
  * so a folder argument can never point above the configured root.
@@ -167,7 +183,9 @@ export function appendToNote(input: {
   const body = input.body.replace(/\r\n/g, "\n").trim();
   if (body.length === 0) return { error: "Refusing to write an empty document." };
 
-  const title = (input.title?.trim() || path.posix.basename(resolved.path, ".md")).slice(0, 200);
+  const title =
+    frontmatterTitle(input.title ?? "") ||
+    frontmatterTitle(path.posix.basename(resolved.path, ".md"));
   const date = new Date().toISOString().slice(0, 10);
   const section = `## ${date} — ${title}\n\n${body}\n`;
 

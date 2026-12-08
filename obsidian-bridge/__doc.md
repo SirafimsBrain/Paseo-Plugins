@@ -380,7 +380,7 @@ stays idle without a path; the hook itself only reads settings and the agent rec
 | `allowedExtensions` | `.md` | Comma-separated extensions the read and edit tools accept (0.20.13). A user keeping `.txt`/`.rst` notes in the same directory adds them; dot files and extensionless files are refused regardless. Indexing remains Markdown-only. |
 | `indexingEnabled` | `true` | Pause indexing without clearing the path. |
 | `includeFolders` | `""` | Comma-separated vault-relative folders. |
-| `excludeGlobs` | `.obsidian/**, .trash/**, .git/**, .smart-env/**` | Comma-separated globs, `*`/`**` supported. |
+| `excludeGlobs` | `.obsidian/**, .trash/**, .git/**, .smart-env/**` | Comma-separated globs, `*`/`**` supported. A `**` segment followed by `/` means "at any depth, the root included" (gitignore's rule), so `**/secrets.md` also matches a `secrets.md` at the vault root (0.31.28). |
 | `ftsStemming` | `false` | `porter` tokenizer (English-only); changing it triggers a rebuild. |
 | `reconcileMinutes` | `10` | Background reconcile interval. |
 | `indexRefreshSeconds` | `15` | Minimum interval between automatic standalone scans (1–3600). |
@@ -1387,6 +1387,10 @@ why.
 | Authoritative links | `GET /vault/{path}` with `Accept: application/vnd.olrapi.note+json` | `obsidian_outline`, panel preview |
 | Open in app | `POST /open/{path}` | panel button (RPC) |
 | Live vault events | `POST /events/vault/{create,modify,delete,rename}/` + SSE | indexer pending queue |
+
+The event stream URL is chosen by whatever answers `/events/vault/…`, and following it sends the `Authorization`
+header there. It is therefore followed only when its protocol, host and port match the configured endpoint (0.31.28);
+a foreign URL is reported and not retried, rather than handing the Local REST API key to a host the user never named.
 
 **Retrieval.** Obsidian returns note paths in its own ranking order. Each path that exists in the index contributes
 `0.6 / (60 + rank)` to the same RRF map, i.e. a note-level signal below chunk BM25 (1.0) and semantic (0.9). Paths missing

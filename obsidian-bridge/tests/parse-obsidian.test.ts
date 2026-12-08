@@ -90,4 +90,18 @@ describe("Dataview inline fields", () => {
     const parsed = parseNote("# A\n\nstatus:: draft\n", "a.md");
     expect(parsed.inlineFields.status).toEqual(["draft"]);
   });
+
+  it("treats `__proto__` and `constructor` as ordinary field names", () => {
+    // The record used to inherit from Object.prototype, so `fields[key] ??= []`
+    // saw `Object.prototype` instead of undefined and threw on `.push` — one
+    // note could fail its whole parse (0.31.28).
+    const fields = extractInlineFields(["__proto__:: polluted", "constructor:: builtin"].join("\n"));
+    expect(Object.getPrototypeOf(fields)).toBeNull();
+    expect(fields["__proto__"]).toEqual(["polluted"]);
+    expect(fields.constructor).toEqual(["builtin"]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    const parsed = parseNote("# A\n\n__proto__:: polluted\n", "a.md");
+    expect(parsed.inlineFields["__proto__"]).toEqual(["polluted"]);
+  });
 });

@@ -70,10 +70,18 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
   const runSearch = useCallback(
     async (term?: string) => {
       const trimmed = (term ?? query).trim();
+      // An empty box is not a query: the RPC requires at least one character, so
+      // sending the old `" "` placeholder answered with a schema error instead
+      // of a sentence (0.31.28).
+      if (trimmed.length === 0) {
+        setHits([]);
+        setMessage("Type a word or two to search the vault.");
+        return;
+      }
       setBusy(true);
       setMessage(null);
       try {
-        const result = await searchRpc({ query: trimmed.length > 0 ? trimmed : " " });
+        const result = await searchRpc({ query: trimmed });
         setHits(result.hits);
         setMessage(result.hits.length === 0 ? (result.note ?? "No results.") : null);
       } catch (cause) {

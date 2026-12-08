@@ -25,6 +25,16 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 - **A note as a Paseo file tab (0.22.18).** `.md`/`.markdown` files open in a read-only Markdown panel with their path and
   line range; the workspace tab keeps its query and preview across tab switches, a workspace-row badge shows a running
   index or an index error, and `/obsidian <query>` opens the knowledge base with the search already run.
+- **Paseo 0.20.0 compatibility pass (0.31.28).** Reviewed against the 0.20.0 release and typechecked on SDK 0.20.2: no
+  deprecated plugin API is used — the plugin registers screens, workspace and file panels, a sidebar header item, a
+  composer item, an attachment source, a slash command and Command Center items, none of them a deprecated entry point
+  — so nothing had to be replaced. The same pass fixed what a top-down review of the tool surface found: an
+  `excludeGlobs` pattern that starts with a double star now matches at the vault root as well as deeper
+  (`**/secrets.md` used to leave a root-level `secrets.md` indexed), an empty search box answers with a sentence
+  instead of a schema error, a document title cannot inject frontmatter lines, a Dataview field named `__proto__` can no
+  longer fail a note's parse, the file watcher applies the scanner's 4 MiB note limit, an event stream on another host
+  is not followed (so the Local REST API key stays with the configured endpoint), and one failing MCP request answers
+  with an error instead of taking the agent's server process down.
 - **Paseo 0.17.1 compatibility pass (0.21.18).** Reviewed against the 0.17.1 release and typechecked on SDK 0.17.3: no
   deprecated plugin API is used (the plugin calls `addHook`, `addScreen`, `addSidebarHeaderItem`, `openScreen` and
   `SettingsSection`, not their deprecated predecessors), so nothing had to be replaced. The dev pin is
@@ -218,7 +228,8 @@ fence is stored as `secret-lock` plus AES-256-GCM ciphertext, so the bridge chun
 the plaintext never reaches the index, a snippet, an agent or a vector. There is deliberately no secret detection and no
 frontmatter redaction: a heuristic that misses one note would be worse than a clear rule. Notes that must not be indexed at
 all belong outside `vaultPath`/`includeFolders`, or under an `excludeGlobs` pattern (`**/secrets.md`, `**/*.key`,
-`Private/**` — the same glob dialect as `*`/`**`); the next scan drops them from the index together with their chunks and
+`Private/**` — the same glob dialect as `*`/`**`, where a leading `**/` matches at any depth, the vault root included);
+the next scan drops them from the index together with their chunks and
 vectors. `excludeGlobs` is the plugin's only exclusion mechanism — there is no separate secret scanner to configure or
 trust. Details: [__doc.md](./__doc.md) §12.
 
@@ -236,7 +247,7 @@ the normal lexical + graph + semantic path and is reported in the panel and `obs
 ## Requirements
 
 - Paseo `>= 0.17.0` (the agent instruction uses `appendSystemPrompt`, which older daemons reject); verified against the
-  0.17.1 release (typecheck and tests on SDK 0.17.3) — see [__compatibility.md](./__compatibility.md).
+  0.20.0 release (typecheck and tests on SDK 0.20.2) — see [__compatibility.md](./__compatibility.md).
 - Node.js `>= 22.13` (the index uses the built-in `node:sqlite` with FTS5, which needs no flag from 22.13; verified on
   Node 24). The same floor applies to the standalone server.
 - Semantic search downloads a model once (~118 MB for the default q8 e5-small) into

@@ -122,7 +122,13 @@ function main(): void {
         respondError(null, -32700, "Parse error");
         continue;
       }
-      void handleRequest(request, serverInfo);
+      void handleRequest(request, serverInfo).catch((cause: unknown) => {
+        // One malformed note or an unexpected argument must answer that request
+        // with an error, not take the agent's MCP process down with it.
+        const message = cause instanceof Error ? cause.message : String(cause);
+        process.stderr.write(`[obsidian-bridge] request failed: ${message}\n`);
+        respondError(request.id ?? null, -32603, `Internal error: ${message}`);
+      });
     }
   });
 

@@ -2,6 +2,44 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.31.28 — Paseo 0.20.0 compatibility pass and input hygiene (2026-12-08)
+
+Patch release (0.31.27 → 0.31.28). No new MCP tool, settings key, RPC shape or agent-visible behaviour change.
+
+- **SDK.** The dev pin moves from `@getpaseo/plugin ^0.17.1` to `^0.20.2`; typecheck and the full suite run against it.
+  `requirements.paseo` stays `>=0.17.0`: the plugin uses no API newer than 0.17, so the floor describes what it needs
+  rather than the version it was tested on.
+- **No deprecated API.** Checked against the 0.20.0 declarations: `addHook`, `addScreen`, `addSidebarHeaderItem`,
+  `addWorkspacePanel`, `addFilePanel`, `addWorkspaceRowBadgeItem`, `addComposerItem`, `addAttachmentSource`,
+  `addSlashCommand`, `addSettingsScreen`, `addCommandCenterItem`, `openScreen`, `useTabState`, `useFileText`,
+  `useSubscription` and the `Settings*` components are all current. The deprecated entry points 0.17–0.20 marks
+  (`addSidebarView`, `addSidebarFooterItem`, `openPanel`, `context: "workspace"` panel registration, the
+  `@getpaseo/plugin/client/react-native` UI re-export) are not used by this plugin.
+- **`excludeGlobs` `**` semantics.** A double-star segment followed by a slash now means "at any depth, the root
+  included", matching gitignore: `**/secrets.md` matches `secrets.md`, `notes/secrets.md` and `a/b/secrets.md`, and
+  `a/**/b` matches `a/b`. Before, the pattern required at least one directory, so the note a user excluded at the vault
+  root was indexed, chunked and embedded anyway. The README's Secrets section documents the rule.
+- **Empty search.** The knowledge-base screen and the workspace panel used to send `" "` for an empty box, which the RPC
+  schema (`trim().min(1)`) rejects; both now answer "Type a word or two to search the vault." without a call.
+- **Frontmatter titles.** `appendToNote` collapses a title's control characters and line breaks onto one line (and caps
+  it at 200 characters) before writing `title:` — a title containing `\n---` could inject keys or close the block.
+- **Dataview fields.** `extractInlineFields` builds a null-prototype record, so a note containing `__proto__:: value` or
+  `constructor:: value` yields ordinary fields instead of a `TypeError` that failed the note's whole parse.
+- **Watcher limit.** The watched-note flush now applies the scanner's 4 MiB `MAX_NOTE_BYTES` cap before reading, so a
+  large attachment renamed to `.md` cannot be read into memory.
+- **Event stream origin.** `subscribeEvents` refuses a stream URL whose protocol/host/port differ from the configured
+  Local REST API endpoint (a different loopback spelling on the same port is still accepted). The `Authorization` header
+  would otherwise be sent to whatever host the endpoint named.
+- **MCP robustness.** `handleRequest` rejections are answered with JSON-RPC error `-32603` and logged to stderr; before,
+  an unexpected throw was an unhandled rejection, which ends the agent's MCP process.
+- Linux first: verified on Linux (Node 24.20.0). macOS and Windows remain development-in-perspective; no run on those
+  platforms was performed.
+
+  Deliberately not tested here: the event-stream origin rule needs a live Local REST API endpoint that returns a foreign
+  URL, so it is covered by code only, not by a test.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — 59 files, 513 tests passed; `npm run bundle` exit 0.
+
 ## Plugin 0.31.27 — standalone defaults and agent registration command (2026-12-01)
 
 Feature release (0.30.27 → 0.31.27). No new MCP tool, settings schema change or RPC change; the Paseo plugin itself behaves

@@ -1,7 +1,7 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.31.27**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.17.1`,
-verified against **Paseo 0.17.1 (SDK 0.17.3, 2026-11-23)** — **compatible**.
+Current: plugin **0.31.28**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
+verified against **Paseo 0.20.0 (SDK 0.20.2, 2026-12-07)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -12,11 +12,29 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 Compatible.
 
-**Evidence (0.31.27):** `npm run typecheck` exit 0; `npm test` — 58 files, 508 tests passed (Node 24.20.0, Linux).
-`pi-mcp.test.ts` now isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
+**Evidence (0.31.28):** `npm run typecheck` exit 0; `npm test` — 59 files, 513 tests passed (Node 24.20.0, Linux);
+`npm run bundle` exit 0 (the two `dist/` bundles are built at install time and are not tracked).
+`pi-mcp.test.ts` isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
+
+**Paseo 0.20.0 pass:** no deprecated plugin API is in use. The plugin calls `addHook`, `addScreen`,
+`addSidebarHeaderItem`, `addWorkspacePanel`, `addFilePanel`, `addWorkspaceRowBadgeItem`, `addComposerItem`,
+`addAttachmentSource`, `addSlashCommand`, `addSettingsScreen`, `addCommandCenterItem`, `openScreen`, `useTabState`,
+`useFileText`, `useSubscription` and `Settings*` from `@getpaseo/plugin/client/ui` — all current in 0.20. The new
+`params`/`identity`/`minWidth`/`tab.setTitle` options, actions/keybindings and `<AgentChat>`/`<HtmlFrame>` are unused
+and are listed as proposals instead of being adopted unasked.
 
 ## Release notes
 
+- **0.31.28** — **Paseo 0.20.0 compatibility pass and input-hygiene fixes.** No new tool, settings key or RPC shape.
+  The dev pin moves to `@getpaseo/plugin ^0.20.2`; no deprecated API was found, so nothing was replaced. Fixes found by a
+  top-down review: an `excludeGlobs` pattern beginning with a double star matches at the vault root too (`**/secrets.md`
+  used to index a root-level `secrets.md`; `a/**/b` also matches `a/b`); an empty query in the screen and the workspace
+  panel answers "Type a word or two…" instead of failing the RPC's `min(1)` check; a write title is collapsed onto one
+  line, so it cannot inject frontmatter keys or close the block; a Dataview field named `__proto__`/`constructor` is an
+  ordinary field instead of a parse crash; the watcher applies the scanner's 4 MiB limit before reading a note; an
+  Obsidian event stream URL on another host is refused, so the Local REST API key is never sent to a host the user did
+  not configure; and an unexpected throw in one MCP request answers JSON-RPC error `-32603` instead of rejecting the
+  promise and ending the agent's server process.
 - **0.31.27** — **Standalone defaults and direct agent registration.** `settings.example.json` now carries every runtime
   setting at its default. The standalone installer installs `obsidian-bridge-register-mcp.sh` and links it into
   `~/.local/bin`; `status`, `register` and `unregister` manage the server entry in OpenCode, Kilo, Cline and Pi (the same

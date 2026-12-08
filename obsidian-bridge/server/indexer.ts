@@ -15,7 +15,7 @@ import { parseNote } from "./parse";
 import { indexPathFor, modelsDir, resolveVaultRoot } from "./paths";
 import { scanVault, type ScanOutcome } from "./scan";
 import { BridgeStore } from "./store";
-import { isExcluded, isIncluded, isMarkdownPath, isPlanSystemPath, looksLikeVault } from "./vault";
+import { isExcluded, isIncluded, isMarkdownPath, isPlanSystemPath, looksLikeVault, MAX_NOTE_BYTES } from "./vault";
 import { DEFAULT_PLAN_ROOT, planRootSummary } from "./plan/paths";
 
 /**
@@ -485,6 +485,13 @@ export class VaultIndexer {
         }
         if (isPlanSystemPath(rel)) {
           // A note moved into `_archive` or `__history` leaves the index.
+          this.store.deleteNote(rel);
+          changed = true;
+          continue;
+        }
+        // The same size cap the scanner applies: a watched change must not read
+        // a multi-gigabyte attachment into memory (0.31.28).
+        if (stat.size > MAX_NOTE_BYTES) {
           this.store.deleteNote(rel);
           changed = true;
           continue;

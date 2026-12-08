@@ -36,15 +36,29 @@ export function splitList(value: string): string[] {
     .filter((entry) => entry.length > 0);
 }
 
-/** Converts the small glob dialect used by the settings (`*`, `**`) to a regexp. */
+/**
+ * Converts the small glob dialect used by the settings (`*`, `**`) to a regexp.
+ *
+ * A double-star segment followed by a slash means "at any depth, the root
+ * included", the way gitignore reads it: `**` then `/secrets.md` has to match
+ * `secrets.md` as well as `notes/secrets.md`. Matching only a nested path would
+ * silently index the note the user excluded (0.31.28). A double star between
+ * folders (`a`, `**`, `b`) also matches `a/b`, and a trailing double star keeps
+ * its "everything below" meaning.
+ */
 export function globToRegExp(glob: string): RegExp {
   let pattern = "";
   for (let index = 0; index < glob.length; index += 1) {
     const char = glob[index];
     if (char === "*") {
       if (glob[index + 1] === "*") {
-        pattern += ".*";
-        index += 1;
+        if (glob[index + 2] === "/") {
+          pattern += "(?:.*/)?";
+          index += 2;
+        } else {
+          pattern += ".*";
+          index += 1;
+        }
       } else {
         pattern += "[^/]*";
       }
@@ -320,6 +334,8 @@ export function resolveInsideVault(root: string, relPath: string): string | null
   const prefix = rootResolved.endsWith(path.sep) ? rootResolved : `${rootResolved}${path.sep}`;
   if (!target.startsWith(prefix)) return null;
   const rel = path.relative(rootResolved, target).replace(/\\/g, "/");
+  // The vault's configuration and trash are never notes, whatever the settings
+  // or the extension allowlist say; the walk skips them too.
   if (rel === ".obsidian" || rel.startsWith(".obsidian/")) return null;
 
   const realRoot = nearestRealPath(rootResolved);

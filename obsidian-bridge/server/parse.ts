@@ -273,7 +273,10 @@ export function extractCallout(text: string): string | null {
  * untouched.
  */
 export function extractInlineFields(body: string): Record<string, string[]> {
-  const fields: Record<string, string[]> = {};
+  // A null-prototype record: a note is untrusted text, and a line such as
+  // `__proto__:: value` must become an ordinary field instead of reaching
+  // `Object.prototype` (which crashed the whole parse).
+  const fields: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   let inFence = false;
   for (const line of body.split("\n")) {
     if (FENCE.test(line)) {
@@ -286,7 +289,9 @@ export function extractInlineFields(body: string): Record<string, string[]> {
     const key = (match[1] ?? match[2] ?? "").trim();
     const value = match[3].trim();
     if (key.length === 0 || value.length === 0) continue;
-    (fields[key] ??= []).push(value);
+    const existing = fields[key];
+    if (existing) existing.push(value);
+    else fields[key] = [value];
   }
   return fields;
 }

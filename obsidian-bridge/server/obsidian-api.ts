@@ -72,6 +72,30 @@ function isLoopback(hostname: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost");
 }
 
+/**
+ * True when `candidate` addresses the configured API endpoint.
+ *
+ * The event stream URL is chosen by the server that answers `/events/vault/…`,
+ * and following it sends the `Authorization` header there. Without this check a
+ * compromised (or misconfigured) endpoint could hand back a URL on another host
+ * and receive the user's API key with the next request (0.31.28). A different
+ * spelling of the same loopback endpoint (`localhost` vs `127.0.0.1` on the
+ * same port) is accepted, because the Local REST API plugin may return either.
+ */
+function isSameEndpoint(candidate: URL, base: URL): boolean {
+  if (candidate.protocol !== base.protocol) return false;
+  if (candidate.host === base.host) return true;
+  return (
+    isLoopback(candidate.hostname) &&
+    isLoopback(base.hostname) &&
+    (candidate.port || defaultPort(candidate.protocol)) === (base.port || defaultPort(base.protocol))
+  );
+}
+
+function defaultPort(protocol: string): string {
+  return protocol === "https:" ? "443" : "80";
+}
+
 function timeoutOf(options: ObsidianApiOptions): number {
   return options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 }
@@ -383,10 +407,19 @@ export class ObsidianApi {
     const follow = (streamUrl: string, type: string): void => {
       if (stopped) return;
       let parsed: URL;
+      let base: URL;
       try {
         parsed = new URL(streamUrl);
+        base = new URL(this.baseUrl);
       } catch {
         firstError = firstError ?? "Obsidian returned an invalid event stream URL.";
+        return;
+      }
+      // Never hand the API key to a host the user did not configure.
+      if (!isSameEndpoint(parsed, base)) {
+        firstError =
+          firstError ??
+          "Obsidian returned an event stream on another host; it was not followed, so the API key stays with the configured endpoint.";
         return;
       }
       const secure = parsed.protocol === "https:";
