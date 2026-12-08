@@ -10,6 +10,16 @@
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — remote orchestration + per-server refresh (0.3.0): typecheck and 26 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact orchestration blocks, agent dropdown, insertion fallback (0.3.1): typecheck and 28 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — agent list via app host connection (0.3.2): typecheck and 28 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — preflight one check + hard stop in prompt blocks (0.3.3): typecheck and 29 tests pass |
+
+## Plugin 0.3.3 — preflight is one check and a hard stop (2026-12-08)
+
+Patch release (0.3.2 → 0.3.3, third digit +1: prompt-text fix; no API or `requirements`
+change). Inserted orchestration blocks stop over-claiming registration, resolve the host
+by serverId or label via `paseo_list_hosts` and use the daemon-reported serverId
+afterwards, and carry a shared stop rule: failed preflight = one-line report and STOP,
+explicitly forbidding the SSH/port/host-repair/retry investigation observed in practice.
+Evidence: typecheck + 29 tests. Detail in `__doc.md` §16.
 
 ## Plugin 0.3.2 — agent list via the app's own host connection (2026-12-08)
 

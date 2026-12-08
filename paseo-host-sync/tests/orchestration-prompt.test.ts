@@ -24,24 +24,34 @@ describe("formatPaseoRemoteServerPrompt", () => {
     expect(prompt.split("\n").length).toBeLessThanOrEqual(10);
     expect(prompt).toContain("PASEO REMOTE ORCHESTRATION TARGET — SERVER");
     expect(prompt).toContain("standard remote orchestration");
-    expect(prompt).toContain(`serverId=${serverId}`);
-    expect(prompt).toContain("This host IS registered");
-    expect(prompt).toContain('do not claim "server not registered"');
-    expect(prompt).toContain("do not use SSH, local shell, or local agents");
-    expect(prompt).toContain(`paseo_list_hosts`);
-    expect(prompt).toContain(`require enabled=true and status="online"`);
-    expect(prompt).toContain(`Pass serverId=${serverId} in EVERY remote Paseo call`);
-    expect(prompt).toContain(`paseo_list_agents(serverId=${serverId})`);
-    expect(prompt).toContain(`paseo_send_agent_prompt({serverId:${serverId}, agentId`);
-    expect(prompt).toContain("report the actual Paseo output and stop");
+    expect(prompt).toContain("A host entry exists in the app/registry; its connected-host status is NOT guaranteed");
+    expect(prompt).not.toContain("IS registered");
+    expect(prompt).toContain(`find this host by serverId=${serverId}, else by label "omnirouter"`);
+    expect(prompt).toContain('enabled=true and status="online"');
+    expect(prompt).toContain("pass the serverId the daemon reports in EVERY remote Paseo call");
+    expect(prompt).toContain("paseo_list_agents(serverId)");
+    expect(prompt).toContain("paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true})");
+    expect(prompt).toContain("Preflight (one check, then act)");
+    expect(prompt).toContain(`serverId (app-side): ${serverId}`);
     expect(prompt).toContain(`label: "omnirouter"`);
     expect(prompt).toContain(`registrationId: "hst_123"`);
     expect(prompt).toMatch(/Task:\s*$/);
   });
 
+  it("forces a one-line report and stop so a failed preflight cannot become an investigation", () => {
+    const prompt = formatPaseoRemoteServerPrompt({ serverId, serverLabel: "omnirouter" });
+    expect(prompt).toContain("output ONE line");
+    expect(prompt).toContain("and STOP");
+    expect(prompt).toContain("Do not troubleshoot");
+    expect(prompt).toContain("no SSH/transport/port checks");
+    expect(prompt).toContain("no host add/inspect/reconnect, no retries, no waiting");
+    expect(prompt).toContain("no running the task locally instead");
+    expect(prompt).toContain("Connectivity is the user's to fix");
+  });
+
   it("keeps placeholders for absent optional fields", () => {
     const prompt = formatPaseoRemoteServerPrompt({ serverId, serverLabel: "  " });
-    expect(prompt).toContain("label: (none)");
+    expect(prompt).toContain("label: (no label)");
     expect(prompt).toContain("registrationId: (not supplied; diagnostic only)");
   });
 
@@ -65,19 +75,22 @@ describe("formatPaseoRemoteAgentPrompt", () => {
       statusAtInsertion: "closed",
     });
 
-    expect(prompt.split("\n").length).toBeLessThanOrEqual(12);
+    expect(prompt.split("\n").length).toBeLessThanOrEqual(13);
     expect(prompt).toContain("PASEO REMOTE ORCHESTRATION TARGET — EXISTING REMOTE AGENT");
     expect(prompt).toContain(`agentId=${agentId}`);
     expect(prompt).toContain(`serverId=${serverId}`);
     expect(prompt).toContain("Do not create a new agent");
-    expect(prompt).toContain('do not claim "server not registered in MCP"');
-    expect(prompt).toContain("do not use SSH, local shell, or local agents");
-    expect(prompt).toContain(`paseo_get_agent_status({serverId:${serverId}, agentId:${agentId}})`);
+    expect(prompt).toContain("A host entry exists in the app/registry; its connected-host status is NOT guaranteed");
+    expect(prompt).not.toContain("IS registered");
+    expect(prompt).toContain(`find this host by serverId=${serverId}, else by label "omnirouter"`);
+    expect(prompt).toContain(`paseo_get_agent_status({serverId:<daemon serverId>, agentId:${agentId}})`);
     expect(prompt).toContain(
-      `paseo_send_agent_prompt({serverId:${serverId}, agentId:${agentId}, prompt:<task below>, notifyOnFinish:true})`,
+      `paseo_send_agent_prompt({serverId:<daemon serverId>, agentId:${agentId}, prompt:<task below>, notifyOnFinish:true})`,
     );
-    expect(prompt).toContain("Pass both ids in EVERY call");
-    expect(prompt).toContain("omitting serverId checks local self");
+    expect(prompt).toContain("pass the daemon-reported serverId in EVERY call");
+    expect(prompt).toContain("omitting it checks local self");
+    expect(prompt).toContain("output ONE line");
+    expect(prompt).toContain("Do not troubleshoot");
     expect(prompt).toContain('a "closed" agent still exists');
     expect(prompt).toContain(`agent: "Remote worker"`);
     expect(prompt).toContain(`provider/model: "kimi" / "omnirouter/coder"`);
@@ -88,7 +101,7 @@ describe("formatPaseoRemoteAgentPrompt", () => {
 
   it("does not lose full ids when optional display fields are absent", () => {
     const prompt = formatPaseoRemoteAgentPrompt({ serverId, agentId });
-    expect(prompt).toContain(`serverId: ${serverId}`);
+    expect(prompt).toContain(`serverId (app-side): ${serverId}`);
     expect(prompt).toContain(`agentId: ${agentId}`);
     expect(prompt).toContain("agent: (untitled)");
     expect(prompt).toContain("provider/model: ? / ?");

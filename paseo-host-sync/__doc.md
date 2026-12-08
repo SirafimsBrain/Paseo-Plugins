@@ -470,3 +470,37 @@ registry only — that is accurate: agent-to-agent *orchestration* through the l
 does require the daemon route, and the inserted prompt blocks keep telling the receiving
 agent to preflight it. What 0.3.2 fixes is the panel's own *observation* of hosts the app
 is connected to.
+
+## 16. Plugin 0.3.3 — preflight is one check and a hard stop (2026-12-08)
+
+### 16.1 The failure mode
+
+With 0.3.2 installed, an inserted block still sent the receiving agent into a
+connectivity investigation before it gave up — and it investigated *longer*, because
+0.3.2's agent list made the host look alive (via the app connection) while the daemon
+route was `offline` with `serverId=null`. Two wording defects pushed the agent into
+troubleshooting:
+
+- "This host/target IS registered … do not claim … offline before the preflight proves
+  it" over-claimed reachability and framed failure as something to argue with.
+- The preflight demanded the **app-side** `serverId` (`srv_PIvN6zEhhfOd`) appear in
+  `paseo_list_hosts`. The daemon may report a different id (or none until it has reached
+  the host), so the check could never pass, and the agent filled the gap by probing SSH,
+  ports, and daemon reachability.
+
+### 16.2 The fix (prompt text only; no API change)
+
+- Honest claim: "A host entry exists in the app/registry; its connected-host status is
+  NOT guaranteed — the preflight below decides."
+- Identity resolution in preflight: find the host **by serverId, else by label**; from
+  then on use the **daemon-reported** serverId in every call (blocks say
+  `{serverId:<daemon serverId>, …}` where a literal id could mislead).
+- `PREFLIGHT_STOP_RULE` (shared by both blocks): on failure output exactly one line
+  ("Paseo host <label> is not available for remote orchestration (<observed state>)")
+  and STOP — explicitly forbidding SSH/transport/port checks, host add/inspect/reconnect,
+  retries, waiting, and local execution; "Connectivity is the user's to fix."
+- Server block stays 9 lines; agent block 13 lines.
+
+Evidence: typecheck + **3 files / 29 tests** (new stop-rule test; assertions updated to
+the honest wording). The offline `omnirouter` daemon route itself is a connectivity
+problem outside the plugin (SSH transport `socket hang up` at the time of writing).
