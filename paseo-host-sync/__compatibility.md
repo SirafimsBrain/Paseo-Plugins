@@ -13,6 +13,16 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — preflight one check + hard stop in prompt blocks (0.3.3): typecheck and 29 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — one-instruction blocks + multi-agent fan-out (0.4.0): typecheck and 29 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — new-agent target insertion (0.5.0): typecheck and 31 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — self-host/one-preflight/payload-scope guards (0.5.1): typecheck and 31 tests pass |
+
+## Plugin 0.5.1 — no-guessing guards (2026-12-08)
+
+Patch release (0.5.0 → 0.5.1, third digit +1: prompt-text fix; no API or `requirements`
+change). All blocks add three guards from live observation: self-host (receiver already on
+the target host works locally instead of hunting a destination), one-preflight-only
+(`paseo_list_hosts` is the sole check — no config exploration), and payload scope (remote
+prompt = exactly the text after `Task:`, never the block or a paraphrase). Evidence:
+typecheck + 31 tests. Detail in `__doc.md` §19.
 
 ## Plugin 0.5.0 — new-agent target insertion (2026-12-08)
 

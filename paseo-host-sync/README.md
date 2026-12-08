@@ -112,6 +112,16 @@ row moves to the top with an accent border; the tree is never filtered, because 
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
 
+## Version 0.5.1 — no-guessing guards (2026-12-08)
+
+Three wording guards derived from live use: **self-host guard** (an agent already running
+on the target host does the work itself instead of hunting for another destination),
+**one preflight** (`paseo_list_hosts` is the ONLY check — no config/profile exploration),
+and **payload scope** (the remote prompt is exactly the text after `Task:` — never the
+instruction block, never a paraphrase). Together they remove the detours: "no remote
+server available" from an agent that was on it, config-check wandering, and the
+wrong-prompt-then-self-correct round-trip.
+
 ## Version 0.5.0 — new-agent target insertion (2026-12-08)
 
 New **Insert new-agent target** / **Copy new-agent target** buttons: a 4-line block that
@@ -167,7 +177,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.5.0**.
+Current plugin version: **0.5.1**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

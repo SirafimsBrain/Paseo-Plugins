@@ -575,3 +575,38 @@ spells the creation contract as an ordered, closed list of steps.
 Evidence: typecheck + **3 files / 31 tests** (step-order assertion: hosts →
 workspaces → profiles → create_agent; create-agent payload shape; report-agentId
 requirement). Second digit bumped: new functionality.
+
+## 19. Plugin 0.5.1 — no-guessing guards: self-host, one preflight, payload scope (2026-12-08)
+
+### 19.1 Observed waste after 0.5.0
+
+Live use on `omnirouter` showed three detours, each traceable to a wording gap
+rather than model randomness:
+
+1. An agent that was ALREADY running on the target host answered "no remote
+   server available" — it hunted for another Paseo destination because the block
+   assumed the receiver sits on the local daemon.
+2. The orchestrating agent inspected daemon configuration/profiles before
+   sending, because "require enabled+online, then use the serverId the daemon
+   reports" did not bound the check.
+3. It sent a WRONG prompt to the remote agent, then corrected itself — the usual
+   symptom of `prompt:<task below>` being interpreted as "forward the whole
+   instruction (or my summary of it)" instead of "send exactly the task text".
+
+### 19.2 The guards (all blocks)
+
+- `SELF_HOST_RULE`: if `paseo_list_hosts` shows your own daemon is the target
+  host (`self.serverId` matches), do the work yourself — no remote hop onto the
+  host you are on. The agent block adds "If you ARE agent `<id>`, just do the
+  task"; the fan-out block adds "if you are one of the listed agents, do the
+  task instead of sending it to yourself"; the new-agent block creates the agent
+  locally on the same steps.
+- `one preflight paseo_list_hosts … check nothing else` — the preflight is now
+  explicitly the ONLY verification step (kills the config-exploration detour).
+- `TASK_PAYLOAD_RULE`: the remote prompt is ONLY the text below "Task:",
+  verbatim and complete — never this instruction block, never a summary or
+  paraphrase (kills the wrong-prompt-then-correct round-trip).
+
+Blocks stay 3 lines (fan-out 5); sizes 969–1291 chars. Evidence: typecheck +
+**3 files / 31 tests** (new assertions for all three guards in every block).
+Third digit +1: wording fix of existing functionality.

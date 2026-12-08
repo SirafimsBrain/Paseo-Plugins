@@ -31,6 +31,11 @@ describe("formatPaseoRemoteServerPrompt", () => {
     expect(prompt).toContain("do not research how to connect");
     expect(prompt).toContain("do not inspect Paseo internals");
     expect(prompt).toContain("do not use SSH or local agents");
+    expect(prompt).toContain("one preflight paseo_list_hosts");
+    expect(prompt).toContain("check nothing else");
+    expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
+    expect(prompt).toContain("never send this instruction block");
+    expect(prompt).toContain("do the work yourself instead of orchestrating a remote hop");
     expect(prompt).toMatch(/Task:\s*$/);
   });
 
@@ -43,7 +48,7 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
   it("orders explicit creation steps on the destination and reports the new agentId", () => {
     const prompt = formatPaseoRemoteServerNewAgentPrompt({ serverId, serverLabel: "omnirouter" });
 
-    expect(prompt.split("\n").length).toBe(4);
+    expect(prompt.split("\n").length).toBe(3);
     expect(prompt).toContain(
       `create a NEW agent on Paseo host "omnirouter" (serverId=${serverId})`,
     );
@@ -60,6 +65,8 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
     expect(prompt).toContain("report the new agentId");
     expect(prompt).toContain("if none fits, pick any provider configured on that host");
     expect(prompt).toContain("create one there only if the task asks for isolation");
+    expect(prompt).toContain("If the target host is your own, create the agent locally");
+    expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
     expect(prompt).toContain("report that in one line and stop");
     expect(prompt).toContain("do not research how to connect");
     expect(prompt).toMatch(/Task:\s*$/);
@@ -90,6 +97,8 @@ describe("formatPaseoRemoteAgentPrompt", () => {
     expect(prompt).toContain("never create a new agent or omit serverId");
     expect(prompt).toContain("report that in one line and stop");
     expect(prompt).toContain("do not research how to connect");
+    expect(prompt).toContain(`If you ARE agent ${agentId}, just do the task`);
+    expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
     expect(prompt).toMatch(/Task:\s*$/);
   });
 
@@ -136,6 +145,8 @@ describe("formatPaseoRemoteAgentsPrompt (multi-agent fan-out)", () => {
     expect(lines[3]).toContain("per pair");
     expect(lines[3]).toContain("paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true})");
     expect(lines[3]).toContain("report that in one line and stop");
+    expect(lines[3]).toContain("do the task instead of sending it to yourself");
+    expect(lines[3]).toContain('The remote prompt is ONLY the text below "Task:"');
     expect(lines[4]).toBe("Task:");
   });
 

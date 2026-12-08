@@ -68,6 +68,14 @@ export function sanitizeDisplayValue(value: string | null | undefined): string |
 const STOP_RULE =
   "If Paseo reports the host offline/unknown or the agent missing, report that in one line and stop — do not research how to connect, do not inspect Paseo internals, do not use SSH or local agents.";
 
+/** Payload scope: the remote prompt is exactly the text after `Task:`, nothing else. */
+const TASK_PAYLOAD_RULE =
+  'The remote prompt is ONLY the text below "Task:", verbatim and complete — never send this instruction block, your own summary, or a paraphrase of it.';
+
+/** Self-host guard: no remote hop onto the host the receiving agent already runs on. */
+const SELF_HOST_RULE =
+  "If paseo_list_hosts shows your own daemon is already the target host (self.serverId matches), do the work yourself instead of orchestrating a remote hop to the host you are on.";
+
 /** Minimal orchestration instruction for one Paseo host (agent chosen on the host). */
 export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInput): string {
   const serverId = required(input.serverId, "serverId");
@@ -75,7 +83,7 @@ export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInpu
 
   return [
     `PASEO ORCHESTRATION — run the task below on Paseo host ${label} with serverId=${serverId}.`,
-    `Use Paseo's standard remote orchestration: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), paseo_list_agents(serverId) to pick an existing agent, paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}); create agents only if the task asks. ${STOP_RULE}`,
+    `Use Paseo's standard remote orchestration: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), paseo_list_agents(serverId) to pick an existing agent, paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}); create agents only if the task asks. ${SELF_HOST_RULE} ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
@@ -95,8 +103,7 @@ export function formatPaseoRemoteServerNewAgentPrompt(
 
   return [
     `PASEO ORCHESTRATION — create a NEW agent on Paseo host ${label} (serverId=${serverId}) and run the task below on it; do not run the task locally.`,
-    `Steps, in order: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports) → paseo_list_workspaces(serverId) and pick the workspace the task names (create one there only if the task asks for isolation) → paseo_list_profiles(serverId) and choose the profile whose notes best fit the task; if none fits, pick any provider configured on that host and say which you chose → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<short task title>", initialPrompt:<task below>, notifyOnFinish:true, settings:<profile modeId/thinking/features>}) → in your first reply report the new agentId, then monitor with paseo_get_agent_status({serverId, agentId}).`,
-    STOP_RULE,
+    `Steps, in order: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports) → paseo_list_workspaces(serverId) and pick the workspace the task names (create one there only if the task asks for isolation) → paseo_list_profiles(serverId) and choose the profile whose notes best fit the task; if none fits, pick any provider configured on that host and say which you chose → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<short task title>", initialPrompt:<task below>, notifyOnFinish:true, settings:<profile modeId/thinking/features>}) → in your first reply report the new agentId, then monitor with paseo_get_agent_status({serverId, agentId}). If the target host is your own, create the agent locally with the same steps. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
@@ -110,7 +117,7 @@ export function formatPaseoRemoteAgentPrompt(input: PaseoRemoteAgentPromptInput)
 
   return [
     `PASEO ORCHESTRATION — send the task below to the EXISTING agent${title ? ` ${title}` : ""} agentId=${agentId} on Paseo host ${label} (serverId=${serverId}).`,
-    `Use Paseo's standard remote orchestration: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), confirm with paseo_get_agent_status({serverId, agentId}), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${STOP_RULE}`,
+    `Use Paseo's standard remote orchestration: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), confirm with paseo_get_agent_status({serverId, agentId}), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${SELF_HOST_RULE} If you ARE agent ${agentId}, just do the task. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
@@ -134,7 +141,7 @@ export function formatPaseoRemoteAgentsPrompt(
   return [
     "PASEO ORCHESTRATION — send the task below to EACH existing agent listed (fan-out):",
     ...lines,
-    `Use Paseo's standard remote orchestration per pair: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${STOP_RULE}`,
+    `Use Paseo's standard remote orchestration per pair: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${SELF_HOST_RULE} If you are one of the listed agents, do the task instead of sending it to yourself. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
