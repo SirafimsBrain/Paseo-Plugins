@@ -16,10 +16,10 @@ const serverId = "srv_PIvN6zEhhfOd";
 const agentId = "471d4184-a68a-4980-a9ba-72a7bfaee995";
 
 describe("formatPaseoRemoteServerPrompt", () => {
-  it("is a three-line instruction naming the host, the standard tools and a hard stop", () => {
+  it("is a five-line instruction naming the host, the standard tools, a privacy notice and a hard stop", () => {
     const prompt = formatPaseoRemoteServerPrompt({ serverId, serverLabel: "omnirouter" });
 
-    expect(prompt.split("\n").length).toBe(3);
+    expect(prompt.split("\n").length).toBe(5);
     expect(prompt).toContain("PASEO ORCHESTRATION");
     expect(prompt).toContain(`host "omnirouter" with serverId=${serverId}`);
     expect(prompt).toContain("standard remote orchestration");
@@ -34,8 +34,14 @@ describe("formatPaseoRemoteServerPrompt", () => {
     expect(prompt).toContain("one preflight paseo_list_hosts");
     expect(prompt).toContain("check nothing else");
     expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
-    expect(prompt).toContain("never send this instruction block");
+    expect(prompt).toContain("never send anything from above the \"---\" divider");
+    expect(prompt).toContain("never this notice, never the rules or ids above the divider");
     expect(prompt).toContain("do the work yourself instead of orchestrating a remote hop");
+    expect(prompt).toContain("ORCHESTRATION NOTICE: everything above the \"---\" divider is a private instruction");
+    const lines = prompt.split("\n");
+    expect(lines[2]).toContain("ORCHESTRATION NOTICE");
+    expect(lines[3]).toBe("---");
+    expect(lines[4]).toBe("Task:");
     expect(prompt).toMatch(/Task:\s*$/);
   });
 
@@ -48,7 +54,7 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
   it("orders explicit creation steps on the destination and reports the new agentId", () => {
     const prompt = formatPaseoRemoteServerNewAgentPrompt({ serverId, serverLabel: "omnirouter" });
 
-    expect(prompt.split("\n").length).toBe(3);
+    expect(prompt.split("\n").length).toBe(5);
     expect(prompt).toContain(
       `create a NEW agent on Paseo host "omnirouter" (serverId=${serverId})`,
     );
@@ -67,6 +73,10 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
     expect(prompt).toContain("create one there only if the task asks for isolation");
     expect(prompt).toContain("If the target host is your own, create the agent locally");
     expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
+    expect(prompt).toContain("ORCHESTRATION NOTICE: everything above the \"---\" divider is a private instruction");
+    const newAgentLines = prompt.split("\n");
+    expect(newAgentLines[newAgentLines.length - 3]).toContain("ORCHESTRATION NOTICE");
+    expect(newAgentLines[newAgentLines.length - 2]).toBe("---");
     expect(prompt).toContain("report that in one line and stop");
     expect(prompt).toContain("do not research how to connect");
     expect(prompt).toMatch(/Task:\s*$/);
@@ -78,7 +88,7 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
 });
 
 describe("formatPaseoRemoteAgentPrompt", () => {
-  it("addresses exactly one existing agent by the full id pair in three lines", () => {
+  it("addresses exactly one existing agent by the full id pair in five lines", () => {
     const prompt = formatPaseoRemoteAgentPrompt({
       serverId,
       serverLabel: "omnirouter",
@@ -86,7 +96,7 @@ describe("formatPaseoRemoteAgentPrompt", () => {
       agentTitle: "Remote worker",
     });
 
-    expect(prompt.split("\n").length).toBe(3);
+    expect(prompt.split("\n").length).toBe(5);
     expect(prompt).toContain("PASEO ORCHESTRATION");
     expect(prompt).toContain(`EXISTING agent "Remote worker" agentId=${agentId}`);
     expect(prompt).toContain(`host "omnirouter" (serverId=${serverId})`);
@@ -99,6 +109,10 @@ describe("formatPaseoRemoteAgentPrompt", () => {
     expect(prompt).toContain("do not research how to connect");
     expect(prompt).toContain(`If you ARE agent ${agentId}, just do the task`);
     expect(prompt).toContain('The remote prompt is ONLY the text below "Task:"');
+    expect(prompt).toContain("ORCHESTRATION NOTICE: everything above the \"---\" divider is a private instruction");
+    const agentLines = prompt.split("\n");
+    expect(agentLines[3]).toBe("---");
+    expect(agentLines[4]).toBe("Task:");
     expect(prompt).toMatch(/Task:\s*$/);
   });
 
@@ -108,7 +122,7 @@ describe("formatPaseoRemoteAgentPrompt", () => {
     expect(prompt).toContain(`serverId=${serverId}`);
     expect(prompt).toContain("host (no label)");
     expect(prompt).not.toContain('EXISTING agent "');
-    expect(prompt.split("\n").length).toBe(3);
+    expect(prompt.split("\n").length).toBe(5);
   });
 
   it("flattens remote-controlled display values instead of injecting instructions", () => {
@@ -138,7 +152,7 @@ describe("formatPaseoRemoteAgentsPrompt (multi-agent fan-out)", () => {
     ]);
 
     const lines = prompt.split("\n");
-    expect(lines.length).toBe(5); // header + 2 targets + rule + Task:
+    expect(lines.length).toBe(7); // header + 2 targets + rule + notice + divider + Task:
     expect(lines[0]).toContain("EACH existing agent listed (fan-out)");
     expect(lines[1]).toBe(`- "Worker A": agentId=${agentId} serverId=${serverId} host "omnirouter"`);
     expect(lines[2]).toBe("- (untitled): agentId=b2 serverId=srv_a4UoQBAnuIqZ host \"centurion-prod\"");
@@ -147,7 +161,9 @@ describe("formatPaseoRemoteAgentsPrompt (multi-agent fan-out)", () => {
     expect(lines[3]).toContain("report that in one line and stop");
     expect(lines[3]).toContain("do the task instead of sending it to yourself");
     expect(lines[3]).toContain('The remote prompt is ONLY the text below "Task:"');
-    expect(lines[4]).toBe("Task:");
+    expect(lines[4]).toContain("ORCHESTRATION NOTICE: everything above the \"---\" divider is a private instruction");
+    expect(lines[5]).toBe("---");
+    expect(lines[6]).toBe("Task:");
   });
 
   it("requires at least one target with full ids", () => {

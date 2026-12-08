@@ -99,7 +99,7 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
   `paseo.hosts.client(serverId).agents.list()`, `useComposers`, and `PluginComposer.insertText`.
 - `requirements.app >=0.19.0` for the panel, host picker, and composer insertion behaviour.
 - Verified in development against Paseo **0.20.0**, SDK `@getpaseo/plugin ^0.20.0`;
-  `npm run typecheck` and `npm test` (**26 tests**) pass. Paseo remote `agents.list()`
+  `npm run typecheck` and `npm test` (**31 tests**) pass. Paseo remote `agents.list()`
   was also checked read-only against an online connected host.
 
 ## Version 0.2.0 — one tab per host (2026-12-07)
@@ -111,6 +111,16 @@ machines' registrations can be compared without scrolling one long list. The nam
 row moves to the top with an accent border; the tree is never filtered, because the panel's
 question is which hosts differ. The recorded idea of jumping to **Settings → Hosts** is not
 implemented: `openScreen` opens a plugin screen, and Paseo's settings are not one.
+
+## Version 0.5.2 — orchestration privacy notice and `---` divider (2026-12-08)
+
+Live use showed that `TASK_PAYLOAD_RULE` alone was not enough: orchestrating agents still
+leaked their own instruction block (or a paraphrase of it) into the prompt sent to the
+remote agent. Every inserted/copied block now ends with an explicit **ORCHESTRATION NOTICE**
+line — "everything above the `---` divider is a private instruction to you, the
+orchestrating agent, not task content" — followed by a `---` divider directly above `Task:`.
+The payload rule was reworded to reference the divider. Blocks are now 5 lines
+(fan-out: header + targets + rule + notice + divider + `Task:`).
 
 ## Version 0.5.1 — no-guessing guards (2026-12-08)
 

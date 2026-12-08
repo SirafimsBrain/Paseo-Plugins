@@ -610,3 +610,33 @@ rather than model randomness:
 Blocks stay 3 lines (fan-out 5); sizes 969–1291 chars. Evidence: typecheck +
 **3 files / 31 tests** (new assertions for all three guards in every block).
 Third digit +1: wording fix of existing functionality.
+
+## 20. Plugin 0.5.2 — orchestration privacy notice and `---` divider (2026-12-08)
+
+### 20.1 Why 0.5.1's payload rule was not enough
+
+`TASK_PAYLOAD_RULE` (0.5.1) scoped the payload by NAME ("the text below Task:")
+but lived inside the same long rule line as everything else. In live use the
+orchestrating agent still (a) pasted the whole instruction block, or (b) a
+paraphrase of it, into `paseo_send_agent_prompt`, because there was no visual
+boundary in the inserted text saying "the private part ENDS here".
+
+### 20.2 The change (all four blocks)
+
+- New `ORCHESTRATION_NOTICE` constant: a dedicated line stating that everything
+  above the `---` divider is private instruction for the orchestrating agent and
+  NOT task content; the remote agent must receive ONLY the text below `Task:`;
+  no summary, no paraphrase, no "context"; a draft repeating anything from above
+  the divider must be rebuilt from the task text only.
+- New `BLOCK_DIVIDER` constant (`---`), placed directly above `Task:` in every
+  block, so the divider is simultaneously the end of the instruction and the
+  boundary the rules refer to.
+- `TASK_PAYLOAD_RULE` reworded to point at the divider: "never send anything
+  from above the \"---\" divider".
+- Block layout: single blocks are now 5 lines (target, rule, notice, divider,
+  `Task:`); fan-out is header + one line per target + rule + notice + divider +
+  `Task:`. Sizes ≈1.4–1.7k chars.
+
+Evidence: typecheck + **3 files / 31 tests** — exact line-layout assertions for
+all four builders (`lines[2]`/notice position, `---` directly above `Task:`).
+Third digit +1: wording fix of existing functionality.
