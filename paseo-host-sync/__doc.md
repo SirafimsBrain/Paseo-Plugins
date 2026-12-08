@@ -504,3 +504,38 @@ troubleshooting:
 Evidence: typecheck + **3 files / 29 tests** (new stop-rule test; assertions updated to
 the honest wording). The offline `omnirouter` daemon route itself is a connectivity
 problem outside the plugin (SSH transport `socket hang up` at the time of writing).
+
+## 17. Plugin 0.4.0 — one-instruction blocks and multi-agent fan-out (2026-12-08)
+
+### 17.1 Goal
+
+The user's requirement: insertion must be as small as possible while leaving the
+receiving agent no room to "research how to connect" (probing SSH, reading Paseo
+internals) instead of just orchestrating. The style target is the official
+[common orchestration workflows](https://paseo.sh/docs/orchestration-workflows):
+each workflow is one short natural-language instruction; agents already know the
+`paseo_*` tools, so the block only adds what cannot be guessed — the exact ids,
+the daemon-reported-serverId rule, and the stop rule.
+
+### 17.2 What changed
+
+- Every block is now exactly 3 lines: target line, one rule line, `Task:`.
+  Server ≈ 608 chars, agent ≈ 739 (was 9/13 lines, ~1.5k). The rule line keeps
+  only the incompressible parts: `paseo_list_hosts` preflight (enabled+online,
+  then the daemon-reported serverId), the tool chain with `{serverId, agentId}`
+  in every call, "never create a new agent or omit serverId", and the hard stop
+  ("report that in one line and stop — do not research how to connect, do not
+  inspect Paseo internals, do not use SSH or local agents"). Meta lines
+  (provider/model/cwd/workspaceId/registrationId) were dropped from the text —
+  the ids are the contract; the panel still shows the metadata in the UI.
+- New `formatPaseoRemoteAgentsPrompt(targets)`: multi-agent fan-out as ONE
+  instruction — header, one compact line per `{agentId, serverId, host}` target,
+  one shared rule line, `Task:`. The panel dropdown gained **Insert all / Copy
+  all** buttons (shown when a server has >1 active agents), so a whole fan-out
+  is inserted without stacking blocks.
+- `PaseoRemoteAgentPromptInput` keeps the old optional fields (provider, model,
+  workspaceId, cwd, statusAtInsertion) as caller-compatibility no-ops.
+
+Evidence: typecheck + **3 files / 29 tests** (new fan-out tests; size asserts:
+3 lines per single block, header+targets+rule+Task for fan-out). Second digit
+bumped: the fan-out insertion is new functionality.

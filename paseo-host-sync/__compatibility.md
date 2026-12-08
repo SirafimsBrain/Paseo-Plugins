@@ -11,6 +11,17 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact orchestration blocks, agent dropdown, insertion fallback (0.3.1): typecheck and 28 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — agent list via app host connection (0.3.2): typecheck and 28 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — preflight one check + hard stop in prompt blocks (0.3.3): typecheck and 29 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — one-instruction blocks + multi-agent fan-out (0.4.0): typecheck and 29 tests pass |
+
+## Plugin 0.4.0 — one-instruction blocks and multi-agent fan-out (2026-12-08)
+
+Minor release (0.3.3 → 0.4.0: new fan-out functionality; no `requirements` change, no new
+SDK APIs). Inserted blocks follow the official one-instruction workflow style: 3 lines
+(target / rule / `Task:`), ~600–740 chars; the rule line carries preflight, the
+daemon-reported serverId, the exact tool chain and the hard stop against connectivity
+research and SSH fallback. `formatPaseoRemoteAgentsPrompt` + "Insert all / Copy all"
+buttons send one instruction to every agent on a server. Evidence: typecheck + 29 tests.
+Detail in `__doc.md` §17.
 
 ## Plugin 0.3.3 — preflight is one check and a hard stop (2026-12-08)
 

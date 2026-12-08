@@ -13,6 +13,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { scaledFont, type HostTypography } from "../shared/host-fonts";
 import {
   formatPaseoRemoteAgentPrompt,
+  formatPaseoRemoteAgentsPrompt,
   formatPaseoRemoteServerPrompt,
 } from "../shared/orchestration-prompt";
 import {
@@ -617,18 +618,11 @@ export function HostSyncPanel({
               const expanded = expandedServers.has(serverId);
               const count = agents.length;
               const serverLabel = row.label;
-              const registrationId = registration?.registrationId ?? null;
               const agentTargetInput = (agent: RemoteAgentSummary) => ({
                 serverId,
                 serverLabel,
-                registrationId,
                 agentId: agent.id,
                 agentTitle: agent.title,
-                provider: agent.provider,
-                model: agent.model,
-                workspaceId: agent.workspaceId,
-                cwd: agent.cwd,
-                statusAtInsertion: agent.status,
               });
               return (
                 <>
@@ -661,6 +655,22 @@ export function HostSyncPanel({
                   ) : null}
                   {expanded && count === 0 && !query?.isFetching && !query?.error ? (
                     <Text style={styles.detail}>No available remote agents on this server.</Text>
+                  ) : null}
+                  {expanded && count > 1 ? (
+                    <View style={styles.actions}>
+                      {action("Insert all", "neutral", () =>
+                        insertPromptBlock(
+                          formatPaseoRemoteAgentsPrompt(agents.map(agentTargetInput)),
+                          `fan-out to ${count} agents on ${serverLabel}`,
+                        ),
+                      )}
+                      {action("Copy all", "neutral", () =>
+                        copyTarget(
+                          formatPaseoRemoteAgentsPrompt(agents.map(agentTargetInput)),
+                          `Copied Paseo fan-out to ${count} agents on ${serverLabel}`,
+                        ),
+                      )}
+                    </View>
                   ) : null}
                   {expanded
                     ? agents.map((agent) => (

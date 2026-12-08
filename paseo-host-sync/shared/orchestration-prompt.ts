@@ -1,19 +1,17 @@
 /**
  * Prompt blocks inserted into (or copied for) the user's Paseo composer.
  *
- * The blocks are deliberately compact: a few unambiguous lines, not a manual.
- * They must make the receiving agent use Paseo's standard connected-host
- * remote orchestration and must pre-empt the failure modes seen in practice:
- * - claiming "server not registered in MCP" / "agent not found" without a
- *   preflight (pre-empted by naming the exact ids and the checks);
- * - over-claiming reachability (the block states only that a host ENTRY
- *   exists; the daemon connected-host status is verified by preflight);
- * - turning a failed preflight into a connectivity investigation (SSH tests,
- *   port checks, host re-registration, retries). The block forbids that and
- *   requires a one-line report plus an immediate stop.
- * The app-side serverId may differ from the id the daemon reports, so the
- * block resolves identity through paseo_list_hosts (serverId, else label) and
- * mandates using the daemon-reported id in every subsequent call.
+ * Style follows https://paseo.sh/docs/orchestration-workflows: one short
+ * instruction naming the target and demanding Paseo orchestration — not a
+ * manual. Agents already know the paseo_* tools; the block adds only what an
+ * agent cannot guess: the exact ids, the daemon-reported-serverId rule, and a
+ * hard stop so a failed preflight never turns into a connectivity
+ * investigation (SSH probing, reading Paseo internals, retries, waiting) or
+ * local fallback.
+ *
+ * Multi-agent fan-out: formatPaseoRemoteAgentsPrompt emits one header, one
+ * compact line per target and one shared rule line, so a whole set of agents
+ * is inserted as a single instruction.
  *
  * Display values coming from remote data (labels, titles) are sanitized to a
  * single quoted line so they can never inject instructions.
@@ -25,14 +23,25 @@ export interface PaseoRemoteServerPromptInput {
   readonly registrationId?: string | null;
 }
 
-export interface PaseoRemoteAgentPromptInput extends PaseoRemoteServerPromptInput {
+export interface PaseoRemoteAgentPromptInput {
+  readonly serverId: string;
+  readonly serverLabel?: string | null;
   readonly agentId: string;
   readonly agentTitle?: string | null;
+  /** Kept for caller compatibility; not rendered — the ids are the contract. */
   readonly provider?: string | null;
   readonly model?: string | null;
   readonly workspaceId?: string | null;
   readonly cwd?: string | null;
   readonly statusAtInsertion?: string | null;
+}
+
+/** One target line of a multi-agent fan-out block. */
+export interface PaseoRemoteAgentTargetInput {
+  readonly serverId: string;
+  readonly serverLabel?: string | null;
+  readonly agentId: string;
+  readonly agentTitle?: string | null;
 }
 
 function required(value: string, name: string): string {
@@ -55,61 +64,56 @@ export function sanitizeDisplayValue(value: string | null | undefined): string |
   return flat.length > 0 ? `"${flat}"` : null;
 }
 
-function quoteOr(value: string | null | undefined, fallback: string): string {
-  return sanitizeDisplayValue(value) ?? fallback;
-}
+/** The hard stop: a failed preflight is reported in one line, never investigated. */
+const STOP_RULE =
+  "If Paseo reports the host offline/unknown or the agent missing, report that in one line and stop — do not research how to connect, do not inspect Paseo internals, do not use SSH or local agents.";
 
-/** The stop rule that keeps a failed preflight from becoming a connectivity investigation. */
-const PREFLIGHT_STOP_RULE =
-  'If preflight fails (no matching entry, enabled=false, status not "online", or no serverId): output ONE line — "Paseo host <label> is not available for remote orchestration (<observed state>)" — and STOP. Do not troubleshoot: no SSH/transport/port checks, no host add/inspect/reconnect, no retries, no waiting, no running the task locally instead. Connectivity is the user\'s to fix.';
-
-/** Compact unambiguous target for orchestration on one Paseo host entry. */
+/** Minimal orchestration instruction for one Paseo host (agent chosen on the host). */
 export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInput): string {
   const serverId = required(input.serverId, "serverId");
   const label = sanitizeDisplayValue(input.serverLabel) ?? "(no label)";
 
   return [
-    "PASEO REMOTE ORCHESTRATION TARGET — SERVER",
-    `Run the task below on the Paseo host ${label} using Paseo's standard remote orchestration (paseo_* tools through the current Paseo daemon). A host entry exists in the app/registry; its connected-host status is NOT guaranteed — the preflight below decides.`,
-    `Preflight (one check, then act): paseo_list_hosts -> find this host by serverId=${serverId}, else by label ${label}. Proceed only if the entry is enabled=true and status="online". From then on pass the serverId the daemon reports in EVERY remote Paseo call; omitting it routes to local self. Never substitute the label, registrationId, or cwd for serverId.`,
-    PREFLIGHT_STOP_RULE,
-    `Work: paseo_list_agents(serverId) to pick an existing agentId, then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}); monitor with paseo_get_agent_status/paseo_get_agent_activity on the same {serverId, agentId}. Create agents only if explicitly asked.`,
-    `serverId (app-side): ${serverId}`,
-    `label: ${label} (for preflight matching; not an id)`,
-    `registrationId: ${quoteOr(input.registrationId, "(not supplied; diagnostic only)")}`,
+    `PASEO ORCHESTRATION — run the task below on Paseo host ${label} with serverId=${serverId}.`,
+    `Use Paseo's standard remote orchestration: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), paseo_list_agents(serverId) to pick an existing agent, paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}); create agents only if the task asks. ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
 
-/** Compact unambiguous target for one existing agent on a Paseo host entry. */
+/** Minimal orchestration instruction for one existing agent on one Paseo host. */
 export function formatPaseoRemoteAgentPrompt(input: PaseoRemoteAgentPromptInput): string {
   const serverId = required(input.serverId, "serverId");
   const agentId = required(input.agentId, "agentId");
-  const agentTitle = sanitizeDisplayValue(input.agentTitle);
-  const provider = sanitizeDisplayValue(input.provider);
-  const model = sanitizeDisplayValue(input.model);
-  const workspaceId = sanitizeDisplayValue(input.workspaceId);
-  const cwd = sanitizeDisplayValue(input.cwd);
-  const status = sanitizeDisplayValue(input.statusAtInsertion);
   const label = sanitizeDisplayValue(input.serverLabel) ?? "(no label)";
-
-  const meta = [
-    `agent: ${quoteOr(input.agentTitle, "(untitled)")}`,
-    `provider/model: ${provider ?? "?"} / ${model ?? "?"} (informational)`,
-    `workspaceId: ${workspaceId ?? "(none)"}  cwd: ${cwd ?? "(unknown)"}`,
-    `statusAtInsertion: ${status ?? "(unknown)"} (a "closed" agent still exists; archivedAt is checked separately)`,
-  ].join("\n");
+  const title = sanitizeDisplayValue(input.agentTitle);
 
   return [
-    "PASEO REMOTE ORCHESTRATION TARGET — EXISTING REMOTE AGENT",
-    `Send the task below to the EXISTING agent agentId=${agentId} on the Paseo host ${label}, using Paseo's standard remote orchestration (paseo_* tools through the current Paseo daemon). Do not create a new agent or substitute another server, agent, workspace, or provider. A host entry exists in the app/registry; its connected-host status is NOT guaranteed — the preflight below decides.`,
-    `Preflight (one check, then act): paseo_list_hosts -> find this host by serverId=${serverId}, else by label ${label}; require enabled=true and status="online". Then paseo_get_agent_status({serverId:<daemon serverId>, agentId:${agentId}}) -> verify this exact agent exists and check archivedAt. From then on pass the daemon-reported serverId in EVERY call; omitting it checks local self, not this remote agent.`,
-    PREFLIGHT_STOP_RULE,
-    `Send: paseo_send_agent_prompt({serverId:<daemon serverId>, agentId:${agentId}, prompt:<task below>, notifyOnFinish:true}). Monitor the same pair with paseo_get_agent_status/paseo_get_agent_activity. If active-turn handling matters set activeTurnBehavior explicitly (steer/queue/interrupt).`,
-    `serverId (app-side): ${serverId}`,
-    `agentId: ${agentId}`,
-    `serverLabel: ${label} (for preflight matching; not an id)`,
-    meta,
+    `PASEO ORCHESTRATION — send the task below to the EXISTING agent${title ? ` ${title}` : ""} agentId=${agentId} on Paseo host ${label} (serverId=${serverId}).`,
+    `Use Paseo's standard remote orchestration: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), confirm with paseo_get_agent_status({serverId, agentId}), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${STOP_RULE}`,
+    "Task:",
+  ].join("\n");
+}
+
+/**
+ * Minimal fan-out instruction: send the task to EACH listed existing agent.
+ * One header, one line per target, one shared rule line.
+ */
+export function formatPaseoRemoteAgentsPrompt(
+  targets: readonly PaseoRemoteAgentTargetInput[],
+): string {
+  if (targets.length === 0) throw new Error("at least one agent target is required");
+  const lines = targets.map((target) => {
+    const serverId = required(target.serverId, "serverId");
+    const agentId = required(target.agentId, "agentId");
+    const title = sanitizeDisplayValue(target.agentTitle);
+    const label = sanitizeDisplayValue(target.serverLabel) ?? "(no label)";
+    return `- ${title ?? "(untitled)"}: agentId=${agentId} serverId=${serverId} host ${label}`;
+  });
+
+  return [
+    "PASEO ORCHESTRATION — send the task below to EACH existing agent listed (fan-out):",
+    ...lines,
+    `Use Paseo's standard remote orchestration per pair: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${STOP_RULE}`,
     "Task:",
   ].join("\n");
 }
