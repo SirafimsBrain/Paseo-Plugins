@@ -1,23 +1,22 @@
 /**
  * Prompt blocks inserted into (or copied for) the user's Paseo composer.
  *
- * Style follows https://paseo.sh/docs/orchestration-workflows: one short
- * instruction naming the target and demanding Paseo orchestration — not a
- * manual. Agents already know the paseo_* tools; the block adds only what an
- * agent cannot guess: the exact ids, the daemon-reported-serverId rule, and a
- * hard stop so a failed preflight never turns into a connectivity
- * investigation (SSH probing, reading Paseo internals, retries, waiting) or
- * local fallback.
+ * Style follows https://paseo.sh/docs/orchestration-workflows: every workflow
+ * in the official guide is ONE short natural-language instruction naming the
+ * target — not a manual. Agents already know the `paseo_*` tools, so a block
+ * only adds what cannot be guessed (exact ids, the payload boundary, the stop
+ * rule) and nothing else. The blocks below are 4 lines / ~450–700 characters:
+ * large enough to be unambiguous, small enough not to swamp the prompt or to
+ * blur when several remote agents are orchestrated at once (0.6.0).
  *
- * Multi-agent fan-out: formatPaseoRemoteAgentsPrompt emits one header, one
- * compact line per target and one shared rule line, so a whole set of agents
- * is inserted as a single instruction.
- *
- * Block privacy (0.5.2): every block ends with an ORCHESTRATION NOTICE line
- * and a "---" divider directly above "Task:". The divider makes the boundary
- * machine-explicit: everything above it is private instruction for the
- * orchestrating agent and must never reach the remote agent; only the text
- * below "Task:" is the payload to forward verbatim.
+ * What every block keeps, compressed into one rule line:
+ *  - the exact tool call chain with `serverId` (and `agentId`) in every call —
+ *    an omitted `serverId` routes to local `self`;
+ *  - the payload boundary: the remote prompt is the text after `---`, never
+ *    the instruction and never a summary of it;
+ *  - the self-host guard: a receiver already on the target host works locally;
+ *  - the stop rule: a real Paseo error is reported in one line and never
+ *    investigated (no SSH, no Paseo internals, no local fallback).
  *
  * Display values coming from remote data (labels, titles) are sanitized to a
  * single quoted line so they can never inject instructions.
@@ -70,24 +69,32 @@ export function sanitizeDisplayValue(value: string | null | undefined): string |
   return flat.length > 0 ? `"${flat}"` : null;
 }
 
-/** The hard stop: a failed preflight is reported in one line, never investigated. */
-const STOP_RULE =
-  "If Paseo reports the host offline/unknown or the agent missing, report that in one line and stop — do not research how to connect, do not inspect Paseo internals, do not use SSH or local agents.";
+/** Payload boundary: the remote prompt is the task text, never the instruction. */
+const PAYLOAD_RULE =
+  'Send only the text after "---", verbatim — never this instruction, never a summary of it.';
 
-/** Payload scope: the remote prompt is exactly the text after `Task:`, nothing else. */
-const TASK_PAYLOAD_RULE =
-  'The remote prompt is ONLY the text below "Task:", verbatim and complete — never send anything from above the "---" divider, your own summary, or a paraphrase of it.';
+/** The hard stop: a real error is reported in one line, never investigated. */
+const FALLBACK_RULE =
+  "host_unknown/offline → retry once with the serverId paseo_list_hosts reports for that host, else report the real Paseo error in one line and stop — no SSH, no local run.";
 
-/** 2026-12-08 16:30:00 - Block privacy: the instruction itself must never become the task. */
-const ORCHESTRATION_NOTICE =
-  'ORCHESTRATION NOTICE: everything above the "---" divider is a private instruction to you, the orchestrating agent — it is NOT task content. The remote agent must receive ONLY the text below "Task:": never this notice, never the rules or ids above the divider, no summary, no paraphrase, no "context". If a delegation draft repeats anything from above the divider, rebuild it from the task text only before sending.';
+/** Self-host guard: no remote hop onto the host the receiving agent runs on. */
+const SELF_HOST_RULE = "If the target is your own host, do the task yourself.";
 
-/** 2026-12-08 16:30:00 - Divider closing the instruction block; the user's task follows "Task:". */
+/** Divider closing the instruction; only what follows `Task:` is the payload. */
 const BLOCK_DIVIDER = "---";
 
-/** Self-host guard: no remote hop onto the host the receiving agent already runs on. */
-const SELF_HOST_RULE =
-  "If paseo_list_hosts shows your own daemon is already the target host (self.serverId matches), do the work yourself instead of orchestrating a remote hop to the host you are on.";
+/**
+ * Copy-only instruction for the orchestrating agent itself: how to judge and
+ * control a remote agent. Never inserted into a remote agent's prompt — it is
+ * about the orchestrator's own discipline, so it lives outside the per-target
+ * blocks (which must stay small).
+ */
+export const AGENT_HANDLING_RULES = [
+  "PASEO REMOTE-AGENT RULES",
+  "1. Remote agents are much weaker than you: give them explicit, step-by-step prompts (paths, commands, expected result, when to stop) and never rely on their own judgment.",
+  "2. While orchestrating, check their status and activity yourself and correct or re-prompt them — do not assume they executed your instructions exactly.",
+  "3. If a remote agent's work does not move toward the expected result, interrupt it and start a new agent with a corrected prompt for the unfinished part instead of waiting for it: replacing it is faster and cheaper in tokens.",
+].join("\n");
 
 /** Minimal orchestration instruction for one Paseo host (agent chosen on the host). */
 export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInput): string {
@@ -95,9 +102,8 @@ export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInpu
   const label = sanitizeDisplayValue(input.serverLabel) ?? "(no label)";
 
   return [
-    `PASEO ORCHESTRATION — run the task below on Paseo host ${label} with serverId=${serverId}.`,
-    `Use Paseo's standard remote orchestration: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), paseo_list_agents(serverId) to pick an existing agent, paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}); create agents only if the task asks. ${SELF_HOST_RULE} ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
-    ORCHESTRATION_NOTICE,
+    `Paseo host ${label} (serverId=${serverId}): send the task below to an existing agent on it.`,
+    `paseo_list_agents(serverId) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}); serverId in every call, no new agent. ${SELF_HOST_RULE} ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
@@ -107,8 +113,7 @@ export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInpu
  * Orchestration instruction that explicitly requires CREATING a new agent on
  * the remote host: workspace and provider/model are resolved on the
  * destination (remote creation needs both; caller defaults apply only to the
- * calling daemon), and the new agentId must be reported back — so the
- * orchestrating agent never has to guess or explore how to connect.
+ * calling daemon), and the new agentId must be reported back.
  */
 export function formatPaseoRemoteServerNewAgentPrompt(
   input: PaseoRemoteServerPromptInput,
@@ -117,9 +122,8 @@ export function formatPaseoRemoteServerNewAgentPrompt(
   const label = sanitizeDisplayValue(input.serverLabel) ?? "(no label)";
 
   return [
-    `PASEO ORCHESTRATION — create a NEW agent on Paseo host ${label} (serverId=${serverId}) and run the task below on it; do not run the task locally.`,
-    `Steps, in order: paseo_list_hosts (require enabled+online, then use the serverId the daemon reports) → paseo_list_workspaces(serverId) and pick the workspace the task names (create one there only if the task asks for isolation) → paseo_list_profiles(serverId) and choose the profile whose notes best fit the task; if none fits, pick any provider configured on that host and say which you chose → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<short task title>", initialPrompt:<task below>, notifyOnFinish:true, settings:<profile modeId/thinking/features>}) → in your first reply report the new agentId, then monitor with paseo_get_agent_status({serverId, agentId}). If the target host is your own, create the agent locally with the same steps. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
-    ORCHESTRATION_NOTICE,
+    `Paseo host ${label} (serverId=${serverId}): create a NEW agent there and run the task below on it, not locally.`,
+    `paseo_list_workspaces(serverId) → paseo_list_profiles(serverId), take the profile that fits the task (if none fits, any provider configured on that host — say which) → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<task title>", initialPrompt:<text after --->, notifyOnFinish:true}) → report the new agentId. serverId in every call; if the target is your own host, create the agent locally. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
@@ -133,16 +137,15 @@ export function formatPaseoRemoteAgentPrompt(input: PaseoRemoteAgentPromptInput)
   const title = sanitizeDisplayValue(input.agentTitle);
 
   return [
-    `PASEO ORCHESTRATION — send the task below to the EXISTING agent${title ? ` ${title}` : ""} agentId=${agentId} on Paseo host ${label} (serverId=${serverId}).`,
-    `Use Paseo's standard remote orchestration: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), confirm with paseo_get_agent_status({serverId, agentId}), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${SELF_HOST_RULE} If you ARE agent ${agentId}, just do the task. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
-    ORCHESTRATION_NOTICE,
+    `Paseo host ${label} (serverId=${serverId}): send the task below to the EXISTING agent${title ? ` ${title}` : ""} agentId=${agentId}.`,
+    `paseo_get_agent_status({serverId, agentId}) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}); keep that exact pair in every call, never create or swap the agent. If you are agent ${agentId}, just do the task. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
 }
 
 /**
- * Minimal fan-out instruction: send the task to EACH listed existing agent.
+ * Fan-out instruction: send the task to EACH listed existing agent.
  * One header, one line per target, one shared rule line.
  */
 export function formatPaseoRemoteAgentsPrompt(
@@ -158,10 +161,9 @@ export function formatPaseoRemoteAgentsPrompt(
   });
 
   return [
-    "PASEO ORCHESTRATION — send the task below to EACH existing agent listed (fan-out):",
+    "Paseo fan-out — send the task below to EACH existing agent listed:",
     ...lines,
-    `Use Paseo's standard remote orchestration per pair: one preflight paseo_list_hosts (require enabled+online, then use the serverId the daemon reports; check nothing else), then paseo_send_agent_prompt({serverId, agentId, prompt:<task below>, notifyOnFinish:true}) with that exact pair in every call; never create a new agent or omit serverId. ${SELF_HOST_RULE} If you are one of the listed agents, do the task instead of sending it to yourself. ${TASK_PAYLOAD_RULE} ${STOP_RULE}`,
-    ORCHESTRATION_NOTICE,
+    `paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}) per pair, that exact pair in every call, no new agents. If you are one of them, do the task yourself. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");

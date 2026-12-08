@@ -640,3 +640,73 @@ boundary in the inserted text saying "the private part ENDS here".
 Evidence: typecheck + **3 files / 31 tests** — exact line-layout assertions for
 all four builders (`lines[2]`/notice position, `---` directly above `Task:`).
 Third digit +1: wording fix of existing functionality.
+
+## 21. Plugin 0.6.0 — compact 4-line blocks and remote-agent rules (2026-12-08)
+
+### 21.1 Why the text had to shrink
+
+Two live complaints, both about the inserted text rather than the panel:
+
+1. every insertion carried ~1.4–1.7k characters of instructions into the composer, which
+   dominates the prompt before the user has written anything;
+2. when several remote agents are orchestrated at once, that much instruction text blurs
+   the actual task, and a 5-line block with a separate `ORCHESTRATION NOTICE` paragraph
+   reads as a manual rather than an instruction.
+
+`paseo.sh/docs/orchestration-workflows` answered the style question: every official
+workflow is ONE short instruction naming the target ("Use Paseo to send this prompt to
+agent …"). Agents know the `paseo_*` tools; a block only has to add what cannot be guessed.
+0.6.0 rewrites all four builders to that shape.
+
+### 21.2 The new block shape
+
+Every block is 4 lines — target line, one rule line, `---`, `Task:` — and the fan-out block
+is header + one line per target + rule + `---` + `Task:`:
+
+| Builder | Size | Lines | Was |
+| --- | --- | --- | --- |
+| `formatPaseoRemoteServerPrompt` | 584 | 4 | ~1.4k / 5 |
+| `formatPaseoRemoteAgentPrompt` | 705 | 4 | ~1.5k / 5 |
+| `formatPaseoRemoteServerNewAgentPrompt` | 822 | 4 | ~1.7k / 5 |
+| `formatPaseoRemoteAgentsPrompt` (2 targets) | 640 | 6 | ~1.9k / 7 |
+
+The rule line is assembled from four short clauses that each replace a former paragraph:
+
+- `SELF_HOST_RULE` — "If the target is your own host, do the task yourself."
+- `PAYLOAD_RULE` — `Send only the text after "---", verbatim — never this instruction,
+  never a summary of it.` This absorbs the retired `ORCHESTRATION NOTICE` paragraph and
+  the old `TASK_PAYLOAD_RULE`; the `---` divider stays because it is what the clause points
+  at and it costs three characters.
+- `FALLBACK_RULE` — `host_unknown/offline → retry once with the serverId paseo_list_hosts
+  reports for that host, else report the real Paseo error in one line and stop — no SSH, no
+  local run.` This replaces §16's mandatory preflight: the `paseo_list_hosts` call is now
+  conditional on an identity failure, so a healthy host is one tool call instead of two and
+  the "check nothing else" wording is no longer needed to bound it.
+- the routing clause of the tool chain, e.g. `serverId in every call, no new agent`,
+  `keep that exact pair in every call, never create or swap the agent`, `no new agents`.
+
+### 21.3 `AGENT_HANDLING_RULES` (new button, copy only)
+
+A new **Copy agent rules** button sits in the panel header immediately before **Refresh**.
+It copies — it never inserts — a 4-line block (`AGENT_HANDLING_RULES`, 573 characters) that
+briefly explains to the orchestrating agent how weak remote agents are: they need explicit
+step-by-step prompts (paths, commands, expected result, when to stop) and their judgment
+must not be relied on; the orchestrator must check their status and activity and correct or
+re-prompt them; and an agent whose work does not move toward the expected result must be
+interrupted and replaced by a fresh agent carrying a corrected prompt for the unfinished
+part, because waiting is slower and more expensive in tokens.
+
+It is deliberately not a target block: it carries no `serverId`, no `agentId` and no `---`
+divider, so it can never be confused with a payload boundary, and it is never appended to an
+insertion — its audience is the orchestrating agent, not the remote one. A unit test pins
+all three statements and the absence of ids/divider.
+
+### 21.4 Verification
+
+- `npm run typecheck` — exit 0.
+- `npm test` — 3 files / **36 tests** pass (19 in `tests/orchestration-prompt.test.ts`):
+  exact line layout for all four builders, every surviving guard, retirement of the
+  `ORCHESTRATION NOTICE` and `check nothing else` wording, size ceilings (700/900 chars),
+  creation-step order, the three `AGENT_HANDLING_RULES` statements and its id-free shape.
+- Not verified live: the rendered panel and the actual clipboard copy were not exercised in
+  a running Paseo window in this pass; the change is prompt text plus one header button.

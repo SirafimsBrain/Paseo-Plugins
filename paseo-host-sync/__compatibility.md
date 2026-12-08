@@ -14,6 +14,27 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — one-instruction blocks + multi-agent fan-out (0.4.0): typecheck and 29 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — new-agent target insertion (0.5.0): typecheck and 31 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — self-host/one-preflight/payload-scope guards (0.5.1): typecheck and 31 tests pass |
+| 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact 4-line blocks + agent rules button (0.6.0): typecheck and 36 tests pass |
+
+## Plugin 0.6.0 — compact 4-line blocks and agent rules (2026-12-08)
+
+Minor release (0.5.2 → 0.6.0: the header **Copy agent rules** button is new functionality;
+no API, dependency or `requirements` change). Prompt text only, plus that button:
+
+| Builder | 0.5.2 | 0.6.0 |
+| --- | --- | --- |
+| server target | ~1.4k chars / 5 lines | 584 chars / 4 lines |
+| existing agent | ~1.5k chars / 5 lines | 705 chars / 4 lines |
+| new agent | ~1.7k chars / 5 lines | 822 chars / 4 lines |
+| fan-out (2 targets) | ~1.9k chars / 7 lines | 640 chars / 6 lines |
+
+The style now matches the official one-instruction workflows
+(`paseo.sh/docs/orchestration-workflows`). Guards kept, each as one clause: exact ids and
+`serverId` in every call, payload boundary after `---` ("never this instruction, never a
+summary of it"), self-host guard, and a hard stop that also carries the conditional
+`paseo_list_hosts` identity retry. `AGENT_HANDLING_RULES` (573 chars) is copied, never
+inserted, and carries no ids and no divider. Evidence: typecheck + 36 tests. Not verified
+live (panel render, clipboard). Detail in `__doc.md` §21.
 
 ## Plugin 0.5.1 — no-guessing guards (2026-12-08)
 

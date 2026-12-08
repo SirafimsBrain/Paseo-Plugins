@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { scaledFont, type HostTypography } from "../shared/host-fonts";
 import {
+  AGENT_HANDLING_RULES,
   formatPaseoRemoteAgentPrompt,
   formatPaseoRemoteAgentsPrompt,
   formatPaseoRemoteServerNewAgentPrompt,
@@ -351,6 +352,12 @@ export function HostSyncPanel({
         flexDirection: "row" as const,
         alignItems: "center" as const,
         justifyContent: "space-between" as const,
+        gap: 8,
+      },
+      headerActions: {
+        flexDirection: "row" as const,
+        alignItems: "center" as const,
+        flexShrink: 1,
         gap: 8,
       },
       title: {
@@ -806,9 +813,15 @@ export function HostSyncPanel({
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>Hosts</Text>
-        {action(directory.isFetching ? "Refreshing…" : "Refresh", "neutral", () => {
-          void directory.refetch();
-        }, directory.isFetching)}
+        <View style={styles.headerActions}>
+          {/* How to drive a remote agent: copied, never inserted into a target block. */}
+          {action("Copy agent rules", "neutral", () =>
+            copyTarget(AGENT_HANDLING_RULES, "Copied Paseo remote-agent rules to the clipboard"),
+          )}
+          {action(directory.isFetching ? "Refreshing…" : "Refresh", "neutral", () => {
+            void directory.refetch();
+          }, directory.isFetching)}
+        </View>
       </View>
       <Text style={styles.subtitle}>
         {summary.synced} registered · {summary.missing} in the app only · {summary.orphan} in the

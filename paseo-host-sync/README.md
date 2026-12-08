@@ -24,14 +24,18 @@ leaving the app.
   *Registered*, *Not registered* (app only) or *Registry only* (daemon only).
 - **Copy id** — copies the host's `serverId` to the clipboard, the identifier an agent
   needs for `paseo_list_hosts` results and MCP calls.
-- **Insert server target** — inserts a compact, unambiguous English prompt block into
-  the active Paseo composer (falling back to the clipboard when no composer is focused
-  or insertion is refused). The block names standard Paseo remote orchestration, the exact
-  `serverId`, required `paseo_list_hosts` preflight, `serverId` routing on every remote
-  call, safe `paseo_list_agents` / `paseo_send_agent_prompt` / `paseo_get_agent_status` /
-  `paseo_get_agent_activity` usage, no SSH/local fallback, no invented ids, no false
-  "server not registered" claims, and real-error stop conditions. Insertion does not send
-  the prompt.
+- **Insert server target** — inserts a compact English instruction into the active Paseo
+  composer (falling back to the clipboard when no composer is focused or insertion is
+  refused). One target line, one rule line, `---`, `Task:`: exact `serverId`, the
+  `paseo_list_agents` → `paseo_send_agent_prompt` chain with `serverId` in every call, the
+  payload boundary (only the text after `---` reaches the remote agent), a self-host guard
+  and a hard stop on a real Paseo error. No SSH, no local fallback, no invented ids.
+  Insertion does not send the prompt.
+- **Copy agent rules** — a header button (before **Refresh**) that copies, without
+  inserting, a 4-line reminder for the orchestrating agent: remote agents are weak and
+  need explicit step-by-step prompts, they must be monitored and corrected instead of
+  trusted, and an agent whose work drifts from the expected result should be interrupted
+  and replaced by a fresh agent for the unfinished part rather than waited on.
 - **Available remote agents** — a collapsible dropdown on every registered server with a
   non-null `serverId`, listing remote agent id, title, status, provider/model, remote
   `workspaceId`, and `cwd`, most recently active first. Insert/Copy per agent, and
@@ -41,16 +45,15 @@ leaving the app.
   to the daemon route. Archived agents are omitted; closed agents remain listed because
   Paseo can resume them.
 - **New-agent target** — **Insert new-agent target** / **Copy new-agent target** on each
-  server row insert a 4-line block that makes the receiving agent CREATE a new remote
-  agent with Paseo's documented creation contract (destination workspace + explicit
+  server row insert a 4-line instruction that makes the receiving agent CREATE a new
+  remote agent with Paseo's documented creation contract (destination workspace + explicit
   provider/model from that host's profiles, ordered tool steps, report the new agentId,
   hard stop on unreachable host) — no guessing, no connectivity research.
-- **Insert** (per agent) — inserts a compact English prompt for one existing remote agent,
-  including exact `serverId`, full `agentId`, server/agent identity, verified
-  provider/model/workspace context when available, `paseo_get_agent_status` preflight,
-  `paseo_send_agent_prompt(serverId, agentId, ...)`, monitoring, no new agent, no
-  substitution, no SSH/local fallback, and actual Paseo error handling. If the composer
-  cannot accept the insertion, the block is copied to the clipboard instead.
+- **Insert** (per agent) — inserts the same 4-line shape for one existing remote agent:
+  exact `serverId` and full `agentId`, the `paseo_get_agent_status` →
+  `paseo_send_agent_prompt({serverId, agentId, ...})` chain with that pair in every call,
+  never create or swap the agent, no SSH/local fallback, real Paseo error handling. If the
+  composer cannot accept the insertion, the block is copied to the clipboard instead.
 - **Copy** (per agent) — copies the same compact agent-orchestration block to the
   clipboard, not only a bare agent id.
 - **Register** — for a host that exists only in the app. The panel opens a connection
@@ -99,8 +102,22 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
   `paseo.hosts.client(serverId).agents.list()`, `useComposers`, and `PluginComposer.insertText`.
 - `requirements.app >=0.19.0` for the panel, host picker, and composer insertion behaviour.
 - Verified in development against Paseo **0.20.0**, SDK `@getpaseo/plugin ^0.20.0`;
-  `npm run typecheck` and `npm test` (**31 tests**) pass. Paseo remote `agents.list()`
+  `npm run typecheck` and `npm test` (**36 tests**) pass. Paseo remote `agents.list()`
   was also checked read-only against an online connected host.
+
+## Version 0.6.0 — compact 4-line blocks and remote-agent rules (2026-12-08)
+
+Prompt text was the main complaint of live use: a 5-line block of ~1.4–1.7k characters per
+insertion clogged the composer and blurred when several remote agents were orchestrated at
+once. Following the one-instruction style of
+[paseo.sh/docs/orchestration-workflows](https://paseo.sh/docs/orchestration-workflows),
+every block is now a 4-line instruction — target line, one rule line, `---`, `Task:` — at
+**584** characters (server), **705** (existing agent) and **822** (new agent), with a
+two-agent fan-out at **640** (header + one line per target + rule + `---` + `Task:`). The
+long `ORCHESTRATION NOTICE` paragraph is gone: the payload boundary, the self-host guard
+and the hard stop survive as single clauses, and the mandatory `paseo_list_hosts` preflight
+became a conditional retry inside the stop rule, so a healthy host costs one tool call
+instead of two. New **Copy agent rules** button in the panel header, before **Refresh**.
 
 ## Version 0.2.0 — one tab per host (2026-12-07)
 
@@ -187,7 +204,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.20.0 (2026-12-07)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.20.0` — compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.5.1**.
+Current plugin version: **0.6.0**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).
