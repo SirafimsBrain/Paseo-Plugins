@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.31.28**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
+Current: plugin **0.32.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
 verified against **Paseo 0.20.0 (SDK 0.20.2, 2026-12-07)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -12,7 +12,7 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 Compatible.
 
-**Evidence (0.31.28):** `npm run typecheck` exit 0; `npm test` — 59 files, 513 tests passed (Node 24.20.0, Linux);
+**Evidence (0.32.0):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
 `npm run bundle` exit 0 (the two `dist/` bundles are built at install time and are not tracked).
 `pi-mcp.test.ts` isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
 
@@ -25,6 +25,16 @@ and are listed as proposals instead of being adopted unasked.
 
 ## Release notes
 
+- **0.32.0** — **The knowledge base is one key away, and the quiet edges are explained.** The five improvements proposed
+  after the 0.20.0 pass. (1) The workspace panel takes `params { query? }`, reuses one tab per workspace (`identity`) and
+  sets its tab title from the query (`tab.setTitle`), with `minWidth: 480`. (2) Two bindable actions: `Mod+Shift+O` opens
+  the knowledge base, `Mod+Shift+R` reindexes the vault; both rows appear in the Command Center, and the keys change in
+  Settings → Shortcuts. (3) A new "Check filters" action and the `obsidian-bridge.preview-filters` RPC count the notes the
+  include folders and exclude globs keep and drop before they are saved, with a sample of the hidden paths. (4) A full
+  inotify table (`ENOSPC`) is described as a watch limit on the status line instead of a disk error, with the `sysctl` to
+  raise it and the note that the reconcile timer still updates the index. (5) `obsidian_edit` gives its temp file a
+  random suffix and sweeps temp files an earlier crashed edit left beside the same note. No MCP tool, settings key or
+  settings-schema change; `requirements.paseo` stays `>=0.17.0`.
 - **0.31.28** — **Paseo 0.20.0 compatibility pass and input-hygiene fixes.** No new tool, settings key or RPC shape.
   The dev pin moves to `@getpaseo/plugin ^0.20.2`; no deprecated API was found, so nothing was replaced. Fixes found by a
   top-down review: an `excludeGlobs` pattern beginning with a double star matches at the vault root too (`**/secrets.md`

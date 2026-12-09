@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useRpc, useSubscription, useTabState } from "@getpaseo/plugin/client";
 import { z } from "zod";
@@ -28,7 +28,33 @@ const panelStateSchema = z.object({
 
 const PANEL_DEFAULT_STATE = { query: "", previewPath: null };
 
-export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspacePanelProps) {
+/**
+ * Caller-sent inputs for the panel (Paseo 0.20 `params`).
+ *
+ * `query` lets a Command Center row, a keybinding or a link land on results: the
+ * value is validated here and delivered to the mounted tab, which runs it once.
+ */
+export const knowledgePanelParamsSchema = z.object({
+  query: z.string().trim().max(500).optional(),
+});
+
+export type KnowledgePanelParams = z.infer<typeof knowledgePanelParamsSchema>;
+
+/**
+ * One tab per workspace, whatever the params: a later open with another query
+ * retargets the open tab in place and keeps its state (Paseo 0.20 `identity`).
+ */
+export function knowledgePanelIdentity(): string {
+  return "knowledge-base";
+}
+
+export function KnowledgeWorkspacePanel({
+  theme,
+  layout,
+  tab,
+  params,
+  revision,
+}: PluginWorkspacePanelProps<KnowledgePanelParams>) {
   const statusRpc = useRpc(vaultStatus);
   const searchRpc = useRpc(searchVaultRpc);
   const noteRpc = useRpc(readNote);
@@ -36,6 +62,9 @@ export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspaceP
 
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [tabState, setTabState] = useTabState(tab, panelStateSchema, PANEL_DEFAULT_STATE);
+  const { setTitle } = tab;
+  const requestedQuery = (params.query ?? "").trim();
+  const handledRequest = useRef<string | null>(null);
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
@@ -63,8 +92,8 @@ export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspaceP
   // read above stays as the first paint and for a host without subscriptions.
   useSubscription(statusStream, {}, (event) => setStatus(event.status));
 
-  const runSearch = useCallback(async () => {
-    const trimmed = query.trim();
+  const runSearch = useCallback(async (term: string) => {
+    const trimmed = term.trim();
     // An empty box is not a query: the RPC requires at least one character, so
     // sending the old `" "` placeholder answered with a schema error instead
     // of a sentence (0.31.28).
@@ -84,7 +113,25 @@ export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspaceP
     } finally {
       setBusy(false);
     }
-  }, [query, searchRpc]);
+  }, [searchRpc]);
+
+  // An open with `params.query` retargets this tab: the query lands in the box
+  // and runs once per delivery, so typing afterwards stays untouched.
+  useEffect(() => {
+    if (requestedQuery.length === 0) return;
+    const delivered = `${revision}:${requestedQuery}`;
+    if (handledRequest.current === delivered) return;
+    handledRequest.current = delivered;
+    setTabState({ ...tabState, query: requestedQuery, previewPath: null });
+    setPreviewText(null);
+    void runSearch(requestedQuery);
+  }, [requestedQuery, revision, runSearch, setTabState, tabState]);
+
+  // The tab title follows the query, so two knowledge-base tabs are distinct.
+  useEffect(() => {
+    const trimmed = query.trim();
+    setTitle(trimmed.length > 0 ? `Obsidian: ${trimmed.slice(0, 32)}` : null);
+  }, [query, setTitle]);
 
   const openNote = useCallback(
     async (path: string) => {
@@ -149,7 +196,7 @@ export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspaceP
         <TextInput
           value={query}
           onChangeText={setQuery}
-          onSubmitEditing={() => void runSearch()}
+          onSubmitEditing={() => void runSearch(query)}
           placeholder="Search the vault…"
           placeholderTextColor={theme.colors.foregroundMuted}
           style={{
@@ -166,7 +213,7 @@ export function KnowledgeWorkspacePanel({ theme, layout, tab }: PluginWorkspaceP
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Search the Obsidian vault"
-          onPress={() => void runSearch()}
+          onPress={() => void runSearch(query)}
           disabled={busy}
           style={{
             paddingHorizontal: 12,

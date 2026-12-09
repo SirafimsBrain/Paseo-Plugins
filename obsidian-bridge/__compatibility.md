@@ -2,6 +2,33 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.0 — actions, panel params, filter preview and quiet fixes (2026-12-09)
+
+Minor release (0.31.28 → 0.32.0): five features on APIs shipped through Paseo 0.20, plus two fixes. No MCP tool, settings
+key or settings-schema change; the host floor stays `>=0.17.0` and the dev pin stays `@getpaseo/plugin ^0.20.2`.
+
+- **`params` / `identity` / `tab.setTitle` / `minWidth`.** The workspace panel now registers a `params` schema
+  (`{ query?: string }`), an `identity` that keeps one tab per workspace, a tab title that follows the query, and a
+  480 px minimum width for the Explorer. An open with `params.query` (a keybinding, a Command Center row or a link)
+  retargets the open tab in place: the query lands in the box and runs once, and later typing is untouched. The `revision`
+  field makes a repeated delivery observable, so the same query sent twice still runs.
+- **Actions and keybindings (`addAction` + `addKeybinding`).** `open` (`Mod+Shift+O`) opens the knowledge-base screen;
+  `reindex` (`Mod+Shift+R`) runs `obsidian-bridge.reindex`. Users can rebind both in Settings → Shortcuts. The reindex
+  action adds a Command Center row that shows its keys, so the shortcut is discoverable without the settings screen.
+- **Filter preview (`obsidian-bridge.preview-filters`).** A new read-only RPC and a "Check filters" action count what the
+  include folders and exclude globs on screen keep and drop. The count comes from `previewVaultFilters`, the scanner's own
+  bounded walk (5000 files), so the numbers match the next scan; a sample of hidden paths shows which folder a glob
+  removed.
+- **Watch failure in plain words.** A full inotify table surfaces as `ENOSPC`, which reads like a disk error. The status
+  line now names the limit (`fs.inotify.max_user_watches`), the `sysctl` that raises it, and the fact that the reconcile
+  timer still updates the index. Any other watch error passes through unchanged.
+- **Temp-file hygiene in `obsidian_edit`.** The atomic replace names its temp file with a random suffix, so two edits of
+  the same note cannot collide even in the same millisecond, and each edit sweeps temp files of that same note older
+  than an hour. Only names this tool produces are removed, and a fresh temp file is never touched.
+- **Not tested here:** the panel params, the two keybindings and the new settings action need a running Paseo app;
+  they are typechecked and unit-covered only (the filter preview, the wait-error text and the temp sweep have tests).
+- Linux first: verified on Linux (Node 24.20.0).
+
 ## Plugin 0.31.28 — Paseo 0.20.0 compatibility pass and input hygiene (2026-12-08)
 
 Patch release (0.31.27 → 0.31.28). No new MCP tool, settings key, RPC shape or agent-visible behaviour change.

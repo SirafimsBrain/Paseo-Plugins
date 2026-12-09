@@ -538,7 +538,27 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0)
+
+### 0.32.0 — actions, panel params, filter preview, watch errors, temp hygiene
+
+Feature release (0.31.28 → 0.32.0): the five proposals made after the 0.20.0 pass. Settings schema, MCP catalogue and tool
+inputs are unchanged; `requirements.paseo` stays `>=0.17.0`.
+
+| Capability | Where | Contract |
+| --- | --- | --- |
+| `params { query? }`, `identity`, `tab.setTitle`, `minWidth: 480` | `index.client.tsx`, `client/workspace-panel.tsx` | one tab per workspace; an open with `query` writes the box and runs the search once per delivery (`revision` is part of the guard); the title reads `Obsidian: <query>` |
+| `addAction` + `addKeybinding` | `index.client.tsx` | `open` (`Mod+Shift+O`) opens the screen; `reindex` (`Mod+Shift+R`) calls `obsidian-bridge.reindex` and adds a Command Center row that shows its keys |
+| `previewIndexFilters` (`obsidian-bridge.preview-filters`) | `shared/contracts.ts`, `index.server.ts`, `server/vault.ts`, `client/settings-screen.tsx` | counts kept/dropped notes with the scanner's bounded walk; the settings screen shows the counts and a sample of hidden paths before a glob is saved |
+| `describeWatchFailure` | `server/indexer.ts` | `ENOSPC` becomes a watch-limit message with the `sysctl` and a note that reconcile still runs; the text lands in `status.error` |
+| `cleanupStaleTempFiles` | `server/edit.ts` | temp names carry a random suffix; an edit removes temps of the same note older than `STALE_TEMP_MS` (1 h) and never a fresh one |
+
+Limits: the panel params and keybindings were not exercised in a running app; the filter preview is bounded at 5000 files,
+so a larger vault reports a floor (`capped`). Stale temp cleanup only runs when that note is edited again; a vault that is
+never edited again keeps its debris.
+
+Evidence: `npm run typecheck` exit 0; `npm test` — **61 suites / 520 tests** pass (new: `tests/filter-preview.test.ts`,
+3 cases; `tests/indexer-watch.test.ts`, 3 cases; one temp-sweep case in `tests/edit.test.ts`).
 
 ### 0.22.18 — instructions per open, tab state, file panel, badge, slash command
 

@@ -14,6 +14,7 @@ import {
   checkPlanDirectory,
   configureAgentMcp,
   configureAgentSkill,
+  previewIndexFilters,
   reindexVault,
   removeAgentIntegration,
   testEnrichment,
@@ -21,6 +22,7 @@ import {
   verifyVault,
   type AgentIntegrationStatus,
   type AgentMcpId,
+  type IndexFilterPreview,
   type PlanDirectoryState,
   type VerifyVaultResult,
 } from "../shared/contracts";
@@ -231,6 +233,34 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
       setTestingEnrichment(false);
     }
   }, [testRpc]);
+
+  // "What would these rules hide?" (0.32.0): the counts come from a bounded
+  // walk, so a glob that removes a whole folder is visible before it is saved.
+  const filtersRpc = useRpc(previewIndexFilters);
+  const [filtersBusy, setFiltersBusy] = useState(false);
+  const [filtersCheck, setFiltersCheck] = useState<IndexFilterPreview | null>(null);
+
+  const checkFilters = useCallback(
+    async (includeFolders: string, excludeGlobs: string) => {
+      setFiltersBusy(true);
+      try {
+        setFiltersCheck(await filtersRpc({ includeFolders, excludeGlobs }));
+      } catch (cause) {
+        setFiltersCheck({
+          ok: false,
+          total: 0,
+          included: 0,
+          excluded: 0,
+          capped: false,
+          sampleExcluded: [],
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
+      } finally {
+        setFiltersBusy(false);
+      }
+    },
+    [filtersRpc],
+  );
 
   const rebuild = useCallback(async () => {
     setIndexing(true);
@@ -471,8 +501,38 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
             hint="Comma-separated vault-relative globs, * and ** supported. .obsidian is always excluded."
             initialValue={values.excludeGlobs}
             placeholder=".obsidian/**, .trash/**"
-            onChangeText={(text: string) => patch({ excludeGlobs: text })}
+            onChangeText={(text: string) => {
+              setFiltersCheck(null);
+              patch({ excludeGlobs: text });
+            }}
           />
+          <SettingsAction
+            label="Excluded notes"
+            hint="Counts the notes the two fields above keep and drop. Nothing is saved or scanned."
+            actionLabel={filtersBusy ? "Checking…" : "Check filters"}
+            onPress={() => void checkFilters(values.includeFolders, values.excludeGlobs)}
+            disabled={filtersBusy || values.vaultPath.trim().length === 0}
+          />
+          {filtersCheck ? (
+            <Text
+              style={{
+                color: filtersCheck.ok ? (filtersCheck.excluded > 0 ? fgMuted : success) : danger,
+                fontSize: font(11),
+                ...uiFontStyle,
+              }}
+              numberOfLines={4}
+            >
+              {filtersCheck.ok
+                ? filtersCheck.total === 0
+                  ? "No Markdown notes found under the configured directory."
+                  : `${filtersCheck.included} of ${filtersCheck.total}${filtersCheck.capped ? "+" : ""} notes indexed · ${filtersCheck.excluded} hidden${
+                      filtersCheck.sampleExcluded.length > 0
+                        ? `, e.g. ${filtersCheck.sampleExcluded.slice(0, 3).join(", ")}`
+                        : ""
+                    }`
+                : (filtersCheck.error ?? "The filters could not be checked.")}
+            </Text>
+          ) : null}
           <SettingsSwitch
             label="Porter stemming"
             hint="English-only stemmer. Leave off for mixed Russian/English vaults; changing it triggers a full reindex."

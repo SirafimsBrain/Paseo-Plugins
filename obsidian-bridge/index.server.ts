@@ -7,6 +7,7 @@ import {
   configureAgentSkill,
   notePreviewSchema,
   openInObsidian,
+  previewIndexFilters,
   readNote,
   reindexVault,
   removeAgentIntegration as removeAgentIntegrationRpc,
@@ -56,7 +57,7 @@ import { searchIndex } from "./server/search";
 import { parseSettingsFile } from "./server/settings-file";
 import { writeSettingsMirror } from "./server/settings-mirror";
 import { decideSessionOpen, needsCapabilityProbe } from "./server/session-open";
-import { checkVault, readVaultNote } from "./server/vault";
+import { checkVault, previewVaultFilters, readVaultNote } from "./server/vault";
 import * as path from "node:path";
 
 /**
@@ -529,6 +530,17 @@ export default function contribute(server: PluginServerContext) {
     } finally {
       opened.runtime.store.close();
     }
+  });
+
+  // Counts for the settings screen's "Check filters" action (0.32.0): what the
+  // include folders and exclude globs on screen would keep, before they are
+  // saved and a scan drops a folder nobody meant to hide.
+  server.handle(previewIndexFilters, async ({ includeFolders, excludeGlobs }) => {
+    const runtimeSettings = await readRuntimeSettings();
+    return previewVaultFilters(runtimeSettings.vaultPath, {
+      includeFolders: includeFolders ?? runtimeSettings.includeFolders,
+      excludeGlobs: excludeGlobs ?? runtimeSettings.excludeGlobs,
+    });
   });
 
   server.handle(reindexVault, async () => {

@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { replaceInNote } from "../server/edit";
+import { cleanupStaleTempFiles, replaceInNote } from "../server/edit";
 import { makeWorkspace, type TestWorkspace } from "./fixtures";
 
 /**
@@ -138,6 +138,28 @@ describe("replaceInNote", () => {
     const created = workspace({ "notes/one.md": "alpha\n" });
     expect("error" in edit(created, "notes/one.md", "alpha", "alpha")).toBe(true);
     expect("error" in edit(created, "notes/one.md", "", "anything")).toBe(true);
+  });
+
+  /** 0.32.0: debris from a crashed edit is swept, a live temp file is not. */
+  it("removes an old temp file and keeps a fresh one", () => {
+    const created = workspace({ "notes/one.md": "alpha\n" });
+    const directory = path.join(created.vault, "notes");
+    const stale = path.join(directory, ".one.md.4242.1700000000000.abcd1234.tmp");
+    const fresh = path.join(directory, ".one.md.4242.1800000000000.abcd5678.tmp");
+    const unrelated = path.join(directory, ".other.md.4242.1700000000000.abcd1234.tmp");
+    fs.writeFileSync(stale, "old", "utf-8");
+    fs.writeFileSync(fresh, "live", "utf-8");
+    fs.writeFileSync(unrelated, "other", "utf-8");
+    // Age the stale file: a just-written file is never touched.
+    const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    fs.utimesSync(stale, old, old);
+
+    const removed = cleanupStaleTempFiles(directory, "one.md", Date.now(), 60 * 60 * 1000);
+    expect(removed).toEqual([".one.md.4242.1700000000000.abcd1234.tmp"]);
+    expect(fs.existsSync(stale)).toBe(false);
+    expect(fs.existsSync(fresh)).toBe(true);
+    expect(fs.existsSync(unrelated)).toBe(true);
+    expect(read(created, "notes/one.md")).toBe("alpha\n");
   });
 
   it("respects the configured fragment limit", () => {

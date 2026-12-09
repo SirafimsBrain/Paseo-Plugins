@@ -5,11 +5,16 @@ import type {
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { KnowledgeSurface } from "./client/surface";
 import { ObsidianCiteComposerItem } from "./client/composer-item";
-import { KnowledgeWorkspacePanel } from "./client/workspace-panel";
+import {
+  knowledgePanelIdentity,
+  knowledgePanelParamsSchema,
+  KnowledgeWorkspacePanel,
+} from "./client/workspace-panel";
 import { ObsidianFilePanel } from "./client/file-panel";
 import { ObsidianWorkspaceBadge } from "./client/workspace-badge";
 import { ObsidianBridgeSettingsScreen } from "./client/settings-screen";
 import { notesAttachmentSource } from "./shared/attachments";
+import { reindexVault } from "./shared/contracts";
 
 const SCREEN_ID = "obsidian-bridge";
 
@@ -42,10 +47,15 @@ export default function contribute(client: PluginClientContext) {
     Component: ObsidianBridgeSidebarItem,
   });
 
+  // 0.32.0: the panel accepts `params.query` and reuses one tab per workspace,
+  // so an action can land on results without piling up tabs.
   client.addWorkspacePanel({
     id: "knowledge-base",
     title: "Obsidian",
     icon: "BookOpen",
+    minWidth: 480,
+    params: knowledgePanelParamsSchema,
+    identity: knowledgePanelIdentity,
     Component: KnowledgeWorkspacePanel,
   });
 
@@ -92,6 +102,50 @@ export default function contribute(client: PluginClientContext) {
       const query = args.trim();
       openScreen({ screenId: SCREEN_ID, params: query.length > 0 ? { query } : {} });
     },
+  });
+
+  // 0.32.0: two bindable actions. The keys are defaults; the user can change
+  // them in Settings → Shortcuts, and both rows appear in the Command Center.
+  client.addAction({
+    id: "open",
+    title: "Open the Obsidian knowledge base",
+    icon: "BookOpen",
+    context: "global",
+    run({ openScreen }) {
+      openScreen({ screenId: SCREEN_ID });
+    },
+  });
+  client.addKeybinding({ action: "open", combo: "Mod+Shift+O" });
+
+  client.addAction({
+    id: "reindex",
+    title: "Reindex the Obsidian vault",
+    icon: "RefreshCw",
+    context: "global",
+    async run({ openScreen, rpc }) {
+      try {
+        const result = await rpc(reindexVault, {});
+        console.log(
+          result.ok
+            ? `[obsidian-bridge] reindexed ${result.notes} notes in ${result.tookMs} ms`
+            : `[obsidian-bridge] reindex failed: ${result.error}`,
+        );
+      } catch (cause) {
+        // The only visible place for the refusal is the screen's status card.
+        console.warn(
+          `[obsidian-bridge] reindex failed: ${
+            cause instanceof Error ? cause.message : String(cause)
+          }`,
+        );
+        openScreen({ screenId: SCREEN_ID });
+      }
+    },
+  });
+  client.addKeybinding({ action: "reindex", combo: "Mod+Shift+R" });
+  client.addCommandCenterItem({
+    id: "reindex-obsidian-vault",
+    action: "reindex",
+    keywords: ["obsidian", "reindex", "index", "vault", "scan"],
   });
 
   client.addCommandCenterItem({

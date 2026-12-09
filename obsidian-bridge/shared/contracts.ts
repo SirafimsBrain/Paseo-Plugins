@@ -386,6 +386,40 @@ export const reindexVault = defineRpc({
   }),
 });
 
+/**
+ * What the current include/exclude rules keep and drop (settings screen).
+ *
+ * The counts come from the same bounded walk the scanner uses, so the screen can
+ * say "12 of 6400 notes are hidden" before the user saves a glob that quietly
+ * removes a whole folder from search (0.32.0).
+ */
+export const indexFilterPreviewSchema = z.object({
+  ok: z.boolean(),
+  /** Markdown files the walk found, before the include/exclude rules. */
+  total: z.number().int(),
+  /** Files the rules keep. */
+  included: z.number().int(),
+  /** Files the rules drop. */
+  excluded: z.number().int(),
+  /** The walk stopped at its limit, so the counts are a floor. */
+  capped: z.boolean(),
+  /** A few dropped paths, to show what a glob matched. */
+  sampleExcluded: z.array(z.string()),
+  error: z.string().nullable(),
+});
+
+export type IndexFilterPreview = z.infer<typeof indexFilterPreviewSchema>;
+
+/** Counts what the include folders and exclude globs keep, without saving them. */
+export const previewIndexFilters = defineRpc({
+  name: "obsidian-bridge.preview-filters",
+  input: z.object({
+    includeFolders: z.string().max(2000).optional(),
+    excludeGlobs: z.string().max(2000).optional(),
+  }),
+  output: indexFilterPreviewSchema,
+});
+
 /** Opens a note in the Obsidian application (Local REST API, optional). */
 export const openInObsidian = defineRpc({
   name: "obsidian-bridge.open-in-obsidian",

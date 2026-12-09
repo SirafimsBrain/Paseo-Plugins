@@ -288,6 +288,80 @@ export function checkVault(candidate: string, sampleLimit = 8): VaultCheck {
   return result;
 }
 
+export interface VaultFilterPreview {
+  ok: boolean;
+  total: number;
+  included: number;
+  excluded: number;
+  capped: boolean;
+  sampleExcluded: string[];
+  error: string | null;
+}
+
+/**
+ * Counts what the include folders and exclude globs keep and drop (0.32.0).
+ *
+ * The settings screen asks this before it saves a pattern, because one glob can
+ * remove a whole folder from search and the index says nothing about it. The
+ * walk is the one the scanner uses, so the numbers match a scan of the same
+ * directory.
+ */
+export function previewVaultFilters(
+  candidate: string,
+  options: {
+    includeFolders: string;
+    excludeGlobs: string;
+    limit?: number;
+    sampleLimit?: number;
+  },
+): VaultFilterPreview {
+  const empty: VaultFilterPreview = {
+    ok: false,
+    total: 0,
+    included: 0,
+    excluded: 0,
+    capped: false,
+    sampleExcluded: [],
+    error: null,
+  };
+  const root = resolveVaultRoot(candidate);
+  if (root.length === 0) {
+    return { ...empty, error: "Set the directory available to Paseo first." };
+  }
+  try {
+    if (!fs.statSync(root).isDirectory()) {
+      return { ...empty, error: "The path is a file, not a directory." };
+    }
+  } catch (cause) {
+    return { ...empty, error: cause instanceof Error ? cause.message : String(cause) };
+  }
+
+  const walk = walkMarkdown(root, {
+    includeFolders: "",
+    excludeGlobs: "",
+    limit: options.limit ?? 5_000,
+  });
+  let included = 0;
+  const sampleExcluded: string[] = [];
+  const sampleLimit = options.sampleLimit ?? 5;
+  for (const rel of walk.files) {
+    if (isIncluded(rel, options.includeFolders) && !isExcluded(rel, options.excludeGlobs)) {
+      included += 1;
+      continue;
+    }
+    if (sampleExcluded.length < sampleLimit) sampleExcluded.push(rel);
+  }
+  return {
+    ok: true,
+    total: walk.files.length,
+    included,
+    excluded: walk.files.length - included,
+    capped: walk.capped,
+    sampleExcluded,
+    error: null,
+  };
+}
+
 /** True when `target` is `directory` itself or lies below it. */
 function insideDirectory(directory: string, target: string): boolean {
   const prefix = directory.endsWith(path.sep) ? directory : `${directory}${path.sep}`;

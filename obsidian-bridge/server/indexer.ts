@@ -48,6 +48,27 @@ export interface IndexerState {
  */
 export const EMBEDDING_QUIET_MS = 12_000;
 
+/**
+ * A watch failure in words the user can act on (0.32.0).
+ *
+ * Linux reports a full inotify table as `ENOSPC`, which reads like a disk error
+ * and sends the user looking in the wrong place. The limit is per user and one
+ * `sysctl` raises it; until then the reconcile timer still keeps the index
+ * current, so the message says that too.
+ */
+export function describeWatchFailure(cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const code = (cause as NodeJS.ErrnoException | null)?.code ?? "";
+  if (code === "ENOSPC" || message.includes("ENOSPC")) {
+    return (
+      "the system's file-watch table is full (ENOSPC). Raise fs.inotify.max_user_watches " +
+      "(for example `sudo sysctl fs.inotify.max_user_watches=524288`) or narrow Include folders. " +
+      "The index still updates on the reconcile timer."
+    );
+  }
+  return message;
+}
+
 export class VaultIndexer {
   private store: BridgeStore | null = null;
   private root: string | null = null;
@@ -373,7 +394,7 @@ export class VaultIndexer {
         this.schedulePendingFlush();
       });
       this.watcher.on("error", (cause) => {
-        this.state.error = `File watch lost: ${cause.message}`;
+        this.state.error = `File watch lost: ${describeWatchFailure(cause)}`;
         this.stopWatching();
       });
       this.state.watching = true;
@@ -381,10 +402,9 @@ export class VaultIndexer {
       // Recursive watch is unavailable on some platforms: the reconcile timer
       // still keeps the index current, just with a delay.
       this.state.watching = false;
+      this.state.error = `File watch unavailable: ${describeWatchFailure(cause)}`;
       console.warn(
-        `[obsidian-bridge] watch unavailable, relying on reconcile: ${
-          cause instanceof Error ? cause.message : String(cause)
-        }`,
+        `[obsidian-bridge] watch unavailable, relying on reconcile: ${describeWatchFailure(cause)}`,
       );
     }
   }

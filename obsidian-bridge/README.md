@@ -14,6 +14,14 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 
 ## What it does (0.24.22)
 
+- **One key away, and the quiet edges explained (0.32.0).** The knowledge base opens with `Mod+Shift+O` and reindexes with
+  `Mod+Shift+R`; both are Paseo actions, so the keys can change in Settings → Shortcuts and both rows appear in the Command
+  Center. The workspace panel takes a query from the caller, reuses one tab per workspace and titles that tab after the
+  search. A new **Check filters** action counts the notes the include folders and exclude globs keep and drop — with a
+  sample of the hidden paths — before a pattern is saved and a scan quietly drops a folder. A full inotify table (`ENOSPC`)
+  now reads as a watch limit on the status line, with the `sysctl` that raises it and a note that indexing continues on the
+  reconcile timer. `obsidian_edit` names its temp file with a random suffix and sweeps temp files an earlier crashed edit
+  left beside the same note.
 - **The server also installs without Paseo (0.23.18).** `obsidian-bridge-install.sh` builds the same bundle into
   `~/.agents/obsidian-bridge-mcp`, with its own settings file, index and `AGENT-SETUP.md`, for an agent runtime that has
   no Paseo daemon. The design, the measurements behind it and the rejected alternatives are in

@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { findFragment, type FragmentSuggestion } from "./fragment-match";
@@ -86,6 +87,52 @@ function replaceFile(temp: string, target: string, attempts: number = 5): void {
     }
   }
   throw last instanceof Error ? last : new Error(String(last));
+}
+
+/** Temp files older than this are debris from a crashed or killed edit. */
+export const STALE_TEMP_MS = 60 * 60 * 1000;
+
+/** The name this tool gives a temp file, for one note in one directory. */
+function tempFilePattern(baseName: string): RegExp {
+  const escaped = baseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\.${escaped}\\.\\d+\\.\\d+(?:\\.[0-9a-f]{8})?\\.tmp$`);
+}
+
+/**
+ * Removes temp files an earlier edit left beside a note (0.32.0).
+ *
+ * `replaceInNote` removes its own temp file when the write or rename fails, but a
+ * process that dies between write and rename leaves one behind, and Obsidian
+ * shows it as a note. Only names that look exactly like this tool's temps and
+ * are older than an hour are removed, so a live edit in another process is never
+ * touched.
+ */
+export function cleanupStaleTempFiles(
+  directory: string,
+  baseName: string,
+  now: number = Date.now(),
+  maxAgeMs: number = STALE_TEMP_MS,
+): string[] {
+  const pattern = tempFilePattern(baseName);
+  const removed: string[] = [];
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return removed;
+  }
+  for (const entry of entries) {
+    if (!entry.isFile() || !pattern.test(entry.name)) continue;
+    const absolute = path.join(directory, entry.name);
+    try {
+      if (now - fs.statSync(absolute).mtimeMs < maxAgeMs) continue;
+      fs.rmSync(absolute, { force: true });
+      removed.push(entry.name);
+    } catch {
+      // A file that vanished or cannot be removed must not fail the edit.
+    }
+  }
+  return removed;
 }
 
 function insideRoot(realRoot: string, realTarget: string): boolean {
@@ -219,9 +266,15 @@ export function replaceInNote(input: {
     };
   }
 
+  // Debris from an edit that died before its rename (0.32.0).
+  cleanupStaleTempFiles(path.dirname(absolute), path.basename(absolute));
+  // A random suffix keeps two edits of the same note apart, even when they start
+  // in the same millisecond (0.32.0).
   const temp = path.join(
     path.dirname(absolute),
-    `.${path.basename(absolute)}.${process.pid}.${Date.now()}.tmp`,
+    `.${path.basename(absolute)}.${process.pid}.${Date.now()}.${crypto
+      .randomBytes(4)
+      .toString("hex")}.tmp`,
   );
   try {
     // Re-check before replacing: Obsidian may have saved the note meanwhile.
