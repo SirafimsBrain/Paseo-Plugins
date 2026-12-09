@@ -538,7 +538,17 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1)
+
+### 0.32.1 — the lock file matches the release toolchain
+
+Patch release: `package-lock.json` was regenerated with npm 10.9.9, the npm that ships with the Node 22 the release
+workflow pins. The previous lock, written by npm 12, had no `esbuild@0.28.2` and no `@esbuild/*` platform entries for it,
+although `vite` (under `vitest`) asks for `^0.27.0 || ^0.28.0`; `npm ci` rejects such a pair with `EUSAGE`, so the
+workflow stopped in *Install*. npm 12 tolerated the same pair, which is why local runs passed.
+
+Rule for later releases: after any dependency edit, check with the runner's toolchain, not the local one —
+`npm ci --ignore-scripts` in an empty directory on Node 22 / npm 10. No code, settings, RPC or MCP-catalogue change.
 
 ### 0.32.0 — actions, panel params, filter preview, watch errors, temp hygiene
 

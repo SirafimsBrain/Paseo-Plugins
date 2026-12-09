@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.32.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
+Current: plugin **0.32.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
 verified against **Paseo 0.20.0 (SDK 0.20.2, 2026-12-07)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -12,7 +12,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 Compatible.
 
-**Evidence (0.32.0):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
+**Evidence (0.32.1):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
+`npm ci --ignore-scripts` verified with Node 22.23.5 / npm 10.9.9, the toolchain the release workflow uses;
 `npm run bundle` exit 0 (the two `dist/` bundles are built at install time and are not tracked).
 `pi-mcp.test.ts` isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
 
@@ -25,6 +26,11 @@ and are listed as proposals instead of being adopted unasked.
 
 ## Release notes
 
+- **0.32.1** — **The release build installs again.** `package-lock.json` was out of sync with `package.json`: it had no
+  entry for the `esbuild@0.28.2` that `vite` (under `vitest`) requires, so `npm ci` stopped with `EUSAGE` and
+  `Missing: esbuild@0.28.2 from lock file` before typecheck or test could run. The lock is regenerated with npm 10.9.9
+  (the npm that ships with Node 22, the version the release workflow pins) and only gains the missing `esbuild` and
+  `@esbuild/*` platform entries — no other package changes version. No code, MCP tool, settings key or RPC change.
 - **0.32.0** — **The knowledge base is one key away, and the quiet edges are explained.** The five improvements proposed
   after the 0.20.0 pass. (1) The workspace panel takes `params { query? }`, reuses one tab per workspace (`identity`) and
   sets its tab title from the query (`tab.setTitle`), with `minWidth: 480`. (2) Two bindable actions: `Mod+Shift+O` opens

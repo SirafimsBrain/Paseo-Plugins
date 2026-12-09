@@ -2,6 +2,20 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.1 — lock file synced for the release build (2026-12-09)
+
+Patch release (0.32.0 → 0.32.1) for the release pipeline only. No plugin behaviour changes.
+
+- **Cause.** `package-lock.json` carried no `esbuild@0.28.2` entry and no `@esbuild/*` platform packages for it, although
+  `vite` (pulled in by `vitest`) requires `^0.27.0 || ^0.28.0`. `npm ci` refuses an out-of-sync pair, so the workflow
+  failed in step *Install* with `EUSAGE` / `Missing: esbuild@0.28.2 from lock file`. A local `npm ci` with npm 12
+  reported success, which is why the gap passed the local checks; the workflow runs Node 22 (npm 10).
+- **Fix.** The lock is regenerated with npm 10.9.9 and gains only the missing `esbuild`/`@esbuild` entries (512 added
+  lines, no deletions outside the version fields).
+- **Verification.** `npm ci --ignore-scripts` from a clean directory with Node 22.23.5 / npm 10.9.9 now resolves the
+  whole tree, then `npm run typecheck`, `npm test` (61 files, 520 tests) and `npm run bundle` pass.
+- Linux first: verified on Linux.
+
 ## Plugin 0.32.0 — actions, panel params, filter preview and quiet fixes (2026-12-09)
 
 Minor release (0.31.28 → 0.32.0): five features on APIs shipped through Paseo 0.20, plus two fixes. No MCP tool, settings
