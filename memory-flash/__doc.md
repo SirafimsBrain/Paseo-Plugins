@@ -759,7 +759,7 @@ operations were skipped.
 Limitations:
 
 - **One memory database per machine.** Remote hosts keep their own file; there is no replication or live federation yet (the registry and probe are the foundation).
-- **No embeddings/vector search yet — and the decision is measured, not assumed.** FTS5 (porter + unicode61) covers lexical recall well for code-adjacent memories. Dense retrieval is deferred behind the numerical trigger in [ROADMAP.md](./ROADMAP.md); since 0.16.1 every `memory_diagnose` run reports `ragReadiness` (`measure-more` / `not-yet` / `go`), so "is RAG justified?" is answered from the live database rather than from opinion. `sqlite-vec` remains unusable in `node:sqlite` (extension loading is disabled), so the plan is brute-force cosine over a BLOB column.
+- **No embeddings/vector search yet — and the decision is measured, not assumed.** FTS5 (porter + unicode61) covers lexical recall well for code-adjacent memories. Dense retrieval is deferred behind the numerical trigger in [ROADMAP.md](./ROADMAP.md); since 0.16.1 every `memory_diagnose` run reports `ragReadiness` (`measure-more` / `not-yet` / `go`), so "is RAG justified?" is answered from the live database rather than from opinion, and the first run on the real base (2026-12-09, §24.2) returned `not-yet` with 437 records and recall@10 89.4%. `sqlite-vec` remains unusable in `node:sqlite` (extension loading is disabled), so the plan is brute-force cosine over a BLOB column.
 - **Attribution is cooperative.** `agent_id`/`changed_by` are set from the MCP caller (or the default setting); MCP does not authenticate callers, so attribution is a convention, not an enforcement boundary.
 - **Skill installation is filesystem-level.** It copies `SKILL.md` into well-known directories; agents that keep skills elsewhere need a manual path (visible in the settings screen status list).
 - **An agent created before 0.7.1 keeps its old entry path** until it is recreated (see §12). The host does not re-resolve an existing agent's MCP config, so the plugin cannot repair it from inside.
@@ -785,7 +785,7 @@ open item in this file and in [MCP-STDIO-PLAN.md](./MCP-STDIO-PLAN.md):
 | Timeline surfacing on `agent.turn_ended` (§14) | not implemented | none |
 | `tcp` / `relay` remote transports (§7) | registry stubs | none — only SSH is implemented and probed |
 | MCP-STDIO-PLAN phases 2–6 | plan only (memory-flash half shipped in 0.15.1) | the gate, Pi registration and skill targets are covered by `daemon-gate`, `pi-mcp` and `hosts-skill` tests |
-| RAG effectiveness itself | not measurable before an implementation exists | the gate decides *whether* to build it; once built, the same `memory_diagnose` control set becomes the before/after acceptance run (the ROADMAP rule) |
+| RAG effectiveness itself | baseline measured on the live base 2026-12-09 (ROADMAP: recall@10 89.4% realistic, 46.8% no-shared-vocabulary, verdict `not-yet`) | the gate decides *whether* to build it; once built, the same `memory_diagnose` control set becomes the before/after acceptance run (the ROADMAP rule) |
 
 Nothing in this table is claimed as done elsewhere in the documentation. A future
 release that implements one of these rows must move it out of this table and
@@ -1747,6 +1747,19 @@ the unmeasured-recall case, which is `not-yet` rather than a silent zero. The RA
 *implementation* remains deferred; what shipped is the measurement that decides
 it. The read-only HTTP scope already allows `memory_diagnose`, so a remote client
 can run the same check.
+
+**Live-base run (2026-12-09, 0.19.0, documentation only).** The trigger was
+evaluated on the real database for the first time: a snapshot of
+`$PASEO_HOME/plugins/memory-flash/memory.db` with **437 records**, diagnosed
+read-only by the shipped `diagnose()` path over 47 control queries built from 47
+sampled records of six kinds. Set A (realistic wording): recall@1 40.4%, @5 85.1%,
+@10 89.4%, @50 95.7%, pool ceiling 58, 1 retrieval and 1 ranking failure. Set B
+(same records, no shared vocabulary): recall@10 46.8%, 8 retrieval and 7 ranking
+failures. The gate says `not-yet` for three numeric reasons — 437 < 1000 records,
+recall@10 above 85% on realistic wording, and misses that are not retrieval-only.
+Method, caveats and the fusion-versus-baseline comparison live in
+[ROADMAP.md](./ROADMAP.md#measured-on-the-live-base-2026-12-09); no code changed
+and dense retrieval stays deferred.
 
 ### 24.3 Review fixes
 

@@ -115,6 +115,63 @@ Known costs to pay at that point:
   creation`). Vectors live in a BLOB column, cosine runs in JavaScript. At the
   measured scale this is cheaper than shipping a native extension.
 
+## Measured on the live base (2026-12-09)
+
+The first run of the trigger against the real database instead of a synthetic
+corpus. Snapshot: a copy of `$PASEO_HOME/plugins/memory-flash/memory.db`
+(2026-12-09, **437 records** by `COUNT(*)` on `memories`), diagnosed with the
+shipped `memory_diagnose` / `diagnose()` path — read-only, nothing written.
+47 control queries, one per sampled record from six kinds (`bugfix`, `decision`,
+`pitfall`, `pattern`, `procedure`, `note`), ids 514, 511, 501, 489, 363, 360,
+359, 354, 518, 493, 353, 330, 315, 304, 287, 285, 536, 534, 532, 499, 491, 361,
+347, 346, 537, 535, 531, 506, 504, 167, 163, 70, 521, 348, 529, 527, 525, 523,
+520, 519, 517, 516, 329, 205, 98, 76, 14. Two sets over the same records:
+
+- **A — realistic wording**: what an agent would type after reading the symptom;
+  many queries share words with the record.
+- **B — no shared vocabulary**: the same records asked with none of their words,
+  the semantic-only case dense retrieval is supposed to win.
+
+| Set | recall@1 | recall@5 | recall@10 | recall@50 | pool ceiling | retrieval failures | ranking failures | baseline bm25 hit@10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A realistic wording | 40.4% (19/47) | 85.1% (40/47) | 89.4% (42/47) | 95.7% (45/47) | 58 | 1 | 1 | 44/47 |
+| B no shared vocabulary | 17.0% (8/47) | 38.3% (18/47) | 46.8% (22/47) | 68.1% (32/47) | 82 | 8 | 7 | 19/47 |
+
+`ragReadiness` returns **`not-yet`** for both sets, and every failing condition
+is now a number from this base rather than from a synthetic one:
+
+- **437 records, 1000 needed.** This is the headline reason and the one the base
+  will satisfy by itself as it grows.
+- **Set A recall@10 is 89.4%, above the 85% target.** On realistic wording lexical
+  search plus the write protocol is already adequate; there is no headroom to win.
+- **Set B shows the vocabulary gap, but not in the shape the gate requires.**
+  22/47 at rank 10, and of the 25 misses 8 never entered the 100-row pool while
+  7 were found between rank 51 and 100 and 10 between 11 and 50. Dense retrieval
+  would raise the ranking half; the retrieval half is exactly the case the
+  write protocol already addresses by pasting the literal wording into the record.
+
+What this run does **not** prove, and why the decision is unchanged:
+
+- **The control queries are agent-written, not agent traffic.** Set A is biased
+  toward shared vocabulary because the same agent read the records first; set B is
+  biased toward a worst case a person rarely types. Neither is a random sample,
+  and both were written after the code existed.
+- **One run, one base, no repetition.** The numbers are a snapshot of 437 records
+  that mix six projects (314 of them `centurion`), not a stable property.
+- **It measures the baseline, not an implementation.** There is still no dense
+  index to compare against; the same 47 queries become the before/after acceptance
+  run the day one exists.
+- **One number argues for maintenance rather than for RAG.** The shipped fused
+  ranking scored 42/47 on set A against 44/47 for the pre-0.7.0 single-query bm25,
+  and 22/47 against 19/47 on set B. On this sample the fusion is one query worse on
+  realistic wording and three better on the vocabulary gap — too small to call a
+  regression, but the view weights were tuned on a homogeneous synthetic corpus and
+  this base has long technical records, so re-checking them is the cheaper next
+  step than an embedding stack.
+
+Next measurement that can move the decision: rerun after the base passes 1000
+records, and prefer recorded agent queries over agent-written ones.
+
 ## Rejected
 
 - **Cross-encoder reranking** (`Xenova/bge-reranker-base`,
