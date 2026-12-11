@@ -96,7 +96,7 @@ export function HostSyncPanel({
   const hosts = useHosts();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   // Paseo exposes active/focused composers to plugins; insertion never sends.
   const focusedComposers = useComposers({ focused: true });
   // Which server rows have their remote-agent dropdown expanded. Collapsed by

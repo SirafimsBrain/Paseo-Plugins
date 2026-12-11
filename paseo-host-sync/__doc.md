@@ -729,6 +729,22 @@ unchanged: `addWorkspacePanel` with `locations`, `params`, `identity` and `minWi
 Verification: `npm run typecheck` exit 0 against SDK 0.21.1, `npm test` 3 files / 36 tests. Not
 verified live: the panel was not opened in a 0.21.1 window for this pass.
 
-Open proposal: `theme.fontSize` (0.21.1) gives the host's scaled sizes directly, so
-`client/use-host-typography.ts` could stop parsing `@paseo:app-settings` out of web
-`localStorage` — one fewer DOM read and it would work on native clients too.
+That proposal was accepted and implemented in 0.6.2 — §22.
+
+## 22. Plugin 0.6.2 — typography from `theme.fontSize` (2026-12-11)
+
+Patch release (0.6.1 → 0.6.2): one internal change, no panel field, prompt text, RPC or
+`requirements` value moved.
+
+`shared/host-fonts.ts` no longer rebuilds the scale from `@paseo:app-settings` in web
+`localStorage`: `typographyFromHostSizes(theme.fontSize)` takes the sizes Paseo already scaled
+(0.21.1), and `useHostTypography(theme)` memoizes it per `theme.fontSize` reference.
+`client/web.ts` is deleted, so no `client/` module reads page storage any more, and the panel now
+scales correctly on a native client as well.
+
+Consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no font
+families), monospace text falls back to its own `"monospace"` stack, and a host older than 0.21.1
+falls back to the default sizes, so `requirements.paseo` stays `>=0.19.0`.
+
+Verification: `npm run typecheck` exit 0; `npm test` — **3 files / 36 tests**. Not verified live:
+the panel was not opened in a 0.21.1 window for this pass.

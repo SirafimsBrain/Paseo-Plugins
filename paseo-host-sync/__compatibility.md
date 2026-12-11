@@ -16,6 +16,25 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — self-host/one-preflight/payload-scope guards (0.5.1): typecheck and 31 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact 4-line blocks + agent rules button (0.6.0): typecheck and 36 tests pass |
 | 0.21.1 | 2026-12-11 | `@getpaseo/plugin ^0.21.1` | Compatible — pin-only release (0.6.1): typecheck and 36 tests pass |
+| 0.21.1 | 2026-12-11 | `@getpaseo/plugin ^0.21.1` | Compatible — typography from `theme.fontSize` (0.6.2): typecheck and 36 tests pass |
+
+## Plugin 0.6.2 — typography from `theme.fontSize` (2026-12-11)
+
+Patch release (0.6.1 → 0.6.2): one internal change. No panel field, prompt text, RPC or
+`requirements` value moved.
+
+`shared/host-fonts.ts` no longer rebuilds the scale from `@paseo:app-settings` in web
+`localStorage`: `typographyFromHostSizes(theme.fontSize)` takes the sizes Paseo already scaled
+(0.21.1), and `useHostTypography(theme)` memoizes it per `theme.fontSize` reference. `client/web.ts`
+is deleted, so no `client/` module reads page storage any more, and the panel scales correctly on a
+native client as well.
+
+Consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no font
+families), monospace text falls back to its own `"monospace"` stack, and a host older than 0.21.1
+falls back to the default sizes, so `requirements.paseo` stays `>=0.19.0`.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` — **3 files / 36 tests**. Not
+verified live: the panel was not opened in a 0.21.1 window for this pass.
 
 ## Plugin 0.6.1 — Paseo 0.21.1 pass (2026-12-11)
 
