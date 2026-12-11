@@ -1,8 +1,28 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.1**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
+Current: plugin **0.11.2**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
 `@getpaseo/plugin ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.11.2 — the accepted 0.21.1 proposals (2026-12-11)
+
+Patch release (0.11.1 → 0.11.2). No RPC name, settings key, contribution, hook or output shape
+changed.
+
+| Item | What changed |
+| --- | --- |
+| `PluginTheme.fontSize` | **adopted**: `shared/host-fonts.ts` builds the typography from the host's scaled sizes (`typographyFromHostSizes`) and `useHostTypography(theme)` memoizes it. `client/web.ts` is deleted — no `client/` module reads `localStorage` any more |
+| `PluginSessionOpenRequest.capabilities` | **used** in `agent.open.before`: `request.capabilities.mcpServers` replaces the per-open `agents.ref(id).refresh()` probe |
+| Subscription handler cleanup | **used** by the `status-stream` handler: an async handler that resolves to `undefined` closes the subscription in 0.21.1, so the handler returns its `stop` cleanup |
+| `requirements.paseo` | `>=0.17.0` → `>=0.21.1` — `request.capabilities` is a required field of the 0.21.1 request |
+
+Typography consequences: UI text inherits the host's `--paseo-ui-font` rule instead of setting
+`fontFamily` (the theme carries no font families), monospace plugin text falls back to its own
+`"monospace"` stack, and a host older than 0.21.1 gets the default sizes.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` — **15 files / 205 tests**
+(2 live-search tests skipped). Not verified live: no reload into a 0.21.1 daemon, so the
+subscription lifetime rests on the SDK contract, not on a running screen.
 
 ## Plugin 0.11.1 — Paseo 0.21.1 pass and one file-mode fix (2026-12-11)
 
@@ -14,12 +34,12 @@ RPC name, settings key, contribution, hook or behaviour changed.
 | `client.sidebarView` (`PluginSidebarViewController`) | not adopted: the plugin registers no sidebar view |
 | `client.addChatFooterItem` | not adopted |
 | `client/ui` `ProjectIcon` | not adopted |
-| `PluginTheme.fontSize` / `PluginFontSizes` (host-scaled sizes) | **not adopted** — the plugin still rebuilds the scale from web `localStorage`; recorded as proposal 1 |
+| `PluginTheme.fontSize` / `PluginFontSizes` (host-scaled sizes) | adopted in 0.11.2 — the plugin builds its typography from these sizes and no longer reads web `localStorage` |
 | `WorkspaceIndicator` gains `waiting` | not reached: the plugin renders no host status |
 | `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | not reached: the plugin sends no notification |
 | `AgentToolContext.notifications` | reached only by the `bunny_web_search` test fake, which now supplies it |
-| `PluginSessionOpenRequest.capabilities` (read-only) | additive: the open hook echoes the request. The 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
-| `server.handle` subscription handler may return a cleanup | not adopted: the status stream keeps its abort listener; both forms are supported |
+| `PluginSessionOpenRequest.capabilities` (read-only) | used since 0.11.2 for `mcpServers`; the open hook also echoes the request, and the 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
+| `server.handle` subscription handler may return a cleanup | adopted in 0.11.2: the status stream returns its cleanup, which keeps it open (`undefined` would close it) |
 | Deprecations | same set as 0.20.0; none in use |
 
 **The security fix.** `server/settings-mirror.ts` writes `settings.json`, the document the MCP

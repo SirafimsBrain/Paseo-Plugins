@@ -136,8 +136,8 @@ to the agent config and logs `[bunny-search] MCP injected: …` (visible in `pas
 
 | Item | Value |
 | --- | --- |
-| Paseo | verified against 0.17.1 (2026-11-21, §21 and §22), 0.16.0 (2026-11-16, §18) and 0.15.0 (2026-11-03, §16); requirement `>=0.17.0` since 0.8.7 — `appendSystemPrompt` and `focusHost` exist only from 0.17.0 and a 0.16.x daemon rejects the field (§22.3). Earlier: `>=0.15.0` (`server.addHook` exists only from 0.15.0, §16), 0.14.0 (2026-10-30, §15), 0.12.0 (2026-10-21), stable 0.11.0 and 0.10.3. |
-| SDK | `@getpaseo/plugin@^0.17.1` (pin raised from `^0.16.0` for the 2026-11-22 pass; the host supplies the runtime instance, the pin only types the build) |
+| Paseo | verified against 0.21.1 (2026-12-11, §30), 0.20.0 (2026-12-07, §28), 0.17.1 (2026-11-21, §21 and §22), 0.16.0 (2026-11-16, §18) and 0.15.0 (2026-11-03, §16); requirement `>=0.21.1` since 0.11.2 — `PluginSessionOpenRequest.capabilities` is a required field of the 0.21.1 request (§30.2). Earlier: `>=0.17.0` since 0.8.7 (`appendSystemPrompt` and `focusHost` exist only from 0.17.0, §22.3), `>=0.15.0` (`server.addHook`, §16), 0.14.0 (§15), 0.12.0, stable 0.11.0 and 0.10.3. |
+| SDK | `@getpaseo/plugin@^0.21.1` (pin raised for the 2026-12-11 pass; the host supplies the runtime instance, the pin only types the build) |
 | Node | ≥ 18 (global `fetch`; daemon verified on Node 24) |
 | Install | `paseo plugin add https://github.com/SirafimsBrain/Paseo-Plugins.git:bunny-search` — the daemon clones into `~/.paseo/plugins/bunny-search/<revision>/checkout/bunny-search` and runs the manifest build step `[["npm", "ci"], ["npm", "run", "bundle"]]` there, so the dependencies are installed and `dist/mcp-server.js` is rebuilt in the Paseo home (both commands need registry access). A local-directory source is not used: it would execute the plugin straight from the working copy and run no build commands at all. |
 | Verification | typecheck clean (three-project `tsc -b`) and vitest **13 suites / 183 tests** green against SDK 0.17.1 (§21.4); earlier evidence against SDK 0.15.0 — **10 suites / 133 tests** green, with 2 live-search tests skipped by default (`BUNNY_LIVE=1`) (§16.5); both hooks registered and firing on the **real 0.15.0 daemon** — `agent.create.before` logged `MCP injected`, `agent.open.before` logged the session-open decision (§16.5); older evidence: 0.14.0 (§15.3), 0.12.0 client audit still clean (§13.3), stable-0.11.0 checks in §10.1, live ddgs smoke (`BUNNY_LIVE=1`) — real search results + connection check `ok` on this machine (`~/venv/bin/python3`, ddgs 9.16.0). Older passes: SDK 0.12.0 (§13.4) |
@@ -1947,8 +1947,48 @@ Bundle exit 0 (`SERVER_VERSION = "0.11.1"`), `npm run typecheck` exit 0 against 
 `npm test` 16 files / 205 tests. Not verified live: no reload, so no hook was observed firing on a
 0.21.1 daemon.
 
-Proposals, not implemented: (1) take the font scale from `theme.fontSize` instead of parsing
-`@paseo:app-settings` out of web `localStorage` — one hook per surface, no DOM read, and it works
-on native; (2) use `request.capabilities.mcpServers` in `agent.open.before` instead of
-`paseo.agents.ref(id).refresh()`, which would remove one daemon round trip per session open;
-(3) return the provisioning-listener cleanup from the status-stream handler, which 0.21.1 allows.
+All three proposals from that pass were accepted and implemented in 0.11.2 — §30.
+
+## 30. Plugin 0.11.2 — the accepted 0.21.1 proposals (2026-12-11)
+
+Patch release (0.11.1 → 0.11.2): three internal fixes. No RPC name, settings key, contribution,
+metadata key or output shape changed.
+
+### 30.1 Typography from `theme.fontSize`
+
+`shared/host-fonts.ts` no longer rebuilds the scale from `@paseo:app-settings` in web
+`localStorage`: `typographyFromHostSizes(theme.fontSize)` takes the sizes Paseo already scaled, and
+`useHostTypography(theme)` memoizes the result per `theme.fontSize` reference. `client/web.ts` —
+the plugin's only DOM accessor — is deleted, so no `client/` module reads page storage any more,
+and a new interface size reaches every surface on the next render instead of the next mount.
+
+Consequences, recorded on purpose:
+
+- UI text inherits the host's own `--paseo-ui-font` rule instead of setting `fontFamily`. The
+  theme carries no font families, so `interfaceFontFamily` and `monoFontFamily` return `null`.
+- Monospace plugin text falls back to its own `"monospace"` stack, because Paseo applies the
+  configured code font only to its own mono elements.
+- A host older than 0.21.1 supplies no `theme.fontSize`, and the hook then uses the defaults.
+  `requirements.paseo` is `>=0.21.1` anyway because §30.2 reads a required field.
+
+### 30.2 `request.capabilities.mcpServers`
+
+`agent.open.before` takes the provider's answer from `PluginSessionOpenRequest.capabilities`
+(0.21.1) instead of asking the daemon (`paseo.agents.ref(id).refresh()`), which removes one round
+trip per session open and cannot fail on a daemon hiccup. The recorded `mcp` marker still
+short-circuits the question. `needsCapabilityProbe` stays exported — it documents when the answer
+is usable, and its tests still pin that matrix.
+
+### 30.3 The status stream stays open
+
+`server.handle(statusStream, …)` is an `async` handler and returned `undefined`. Paseo 0.21.1
+closes a subscription whose async handler resolves to `undefined`, so the stream would have pushed
+one snapshot and stopped. The handler now returns its `stop` cleanup: the stream stays open until
+the subscriber leaves, and the provisioning listener is released once at that point.
+
+### 30.4 Verification
+
+`npm run typecheck` exit 0; `npm test` — **15 files / 205 tests** (2 live-search tests skipped).
+The session-open test fake now carries `capabilities`, and its "provider cannot do MCP" case
+answers `mcpServers: false` on the request. Not verified live: no reload into a 0.21.1 daemon, so
+the subscription lifetime rests on the SDK contract and the types, not on a running screen.

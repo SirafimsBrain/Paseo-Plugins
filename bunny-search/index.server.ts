@@ -55,7 +55,6 @@ import {
   decideSessionOpen,
   injectionGateBlockReason,
   instructionToolName,
-  needsCapabilityProbe,
   providerExcluded,
 } from "./server/session-open";
 import { renderAgentInstructions } from "./shared/agent-instructions";
@@ -340,20 +339,13 @@ export default function contribute(server: PluginServerContext) {
         openCodeMcpBlock: sharedOpenCodeMcpBlockFor(request.provider),
       };
 
-      // The daemon is only consulted when an MCP contribution is still possible;
-      // every other branch (gated off, history, create owned by the create hook,
-      // server already saved) is decided without touching it.
-      // An agent this plugin already provisioned with the MCP server gives the
-      // answer without a round trip: the marker records that the provider accepted
-      // it for this agent (0.7.5).
-      let supportsMcpServers: boolean | null = known?.mode === "mcp" ? true : null;
-      if (supportsMcpServers === null && needsCapabilityProbe({ ...base, supportsMcpServers: null })) {
-        const snapshot = await paseo.agents
-          .ref(request.agentId)
-          .refresh()
-          .catch(() => null);
-        supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
-      }
+      // Paseo 0.21.1 delivers the provider's effective capabilities with the
+      // request (`PluginSessionOpenRequest.capabilities`), so the hook needs no
+      // `agents.ref(id).refresh()` round trip per open. An agent this plugin
+      // already provisioned with the MCP server gives the answer without looking
+      // at them at all: the marker records that the provider accepted it (0.7.5).
+      const supportsMcpServers: boolean | null =
+        known?.mode === "mcp" ? true : request.capabilities.mcpServers;
 
       const decision = decideSessionOpen({ ...base, supportsMcpServers });
       const mode: ProvisioningMode = decision.injectMcp
@@ -535,8 +527,15 @@ export default function contribute(server: PluginServerContext) {
       closed = true;
       unsubscribe();
     };
-    if (context.signal.aborted) stop();
-    else context.signal.addEventListener("abort", stop, { once: true });
+    // Paseo 0.21.1: an `async` subscription handler that resolves to `undefined`
+    // closes the subscription, so the cleanup function must be returned to keep
+    // the stream open until the subscriber leaves (it then runs once).
+    if (context.signal.aborted) {
+      stop();
+      return;
+    }
+    context.signal.addEventListener("abort", stop, { once: true });
+    return stop;
   });
 
   server.handle(runSearch, async (input) => {

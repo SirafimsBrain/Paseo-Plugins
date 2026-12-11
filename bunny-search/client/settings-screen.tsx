@@ -93,7 +93,7 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
   const { theme } = props;
   const paseo = usePaseo();
   const settings = useSettings(bunnySearchSettings);
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;

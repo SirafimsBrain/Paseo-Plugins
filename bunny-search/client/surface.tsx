@@ -33,7 +33,7 @@ import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-t
 export function BunnySearchSurface(props: PluginScreenProps) {
   const { theme, navigation } = props;
   const paseo = usePaseo();
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;

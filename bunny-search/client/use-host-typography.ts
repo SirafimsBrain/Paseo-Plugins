@@ -1,27 +1,28 @@
 import { useMemo } from "react";
+import type { PluginTheme } from "@getpaseo/plugin";
 import {
   defaultHostTypography,
   interfaceFontFamily,
   monoFontFamily,
   scaledFont,
+  typographyFromHostSizes,
   type HostTypography,
 } from "../shared/host-fonts";
-import { readHostTypography } from "./web";
 
 /**
- * Resolves the host's appearance settings (Settings → Appearance → Fonts) on
- * the client. The page-storage read lives in `client/web.ts` — the only
- * module in `client/` allowed to touch a DOM global under Paseo's
- * cross-platform rules — and falls back to defaults when it is unavailable
- * (native runtime, storage blocked).
+ * Resolves the host's typography from the sizes Paseo hands this component
+ * (`theme.fontSize`, already scaled by Settings → Appearance). No page store
+ * and no DOM global: the value arrives with the props, so a new interface size
+ * reaches the plugin on its next render.
  *
- * The value is read once per hook via `useMemo`; the app applies settings
- * without reloading the page, so a plugin screen picks up changes the next
- * time it mounts (open/close a panel). Re-reading on every render would add
- * jank for a setting that changes rarely.
+ * Falls back to the defaults on a host older than 0.21.1, which supplies no
+ * `theme.fontSize`.
  */
-export function useHostTypography(): HostTypography {
-  return useMemo(() => readHostTypography() ?? defaultHostTypography(), []);
+export function useHostTypography(theme: Pick<PluginTheme, "fontSize">): HostTypography {
+  return useMemo(
+    () => typographyFromHostSizes(theme.fontSize) ?? defaultHostTypography(),
+    [theme.fontSize],
+  );
 }
 
 export { interfaceFontFamily, monoFontFamily, scaledFont };

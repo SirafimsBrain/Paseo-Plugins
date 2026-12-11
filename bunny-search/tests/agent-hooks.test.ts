@@ -449,6 +449,14 @@ function defaults(): Record<string, unknown> {
 
 const AGENT = "11111111-2222-4333-8444-555555555555";
 
+/** `request.capabilities` — 0.21.1 delivers the provider's effective answers. */
+const CAPABILITIES = {
+  tools: true,
+  disabledTools: [],
+  appendSystemPrompt: true,
+  mcpServers: true,
+};
+
 function openRequest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     agentId: AGENT,
@@ -459,6 +467,7 @@ function openRequest(overrides: Record<string, unknown> = {}): Record<string, un
     purpose: "interactive",
     title: null,
     labels: {},
+    capabilities: CAPABILITIES,
     tools: [],
     env: {},
     mcpServers: {},
@@ -537,9 +546,10 @@ describe("agent.open.before hook (contribution wiring)", () => {
     const server = createFakeServer(defaults());
     const cleanup = contribute(server);
 
+    // 0.21.1: the answer rides on the request, not on a daemon snapshot.
     const request = await server.runSessionOpenHook(
-      openRequest({ provider: "weird" }),
-      fakeContext(false),
+      openRequest({ provider: "weird", capabilities: { ...CAPABILITIES, mcpServers: false } }),
+      fakeContext(null),
     );
     expect(request.mcpServers).toEqual({});
     const tools = request.tools as Array<{ name: string }>;
@@ -649,9 +659,10 @@ describe("agent instructions in the session-open result (0.17.x appendSystemProm
     const server = createFakeServer(defaults());
     const cleanup = contribute(server);
 
+    // 0.21.1: the answer rides on the request, not on a daemon snapshot.
     const request = await server.runSessionOpenHook(
-      openRequest({ provider: "weird" }),
-      fakeContext(false),
+      openRequest({ provider: "weird", capabilities: { ...CAPABILITIES, mcpServers: false } }),
+      fakeContext(null),
     );
     const instructions = request.appendSystemPrompt as string[];
     expect(instructions).toHaveLength(1);
