@@ -1,8 +1,32 @@
 # Compatibility — command-center
 
-Current: plugin **0.16.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
-`@getpaseo/client ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, no API
+Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.21.1`,
+`@getpaseo/client ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, no API
 migration and **no deprecated API in use**.
+
+## Plugin 0.16.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release (0.16.0 → 0.16.1): pins, documentation and one test fix. No RPC name, settings key,
+contribution, hook, schedule contract or store field changed.
+
+| `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
+| --- | --- |
+| `client.sidebarView`, `client.addChatFooterItem`, `client/ui` `ProjectIcon`, `PluginTheme.fontSize` | not adopted; recorded as proposals |
+| `WorkspaceIndicator` gains `waiting` | not reached: the plugin's badge shows its own run status |
+| `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | not reached: the plugin sends no notification |
+| `AgentToolContext.notifications` | reached only by the `command_center_run` test fake, which now supplies it |
+| `PluginSessionOpenRequest.capabilities` (read-only) | additive: the open hook echoes the request. The 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
+| `server.handle` subscription handler may return a cleanup | not adopted: the event stream keeps its abort listener; both forms are supported |
+| Deprecations | same set as 0.20.0; none in use |
+
+Both dev pins move together again (the SDK 0.21.1 peer dependency names
+`@getpaseo/client@0.21.1` exactly, so a lone plugin bump fails `npm install` with `ERESOLVE`).
+The scheduler bridge still talks to `@getpaseo/client/internal/daemon-client`: the nine
+`schedule*` methods it calls are unchanged across the step, and typecheck proves it.
+
+Evidence: `npm run typecheck` exit 0 against `@getpaseo/plugin` and `@getpaseo/client` 0.21.1;
+`npm test` — **23 files / 221 tests**. Not verified live: the plugin was not reloaded into this
+machine's daemon for this pass.
 
 ## Plugin 0.16.0 — actions, keybinding and the library panel (2026-12-07)
 

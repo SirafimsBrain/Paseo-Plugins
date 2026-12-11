@@ -1867,3 +1867,43 @@ placement was reviewed against `workspace-layout.d.ts`, not seen.
 * The library as a workspace panel with a `params` schema (`tab`, `q`) and `minWidth`; since 0.20
   merges parameterless panels into the main tab group, the panel would sit beside the agent.
 * `client.i18n` for the attachment source's English-only labels.
+
+## 29. Plugin 0.16.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release: both dev pins, one test-context fix and this documentation. No RPC, settings key,
+schedule contract, store field or contribution changed.
+
+### 29.1 The SDK step 0.20.0 → 0.21.1
+
+Additive only, and no `@deprecated` mark was added: `client.sidebarView`
+(`PluginSidebarViewController`), `addChatFooterItem`, `client/ui` `ProjectIcon`, `PluginTheme.fontSize`
+with `PluginFontSizes`, `waiting` on `WorkspaceIndicator`, `notifications` on `AgentToolContext`,
+`capabilities` on `PluginSessionOpenRequest`, a `suppressed` notification result and a subscription
+handler that may return a cleanup. None of it is adopted.
+
+Two fields now arrive on objects the plugin already handles:
+
+1. **`request.capabilities`** on `agent.open.before`. The hook returns `{ ...request, … }`, so the
+   echo travels back. The installed 0.21.1 host (`validateBeforeResult`) accepts an unchanged value —
+   `capabilitiesChanged()` answers `false` and the host answers with `previous.capabilities`. Read
+   from the app bundle, not assumed from the types.
+2. **`AgentToolContext.notifications`** is now required. The `command_center_run` handler never used
+   it; only `tests/agent-tool.test.ts` built the context literally, and its fake now supplies a
+   sender that answers `deduplicated`.
+
+### 29.2 The pins move together again
+
+`@getpaseo/plugin@0.21.1` names `@getpaseo/client@0.21.1` as an exact peer, so a lone plugin bump
+fails `npm install` with `ERESOLVE` — the same install-level finding as the 0.20.0 pass (§28.3).
+The scheduler bridge still calls the nine `schedule*` methods of
+`@getpaseo/client/internal/daemon-client`; typecheck proves the shape did not move.
+
+### 29.3 Verification and open items
+
+`npm run typecheck` exit 0 against plugin and client 0.21.1; `npm test` 23 files / 221 tests. Not
+verified live: no reload into the daemon for this pass.
+
+Proposals, not implemented: (1) `theme.fontSize` instead of the `localStorage` typography read;
+(2) `client.sidebarView` is irrelevant here, but `addChatFooterItem` could show the last run of an
+agent under its chat; (3) the session-open capability probe could use `request.capabilities`
+instead of `paseo.agents.ref(id).refresh()` — one fewer round trip per open.
