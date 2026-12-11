@@ -1608,3 +1608,37 @@ handler.
 `npm run typecheck` exit 0 against SDK 0.20.0; `npm test` 18 files / 135 tests pass (17 / 130
 before; `tests/panel-params.test.ts` pins the schema, identity and title). Not verified live: no
 0.20.0 app was opened, so the per-provider tab and the keybinding rest on the types and the styles.
+
+## 30. Plugin 0.10.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release: the pin, one security fix in `server/exports.ts` and this documentation. No RPC,
+settings key, hook, panel field or provider adapter changed.
+
+### 30.1 The SDK step 0.20.0 → 0.21.1
+
+Additive only, no new `@deprecated` mark: `client.sidebarView`, `addChatFooterItem`, `ProjectIcon`,
+`PluginTheme.fontSize`, a `waiting` workspace indicator, `notifications` on `AgentToolContext`,
+`capabilities` on the session-open request, a `suppressed` notification result and a subscription
+handler that may return a cleanup. This plugin registers RPCs and four event hooks only, so the two
+new request fields cannot arrive, and the compaction notice already ignored the notification result.
+
+### 30.2 The export permission defect
+
+`exportAgentSession()` writes a whole transcript before a destructive delete. The directory was
+created with the process umask and each adapter wrote its own file, so on a default Linux account
+the export was `0644` inside a `0755` directory — readable by every local user. A transcript holds
+paths, source code and anything the user pasted into the chat.
+
+The directory is now created `0o700`, and after an adapter reports success the file is re-moded to
+`0o600`. The mode is applied in `exports.ts` rather than in the six adapters, so a new adapter
+either inherits it or is caught by the same call. A filesystem that refuses `chmod` keeps the export
+and reports success — the file is still inside the user's own home.
+
+### 30.3 Verification and open items
+
+`npm run typecheck` exit 0 against SDK 0.21.1; `npm test` 18 files / 135 tests. Not verified live:
+no reload and no real export for this pass.
+
+Proposals, not implemented: (1) `theme.fontSize` instead of the `localStorage` typography read;
+(2) mention the export path and its `0600` mode in the settings screen, so a user knows where the
+before-delete copy went.

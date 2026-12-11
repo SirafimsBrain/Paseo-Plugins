@@ -7,6 +7,12 @@ import { paseoHome, safeFileSegment } from "./util";
  * "Export before delete" writes one file per session into the Paseo home
  * directory, so the transcripts of a destructive cleanup stay recoverable
  * without the plugin asking for a file picker it cannot show.
+ *
+ * A transcript is the agent's whole conversation, which can hold paths, source
+ * code and secrets the user pasted, so the export directory is created `0o700`
+ * and every written file is re-moded to `0o600`. The adapters write the file
+ * themselves (`server/providers/*`), which is why the mode is applied here,
+ * once, right after a successful export.
  */
 export function exportDirectory(): string {
   return path.join(paseoHome(), "session-manager-exports");
@@ -47,7 +53,7 @@ export async function exportAgentSession(input: {
   );
 
   try {
-    fs.mkdirSync(directory, { recursive: true });
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   } catch (error) {
     return { exported: false, path: null, bytes: null, error: messageOf(error) };
   }
@@ -56,6 +62,12 @@ export async function exportAgentSession(input: {
     const result = await adapter.exportSession({ id: input.id, outPath });
     if (!result.ok) {
       return { exported: false, path: null, bytes: null, error: result.error };
+    }
+    try {
+      fs.chmodSync(outPath, 0o600);
+    } catch {
+      // The export itself succeeded; a filesystem without chmod keeps the
+      // mode it chose, which is still the user's own home directory.
     }
     return { exported: true, path: outPath, bytes: result.bytes, error: null };
   } catch (error) {

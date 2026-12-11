@@ -1,8 +1,33 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.0**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.20.0`.
-Verified against **Paseo 0.20.0 (2026-12-07)** — compatible, **no deprecated API in use**
-and nothing newly deprecated, with one 0.20.0 UI regression fixed.
+Current: plugin **0.10.1**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`.
+Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, **no deprecated API in use**
+and nothing newly deprecated.
+
+## Plugin 0.10.1 — Paseo 0.21.1 pass and export permissions (2026-12-11)
+
+Patch release (0.10.0 → 0.10.1): pin, documentation and one security fix. No RPC name,
+settings key, hook, panel or behaviour changed.
+
+| `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
+| --- | --- |
+| `AgentToolContext.notifications`, `PluginSessionOpenRequest.capabilities` | not reached: the plugin registers no agent tool and no `agent.open.before` hook |
+| `PluginTheme.fontSize`, `addChatFooterItem`, `client.sidebarView`, `ProjectIcon` | not adopted |
+| `WorkspaceIndicator` gains `waiting` | not reached: the panel renders provider data, not host status |
+| `PluginNotificationSendResult` gains `suppressed` | additive: the compaction notice already ignores the result |
+| `server.handle` subscription handler may return a cleanup | not adopted: this plugin serves RPCs only |
+| Deprecations | same set as 0.20.0; none in use |
+
+**The security fix.** "Export before delete" writes a whole agent transcript — paths, source code,
+anything the user pasted — into `$PASEO_HOME/session-manager-exports`. `server/exports.ts` created
+that directory with the process umask and let each provider adapter write its file, so on a default
+Linux account the transcripts were world-readable. The directory is now created `0o700` and every
+successful export is re-moded to `0o600`. The mode is applied once in `exports.ts`, after the
+adapter reports success, because the six adapters own their own writers.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` — **18 files / 135 tests**.
+Not verified live: the plugin was not reloaded into this machine's daemon and no export was
+written to a real home directory for this pass.
 
 ## Plugin 0.10.0 — per-provider tabs, actions and keybindings (2026-12-07)
 
