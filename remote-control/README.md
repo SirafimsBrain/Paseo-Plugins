@@ -31,6 +31,15 @@ Requires a Paseo daemon with workspace terminals (>= 0.7.3) and Linux for the sh
 
 See `__doc.md` for the technical design and `PLAN.md` for the roadmap.
 
+## Version 1.6.0 — the accepted Paseo 0.21.1 proposals (2026-12-11)
+
+- **Show the default sidebar** on the console screen calls `client.sidebarView.selectDefault()`,
+  so a device that switched the sidebar to the Remote Control view returns to the stock tree
+  without a detour through Settings → Sidebar (a host older than 0.21.1 has no controller and the
+  button does nothing).
+- The session-exit notification set drops ids that left the registry, so a long-running daemon no
+  longer keeps one string per finished window.
+
 ## Version 1.1.0 — the Paseo 0.16.0 recommendations (2026-11-16)
 The ten improvements recorded after the compatibility pass, built on the 0.16.0
 surface:

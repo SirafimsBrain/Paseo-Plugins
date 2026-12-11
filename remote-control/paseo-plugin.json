@@ -2,7 +2,7 @@
   "id": "remote-control",
   "description": "Local-only remote control console: groups and connections for SSH/RDP/VNC with passwords kept in a pass-backed secret vault. ssh opens a Paseo terminal tab, rdp/vnc open their own windows, and the workspace remembers which host it belongs to.",
   "requirements": {
-    "paseo": ">=0.19.0",
+    "paseo": ">=0.21.1",
     "app": ">=0.19.0"
   },
   "build": [

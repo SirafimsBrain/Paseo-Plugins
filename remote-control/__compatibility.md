@@ -1,8 +1,24 @@
 # Compatibility — remote-control
 
-Current: plugin **1.5.1**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.21.1`
+Current: plugin **1.6.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.1).
 Verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.6.0 — the accepted 0.21.1 proposals (2026-12-11)
+
+Minor release (1.5.1 → 1.6.0): one new console action and one internal fix. No RPC name, HTTP
+route, SSE event, setting key or vault format changed.
+
+| Item | What changed |
+| --- | --- |
+| `client.sidebarView` (`PluginSidebarViewController`) | **adopted**: the console screen's **Show the default sidebar** button calls `client.sidebarView.selectDefault()`, so a device showing the Remote Control view returns to the stock tree without a walk to Settings → Sidebar. The binding is guarded for a host without the controller |
+| `requirements.paseo` | `>=0.19.0` → `>=0.21.1` for `client.sidebarView` |
+| Notification bookkeeping | `notifiedExits` drops the ids that left the registry on every `onChange`, so a long-running daemon no longer keeps one string per finished window |
+| `PluginTheme.fontSize` | not adopted — this plugin has no host-fonts module and renders fixed sizes |
+
+Evidence: `npm run typecheck` exit 0 (plugin and `console/` project) against SDK 0.21.1;
+`npm test` — **24 files / 247 tests**. Not verified live: no 0.21.1 window, no real RDP/VNC viewer,
+so the button was reviewed against the controller type, not pressed in a running sidebar.
 
 ## Plugin 1.5.1 — Paseo 0.21.1 pass and a flaky vault test (2026-12-11)
 
@@ -11,7 +27,7 @@ SSE event, setting key, vault format or source file changed.
 
 | `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
 | --- | --- |
-| `client.sidebarView` (`PluginSidebarViewController`) | **not adopted**: the plugin registers a sidebar view with `addSidebarView` and never switches it. The controller would let the console jump back to the stock sidebar; recorded as proposal 1 |
+| `client.sidebarView` (`PluginSidebarViewController`) | adopted in 1.6.0: the console's **Show the default sidebar** button calls `selectDefault()` |
 | `client.addChatFooterItem`, `client/ui` `ProjectIcon`, `PluginTheme.fontSize` | not adopted |
 | `WorkspaceIndicator` gains `waiting` | not reached: the workspace badge counts this plugin's own sessions |
 | `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | harmless: `notify()` is fire-and-forget and ignores the result. A send while the user already watches that agent now reports `suppressed` and keeps the deduplication key free |

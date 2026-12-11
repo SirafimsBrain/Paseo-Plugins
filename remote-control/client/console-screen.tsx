@@ -14,8 +14,10 @@ const SCREEN_ID = "remote-control";
 
 export { SCREEN_ID };
 
-export function RemoteControlScreen(props: PluginScreenProps) {
-  const { theme } = props;
+export function RemoteControlScreen(
+  props: PluginScreenProps & { onSelectDefaultSidebar?: () => void },
+) {
+  const { theme, onSelectDefaultSidebar } = props;
   // Stage 0.25.11 (G3): `/remote new` and the "New remote connection" item
   // open the screen with `action=new`; the console then starts on the
   // connection form instead of the Sessions list.
@@ -124,6 +126,14 @@ export function RemoteControlScreen(props: PluginScreenProps) {
       <Pressable onPress={open} style={[styles.button, { borderColor: accent }]}>
         <Text style={{ color: accent, fontSize: 13 }}>Open console</Text>
       </Pressable>
+      {onSelectDefaultSidebar ? (
+        <Pressable
+          onPress={onSelectDefaultSidebar}
+          style={[styles.button, { borderColor: muted }]}
+        >
+          <Text style={{ color: muted, fontSize: 13 }}>Show the default sidebar</Text>
+        </Pressable>
+      ) : null}
 
       <Text style={{ color: fg, fontSize: 14, fontWeight: "600", marginTop: 12 }}>Vault</Text>
       <Text style={{ color: muted, fontSize: 13 }}>

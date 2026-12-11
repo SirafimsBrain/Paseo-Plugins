@@ -2275,8 +2275,29 @@ still proves the idle timer rather than weakening the assertion.
 `npm run typecheck` exit 0 for the plugin and `console/` against SDK 0.21.1; `npm test` 24 files /
 247 tests. Not verified live: no 0.21.1 window, no real RDP/VNC viewer, no SSH host.
 
-Proposals, not implemented: (1) use `client.sidebarView.selectDefault()` from the console so a user
-who switched to the Remote Control view can return to the stock sidebar without walking to
-Settings → Sidebar; (2) `theme.fontSize` instead of the `localStorage` typography read;
-(3) bound `notifiedExits` by dropping ids that left the registry, so a long-running daemon does not
-accumulate one string per finished window.
+Proposals (1) and (3) were accepted and implemented in 1.6.0 — §31. Proposal (2) does not apply
+to this plugin: it has no host-fonts module and renders fixed sizes.
+
+## 31. Plugin 1.6.0 — the accepted 0.21.1 proposals (2026-12-11)
+
+Minor release (1.5.1 → 1.6.0): one new console action; the other item is an internal fix.
+
+### 31.1 Return to the default sidebar (`client.sidebarView`)
+
+The console screen now carries a **Show the default sidebar** button. `index.client.tsx` binds it
+to `client.sidebarView.selectDefault()`, so a device that switched the sidebar to the Remote
+Control view can go back to the stock tree from the console itself instead of walking to
+Settings → Sidebar. The binding is guarded: a host older than 0.21.1 has no controller and the
+button does nothing. `requirements.paseo` rises to `>=0.21.1` for the API.
+
+### 31.2 `notifiedExits` is bounded
+
+The exit-notification set kept one id per finished RDP/VNC window for the life of the daemon. Each
+`onChange` now drops the ids that left the registry before it looks for new exits — the registry
+is the only source of live windows, so a dropped id can never come back.
+
+### 31.3 Verification
+
+`npm run typecheck` exit 0 (plugin and `console/`); `npm test` — **24 files / 247 tests**. Not
+verified live: no 0.21.1 window, no real RDP/VNC viewer, so the button was reviewed against the
+controller type, not pressed in a running sidebar.

@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginScreenProps } from "@getpaseo/plugin/client";
 import { RemoteControlAgentPanel } from "./client/agent-panel";
 import { RemoteControlPanel } from "./client/console-panel";
 import { RemoteControlSidebarItem } from "./client/console-sidebar-item";
@@ -90,11 +90,23 @@ export default function contribute(client: PluginClientContext): () => void {
     Component: RemoteControlNewWorkspaceItem,
   });
 
+  // Paseo 0.21.1 `client.sidebarView`: a device that switched the sidebar to the
+  // Remote Control view can return to the stock tree from the console itself,
+  // instead of walking to Settings → Sidebar. Guarded because a host older than
+  // 0.21.1 has no controller; there the button does nothing.
+  const exitSidebarView = (): void => {
+    const controller = client.sidebarView;
+    if (!controller) return;
+    void controller.selectDefault().catch(() => undefined);
+  };
+
   // Global entry points.
   client.addScreen({
     id: SCREEN_ID,
     title: "Remote Control",
-    Component: RemoteControlScreen,
+    Component: (props: PluginScreenProps) => (
+      <RemoteControlScreen {...props} onSelectDefaultSidebar={exitSidebarView} />
+    ),
   });
 
   client.addCommandCenterItem({

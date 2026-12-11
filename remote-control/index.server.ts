@@ -143,6 +143,13 @@ export default function contribute(server: PluginServerContext): () => void {
   sessions.onChange = (list) => {
     endpoint.broadcast("sessions", { sessions: list });
     publishActivity("sessions");
+    // 1.6.0: the set is bounded by the registry. A window that left the list
+    // can never come back, so its id is dropped instead of being kept for the
+    // life of the daemon (one string per finished window).
+    const live = new Set(list.map((session) => session.id));
+    for (const id of notifiedExits) {
+      if (!live.has(id)) notifiedExits.delete(id);
+    }
     for (const session of list) {
       if (session.state !== "exited" || notifiedExits.has(session.id)) continue;
       notifiedExits.add(session.id);
