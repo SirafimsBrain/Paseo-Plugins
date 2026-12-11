@@ -1898,3 +1898,57 @@ version would be a constant nobody verifies.
 `npm run bundle` exit 0 with `SERVER_VERSION = "0.11.0"`; `npm run typecheck` exit 0;
 `npm test` 16 files / 205 tests pass. Not verified live: no daemon reload, so the keybinding
 was not pressed and the panel width was not seen on screen.
+
+## 29. Plugin 0.11.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release: one security fix (`server/settings-mirror.ts`), one test-context fix, the pins and
+this documentation. No RPC, tool name, settings key, hook or contribution changed.
+
+### 29.1 The SDK step `@getpaseo/plugin` 0.20.0 → 0.21.1
+
+Unpacked from npm and diffed path by path. Client halves:
+
+| Added | Where | Adopted |
+| --- | --- | --- |
+| `PluginSidebarViewController` (`isActive`, `select`, `selectDefault`, `toggle`, `subscribe`) as `client.sidebarView` | `client/contracts.d.ts` | no |
+| `addChatFooterItem` + `PluginChatFooterItemProps` | `client/contracts.d.ts` | no |
+| `ProjectIcon` | `client/ui.d.ts` | no |
+| `PluginFontSizes` and optional `PluginTheme.fontSize` | root `contracts.d.ts` | **no — proposal 1** |
+| `waiting` on `WorkspaceIndicator` | root `contracts.d.ts` | no (no host status rendered) |
+
+Server halves: `AgentToolContext.notifications` (required), `PluginSessionOpenRequest.capabilities`
+(read-only, and echoed results are accepted), `PluginNotificationSendResult` may answer
+`{ status: "suppressed", reason: "focused" }`, and `PluginServerContext.handle` accepts a
+subscription handler that returns a cleanup function. Nothing was removed and no `@deprecated`
+mark was added.
+
+### 29.2 Why the echoed `capabilities` is safe
+
+`agent.open.before` returns `{ ...request, tools, mcpServers, … }`, so from 0.21.1 the result also
+carries `capabilities`. The installed 0.21.1 host (`validateBeforeResult`) re-parses both sides and
+calls `changesSessionOpenTarget`, whose `capabilitiesChanged()` returns `false` for an unchanged
+value and for `undefined`, and the host then rebuilds the result with
+`...(previous.capabilities !== undefined ? { capabilities: previous.capabilities } : {})`. An
+echoed read-only field is therefore a no-op, and a plugin that omits it is not penalised either.
+This is the same failure class as §20 (`metadata` in 0.16.0), checked against the installed bundle
+rather than assumed from the declaration.
+
+### 29.3 The file-mode defect
+
+`writeSettingsMirror()` wrote `$PASEO_HOME/plugins/bunny-search/settings.json` with the default
+`writeFileSync` mode, so on a default Linux account (umask 022) the document was `0644`. That file
+is the only on-disk copy of `values.apiKey`. It is now written through a temp file created `0o600`,
+and after the rename `chmodSync(filePath, 0o600)` repairs a file an older version left `0644`.
+The rename preserves the temp file's mode, which is why the temp file is the one that sets it.
+
+### 29.4 Verification and open items
+
+Bundle exit 0 (`SERVER_VERSION = "0.11.1"`), `npm run typecheck` exit 0 against SDK 0.21.1,
+`npm test` 16 files / 205 tests. Not verified live: no reload, so no hook was observed firing on a
+0.21.1 daemon.
+
+Proposals, not implemented: (1) take the font scale from `theme.fontSize` instead of parsing
+`@paseo:app-settings` out of web `localStorage` — one hook per surface, no DOM read, and it works
+on native; (2) use `request.capabilities.mcpServers` in `agent.open.before` instead of
+`paseo.agents.ref(id).refresh()`, which would remove one daemon round trip per session open;
+(3) return the provisioning-listener cleanup from the status-stream handler, which 0.21.1 allows.

@@ -837,6 +837,9 @@ describe("bunny_web_search tool", () => {
       metadata: {},
     },
     paseo: {} as never,
+    // Paseo 0.21.0 hands an agent tool its own notifications sender. This tool
+    // never notifies, so the fake only has to satisfy the contract.
+    notifications: { send: async () => ({ status: "deduplicated" as const }) } as never,
     signal: new AbortController().signal,
   });
 

@@ -18,6 +18,11 @@ import * as path from "node:path";
  * Layout: `$PASEO_HOME/plugins/bunny-search/settings.json`,
  * written as `{ revision, values }` (the layout the MCP server
  * expects). Writes are atomic (temp file + rename).
+ *
+ * The document carries the provider API key (`values.apiKey`), so it is
+ * written and re-moded to `0o600`: only the user running the daemon can read
+ * it. The rename keeps the temp file's mode, and the explicit chmod repairs a
+ * file an older version created with the default umask.
  */
 
 export function settingsMirrorPath(): string {
@@ -41,6 +46,12 @@ export function writeSettingsMirror(
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const payload = JSON.stringify({ revision, values }, null, 2);
   const temp = `${filePath}.tmp`;
-  fs.writeFileSync(temp, payload, "utf-8");
+  fs.writeFileSync(temp, payload, { encoding: "utf-8", mode: 0o600 });
   fs.renameSync(temp, filePath);
+  try {
+    fs.chmodSync(filePath, 0o600);
+  } catch {
+    // A filesystem without chmod support (or a file not owned by this user)
+    // keeps whatever mode it has; the write itself already succeeded.
+  }
 }

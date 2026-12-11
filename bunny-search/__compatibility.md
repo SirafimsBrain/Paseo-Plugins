@@ -1,8 +1,42 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.0**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.20.0`. Verified against **Paseo 0.20.0 (2026-12-07)** — compatible,
+Current: plugin **0.11.1**, `requirements.paseo >=0.17.0`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.11.1 — Paseo 0.21.1 pass and one file-mode fix (2026-12-11)
+
+Patch release (0.11.0 → 0.11.1): pins, documentation, one security fix and one test fix. No
+RPC name, settings key, contribution, hook or behaviour changed.
+
+| `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
+| --- | --- |
+| `client.sidebarView` (`PluginSidebarViewController`) | not adopted: the plugin registers no sidebar view |
+| `client.addChatFooterItem` | not adopted |
+| `client/ui` `ProjectIcon` | not adopted |
+| `PluginTheme.fontSize` / `PluginFontSizes` (host-scaled sizes) | **not adopted** — the plugin still rebuilds the scale from web `localStorage`; recorded as proposal 1 |
+| `WorkspaceIndicator` gains `waiting` | not reached: the plugin renders no host status |
+| `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | not reached: the plugin sends no notification |
+| `AgentToolContext.notifications` | reached only by the `bunny_web_search` test fake, which now supplies it |
+| `PluginSessionOpenRequest.capabilities` (read-only) | additive: the open hook echoes the request. The 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
+| `server.handle` subscription handler may return a cleanup | not adopted: the status stream keeps its abort listener; both forms are supported |
+| Deprecations | same set as 0.20.0; none in use |
+
+**The security fix.** `server/settings-mirror.ts` writes `settings.json`, the document the MCP
+process reads and the only file that carries the provider `apiKey`. It was written with the
+process umask (0644 on a default Linux user), so any local account could read the key. The temp
+file is now created `0o600` and the renamed file is re-moded to `0o600`, which also repairs a
+file an older version created. A filesystem that refuses `chmod` keeps the previous behaviour.
+
+**The test fix.** `tests/agent-hooks.test.ts` built an `AgentToolContext` without
+`notifications`, which 0.21.0 made required; the fake supplies a sender that answers
+`deduplicated`, because the tool never notifies.
+
+Evidence: `npm run bundle` exit 0 (`SERVER_VERSION = "0.11.1"`), `npm run typecheck` exit 0
+against SDK 0.21.1, `npm test` — **16 files / 205 tests** (2 live-search tests skipped without
+`BUNNY_LIVE=1`). Not verified live: the plugin was not reloaded into this machine's daemon, and
+the 0.21.1 host rule was read from the installed app bundle (`validateBeforeResult`,
+`changesSessionOpenTarget`), not exercised by a session open.
 
 ## Plugin 0.11.0 — the action, the width, and the CLI wording (2026-12-07)
 
