@@ -345,6 +345,13 @@ describe("0.6.0: session-open hook and the agent-reload RPC", () => {
       purpose: "interactive",
       title: null,
       labels: {},
+      // 0.21.1 delivers the provider's effective answers with the request.
+      capabilities: {
+        tools: true,
+        disabledTools: [],
+        appendSystemPrompt: true,
+        mcpServers: true,
+      },
       tools: [],
       env: {},
       mcpServers: {},
@@ -480,7 +487,17 @@ describe("0.6.0: session-open hook and the agent-reload RPC", () => {
   it("fails safe to skip when the provider cannot do MCP", async () => {
     writeAgentRecord("ag_hook", {});
     rememberAgentMcp("ag_hook", { github: { type: "http", url: "https://api.github.com/mcp" } }, "Review");
-    const result = await runHook(sessionOpenRequest(), hookPaseo(false));
+    const result = await runHook(
+      sessionOpenRequest({
+        capabilities: {
+          tools: true,
+          disabledTools: [],
+          appendSystemPrompt: true,
+          mcpServers: false,
+        },
+      }),
+      hookPaseo(),
+    );
     expect(result.mcpServers).toEqual({});
     // The tool survives — it cannot collide with anything.
     expect(result.tools.map((tool) => tool.name)).toEqual(["command_center_run"]);

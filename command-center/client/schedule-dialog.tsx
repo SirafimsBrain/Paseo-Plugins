@@ -41,7 +41,7 @@ export function ScheduleDialog({
   onCancel,
 }: ScheduleDialogProps) {
   const { foreground, foregroundMuted } = theme.colors;
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const monoFont = monoFontFamily(typography);

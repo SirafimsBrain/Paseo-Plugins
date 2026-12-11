@@ -64,7 +64,7 @@ export function DashboardTab({ theme, reloadKey, events = [], live = false }: Pr
   );
 
   const { foreground, foregroundMuted } = theme.colors;
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const fontFamilyStyle = uiFont ? { fontFamily: uiFont } : null;

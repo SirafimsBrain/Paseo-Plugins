@@ -27,6 +27,7 @@ import { CommandCenterLibraryPanel } from "./client/library-panel";
 import { CommandCenterComposerItem } from "./client/composer-item";
 import { CommandCenterAgentPanel } from "./client/agent-panel";
 import { CommandCenterWorkspaceBadge } from "./client/workspace-badge";
+import { CommandCenterChatFooter } from "./client/chat-footer";
 
 /**
  * Sidebar header row for the Command Center screen.
@@ -184,6 +185,14 @@ export default function contribute(client: PluginClientContext) {
     title: "Command Center run status",
     icon: "TerminalSquare",
     Component: CommandCenterWorkspaceBadge,
+  });
+
+  // Chat footer (0.17.0, Paseo 0.21.1 `addChatFooterItem`): the last run that
+  // targeted the open agent, under its transcript — the workspace badge's
+  // question asked where the user actually is.
+  client.addChatFooterItem({
+    id: "command-center-last-run",
+    Component: CommandCenterChatFooter,
   });
 
   // Paseo 0.20 actions and keybindings (0.16.0): the library and the history were

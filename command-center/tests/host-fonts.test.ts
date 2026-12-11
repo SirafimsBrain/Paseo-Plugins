@@ -1,57 +1,73 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultHostTypography,
-  normalizeHostTypography,
-  readHostTypographyFromLocalStorage,
+  interfaceFontFamily,
+  monoFontFamily,
   scaledFont,
+  typographyFromHostSizes,
 } from "../shared/host-fonts";
 
-describe("normalizeHostTypography", () => {
-  it("falls back to defaults for unknown shapes", () => {
-    expect(normalizeHostTypography(null)).toBeNull();
-    expect(normalizeHostTypography("junk")).toBeNull();
-    expect(normalizeHostTypography({})).toMatchObject({
-      scale: 1,
-      uiFontFamily: "",
-      monoFontFamily: "",
-      uiBaseFontSize: 14,
-      contentFontSize: 15,
-      codeFontSize: 12,
-    });
+const SIZES = {
+  sm: 12,
+  base: 14,
+  lg: 16,
+  xl: 18,
+  "2xl": 20,
+  "3xl": 22,
+  "4xl": 26,
+  content: 15,
+  code: 12,
+};
+
+describe("typographyFromHostSizes", () => {
+  it("returns null when the host supplies no sizes", () => {
+    // Older clients have no `theme.fontSize`; callers fall back to defaults.
+    expect(typographyFromHostSizes(undefined)).toBeNull();
+    expect(typographyFromHostSizes(null)).toBeNull();
   });
 
-  it("computes the scale against the host base of 14", () => {
-    // Matches the settings observed in the live desktop leveldb:
-    // uiBaseFontSize 16 -> scale ~1.14.
-    const result = normalizeHostTypography({ uiBaseFontSize: 16, uiFontFamily: "Roboto", monoFontFamily: "Fira Code" });
-    expect(result).not.toBeNull();
-    expect(result!.uiBaseFontSize).toBe(16);
-    expect(result!.scale).toBeCloseTo(16 / 14, 5);
-    expect(result!.uiFontFamily).toBe("Roboto");
-    expect(result!.monoFontFamily).toBe("Fira Code");
+  it("maps the theme tokens onto the typography record", () => {
+    const result = typographyFromHostSizes({ ...SIZES, base: 16, content: 17, code: 14 })!;
+    expect(result.scale).toBeCloseTo(16 / 14, 5);
+    expect(result.uiBaseFontSize).toBe(16);
+    expect(result.contentFontSize).toBe(17);
+    expect(result.codeFontSize).toBe(14);
   });
 
-  it("migrates the legacy uiFontSize percent-like field", () => {
-    // Host: Math.round(FONT_SIZE.base * uiFontSize / 16).
-    const result = normalizeHostTypography({ uiFontSize: 20 });
-    expect(result!.uiBaseFontSize).toBe(Math.round((14 * 20) / 16));
+  it("keeps default sizes at scale 1", () => {
+    const result = typographyFromHostSizes(SIZES)!;
+    expect(result.scale).toBe(1);
+    expect(result.uiBaseFontSize).toBe(14);
+    expect(result.contentFontSize).toBe(15);
+    expect(result.codeFontSize).toBe(12);
   });
 
-  it("sanitizes dangerous characters out of font families", () => {
-    const result = normalizeHostTypography({ uiFontFamily: "Evil<;>{}Font\nX" });
-    expect(result!.uiFontFamily).toBe("EvilFont X");
+  it("falls back per field for a corrupt theme", () => {
+    const result = typographyFromHostSizes({
+      ...SIZES,
+      base: Number.NaN,
+      content: "junk" as unknown as number,
+    })!;
+    expect(result.scale).toBe(1);
+    expect(result.uiBaseFontSize).toBe(14);
+    expect(result.contentFontSize).toBe(15);
   });
 
   it("clamps insane scales", () => {
-    expect(normalizeHostTypography({ uiBaseFontSize: 999 })!.scale).toBe(2);
-    expect(normalizeHostTypography({ uiBaseFontSize: 1 })!.scale).toBe(0.5);
-    expect(normalizeHostTypography({ uiBaseFontSize: Number.NaN })!.scale).toBe(1);
+    expect(typographyFromHostSizes({ ...SIZES, base: 999 })!.scale).toBe(2);
+    expect(typographyFromHostSizes({ ...SIZES, base: 1 })!.scale).toBe(0.5);
+  });
+
+  it("carries no font families: the host applies the interface font", () => {
+    const result = typographyFromHostSizes({ ...SIZES, base: 16 })!;
+    expect(interfaceFontFamily(result)).toBeNull();
+    expect(monoFontFamily(result)).toBeNull();
   });
 });
 
 describe("scaledFont", () => {
   it("scales and rounds to integers", () => {
-    const typography = normalizeHostTypography({ uiBaseFontSize: 16 })!;
+    const typography = typographyFromHostSizes({ ...SIZES, base: 16 })!;
     expect(scaledFont(14, typography)).toBe(Math.round(14 * (16 / 14)));
     expect(scaledFont(12, typography)).toBe(Math.round(12 * (16 / 14)));
   });
@@ -59,29 +75,5 @@ describe("scaledFont", () => {
   it("keeps defaults untouched", () => {
     expect(scaledFont(12, defaultHostTypography())).toBe(12);
     expect(scaledFont(14, defaultHostTypography())).toBe(14);
-  });
-});
-
-describe("readHostTypographyFromLocalStorage", () => {
-  it("returns null without storage", () => {
-    expect(readHostTypographyFromLocalStorage(null)).toBeNull();
-    expect(readHostTypographyFromLocalStorage(undefined)).toBeNull();
-  });
-
-  it("parses the @paseo:app-settings payload", () => {
-    const payload = JSON.stringify({
-      uiFontFamily: "Roboto",
-      monoFontFamily: "Fira Code",
-      uiBaseFontSize: 18,
-    });
-    const storage = { getItem: (key: string) => (key === "@paseo:app-settings" ? payload : null) };
-    const result = readHostTypographyFromLocalStorage(storage);
-    expect(result!.uiFontFamily).toBe("Roboto");
-    expect(result!.scale).toBeCloseTo(18 / 14, 5);
-  });
-
-  it("returns null for junk content", () => {
-    const storage = { getItem: () => "not json" };
-    expect(readHostTypographyFromLocalStorage(storage)).toBeNull();
   });
 });

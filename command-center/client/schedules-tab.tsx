@@ -49,7 +49,7 @@ export function SchedulesTab({ theme, reloadKey, onChanged, focusScheduleId = nu
   const updateRpc = useRpc(updateSchedule);
 
   const { foreground, foregroundMuted, statusDanger, statusSuccess } = theme.colors;
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const monoFont = monoFontFamily(typography);

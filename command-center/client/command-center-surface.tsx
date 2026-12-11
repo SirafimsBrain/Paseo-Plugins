@@ -535,7 +535,7 @@ export function CommandCenterSurface({
   );
 
   const { foreground, foregroundMuted } = theme.colors;
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const uiFont = interfaceFontFamily(typography);
   const monoFont = monoFontFamily(typography);
   const font = (base: number) => scaledFont(base, typography);

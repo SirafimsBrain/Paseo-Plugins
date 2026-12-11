@@ -30,7 +30,7 @@ const RECENT_LIMIT = 5;
 export function CommandCenterAgentPanel(props: PluginAgentPanelProps) {
   const { theme, params } = props;
   const agentId = params.agentId;
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
 
   const listRpc = useRpc(listCommands);

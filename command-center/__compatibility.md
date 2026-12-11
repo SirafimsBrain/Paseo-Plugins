@@ -1,8 +1,28 @@
 # Compatibility — command-center
 
-Current: plugin **0.16.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.21.1`,
+Current: plugin **0.17.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
 `@getpaseo/client ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, no API
 migration and **no deprecated API in use**.
+
+## Plugin 0.17.0 — the accepted 0.21.1 proposals (2026-12-11)
+
+Minor release (0.16.1 → 0.17.0): a new chat footer item, plus two internal changes. No RPC name,
+settings key, store field or schedule contract changed.
+
+| Item | What changed |
+| --- | --- |
+| `client.addChatFooterItem` | **adopted**: `client/chat-footer.tsx` shows the latest run that targeted the open agent under its transcript; a press opens the History tab; nothing renders for an untouched agent |
+| `PluginTheme.fontSize` | **adopted**: `shared/host-fonts.ts` builds the typography from the host's scaled sizes and `useHostTypography(theme)` memoizes it. `client/web.ts` is deleted; `tests/host-fonts.test.ts` pins the new function |
+| `PluginSessionOpenRequest.capabilities` | **used** in `agent.open.before`: `request.capabilities.mcpServers` replaces the per-open `agents.ref(id).refresh()` probe |
+| `requirements.paseo` | `>=0.17.0` → `>=0.21.1` — `addChatFooterItem` and `request.capabilities` are 0.21.1 surface |
+
+Typography consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no
+font families), monospace text falls back to its own `"monospace"` stack, and a host older than
+0.21.1 gets the default sizes.
+
+Evidence: `npm run typecheck` exit 0 against `@getpaseo/plugin` and `@getpaseo/client` 0.21.1;
+`npm test` — **23 files / 219 tests**. Not verified live: no reload into a 0.21.1 daemon, and the
+footer was reviewed against the SDK types and the styles, not rendered in a running chat.
 
 ## Plugin 0.16.1 — Paseo 0.21.1 pass (2026-12-11)
 
@@ -11,11 +31,12 @@ contribution, hook, schedule contract or store field changed.
 
 | `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
 | --- | --- |
-| `client.sidebarView`, `client.addChatFooterItem`, `client/ui` `ProjectIcon`, `PluginTheme.fontSize` | not adopted; recorded as proposals |
+| `client.addChatFooterItem`, `PluginTheme.fontSize` | adopted in 0.17.0 — the chat footer item and the host-scaled typography |
+| `client.sidebarView`, `client/ui` `ProjectIcon` | not adopted |
 | `WorkspaceIndicator` gains `waiting` | not reached: the plugin's badge shows its own run status |
 | `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | not reached: the plugin sends no notification |
 | `AgentToolContext.notifications` | reached only by the `command_center_run` test fake, which now supplies it |
-| `PluginSessionOpenRequest.capabilities` (read-only) | additive: the open hook echoes the request. The 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
+| `PluginSessionOpenRequest.capabilities` (read-only) | used since 0.17.0 for `mcpServers`; the open hook also echoes the request, and the 0.21.1 host accepts the echo — `changesSessionOpenTarget` compares the value and answers with `previous.capabilities` |
 | `server.handle` subscription handler may return a cleanup | not adopted: the event stream keeps its abort listener; both forms are supported |
 | Deprecations | same set as 0.20.0; none in use |
 

@@ -160,16 +160,28 @@ Paseo's `PluginTheme` passes **colors only** — there is no typography API in S
 - Font **family** is applied document-wide via injected CSS: `applyRootUiFont` sets `--paseo-ui-font` on `documentElement` plus the rule `:is(#root, #overlay-root) *:not([data-pmono]):not([data-pmono] *) { font-family: var(--paseo-ui-font) }`. So a configured interface font DOES reach plugin text in the web/desktop runtime already; but the CSS variable is only set when the user configured a custom font (empty = no variable, system stack applies).
 - Settings are persisted to web `localStorage` under `@paseo:app-settings` (keys: `uiFontFamily`, `monoFontFamily`, `uiBaseFontSize`, `contentFontSize`, `codeFontSize`). Observed live values: `uiFontFamily: "Roboto…"`, `monoFontFamily: "Fira Code"`, `uiBaseFontSize: 16` (host default 14).
 
-### The plugin-side solution
+### The plugin-side solution (0.17.0, Paseo 0.21.1)
 
-`shared/host-fonts.ts` + `client/use-host-typography.ts` (copied 1:1 into session-manager):
+SDK 0.21.1 closes the host-side gap: `PluginTheme.fontSize` (`PluginFontSizes`) carries the
+sizes the host already scaled by Settings → Appearance. `shared/host-fonts.ts` +
+`client/use-host-typography.ts` (copied 1:1 into session-manager and paseo-host-sync) now:
 
-1. Read `@paseo:app-settings` from `localStorage` (synchronous, in-page; falls back to defaults when unavailable, e.g. native runtime).
-2. Compute `scale = uiBaseFontSize / 14` (legacy `uiFontSize` percent-style field migrated the same way the host does), sanitized font families (same character strip as the host's `sanitizeFontFamily`).
-3. Every previously hardcoded `fontSize: N` in the surface/form/dialog becomes `fontSize: scaledFont(N, typography)` — an integer px that tracks the user's setting.
-4. When the user configured an interface font, it is applied explicitly as `fontFamily` (helps runtimes where the host CSS rule does not reach); when empty, no `fontFamily` is set so the host rule/system stack stays in effect. Same for the code font on template/preview texts.
+1. Take `theme.fontSize` as the source (`typographyFromHostSizes`), with `scale = base / 14` and
+   `content`/`code` kept as the host reports them.
+2. Turn every previously hardcoded `fontSize: N` into `fontSize: scaledFont(N, typography)` — an
+   integer px that tracks the user's setting.
+3. Set no `fontFamily` at all. The host's `--paseo-ui-font` rule already applies the configured
+   interface font to plugin text, and the theme exposes no font families, so
+   `interfaceFontFamily`/`monoFontFamily` return `null`; monospace plugin text falls back to its
+   own `"monospace"` stack.
 
-Limitations: changes apply on next mount (settings change rarely; re-reading per render would add jank); the scale tracks `uiBaseFontSize` only — `contentFontSize`/`codeFontSize` are parsed but intentionally not applied (the host uses them for chat/code panes, not UI chrome). If the host later adds typography to `PluginTheme`, this module should be replaced by it.
+Before 0.17.0 this module parsed `@paseo:app-settings` out of web `localStorage` in
+`client/web.ts`, which ignored browser zoom and could not run on a native client. That file is
+deleted: no `client/` module reads page storage any more, and a size change reaches an open
+surface on its next render instead of its next mount.
+
+Limitation: the scale tracks the interface size only — `content`/`code` are parsed but
+intentionally not applied (the host uses them for chat/code panes, not UI chrome).
 
 ## 5c. Scheduler integration (standard Paseo Schedules)
 
@@ -1903,7 +1915,47 @@ The scheduler bridge still calls the nine `schedule*` methods of
 `npm run typecheck` exit 0 against plugin and client 0.21.1; `npm test` 23 files / 221 tests. Not
 verified live: no reload into the daemon for this pass.
 
-Proposals, not implemented: (1) `theme.fontSize` instead of the `localStorage` typography read;
-(2) `client.sidebarView` is irrelevant here, but `addChatFooterItem` could show the last run of an
-agent under its chat; (3) the session-open capability probe could use `request.capabilities`
-instead of `paseo.agents.ref(id).refresh()` — one fewer round trip per open.
+Proposals (1)–(3) were accepted and implemented in 0.17.0 — §31.
+
+## 31. Plugin 0.17.0 — the accepted 0.21.1 proposals (2026-12-11)
+
+Minor release (0.16.1 → 0.17.0): the chat footer is new functionality; the other two items are
+internal fixes.
+
+### 31.1 A chat footer item (`addChatFooterItem`)
+
+`client/chat-footer.tsx` registers one row under an agent's transcript
+(`client.addChatFooterItem`): the latest history entry whose `targetAgentId` is that agent —
+command name, ok/failed and the local time — and a press opens the History tab. The question is
+the workspace badge's (*did Command Center run here, and did it work?*) asked where the user
+actually reads the conversation. An agent Command Center never touched renders nothing, so the
+footer stays as the host drew it. The row follows `command-center.events` instead of polling and
+reloads once on mount.
+
+### 31.2 Typography from `theme.fontSize`
+
+`shared/host-fonts.ts` no longer rebuilds the scale from `@paseo:app-settings` in web
+`localStorage`: `typographyFromHostSizes(theme.fontSize)` takes the sizes Paseo already scaled, and
+`useHostTypography(theme)` memoizes the result per `theme.fontSize` reference. `client/web.ts` is
+deleted, so no `client/` module reads page storage any more.
+
+Consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no font
+families, so `interfaceFontFamily`/`monoFontFamily` return `null`), monospace text falls back to
+its own `"monospace"` stack, and a host older than 0.21.1 falls back to the default sizes.
+`tests/host-fonts.test.ts` now pins `typographyFromHostSizes` (null without sizes, token mapping,
+per-field fallbacks, clamp, no families) instead of the removed storage reader.
+
+### 31.3 `request.capabilities.mcpServers`
+
+`agent.open.before` takes the provider's answer from `PluginSessionOpenRequest.capabilities`
+(0.21.1) instead of `paseo.agents.ref(id).refresh()`, so an interactive reopen costs one daemon
+round trip less and cannot be decided by a failed snapshot. The recorded `mcp` marker still
+short-circuits the question. `requirements.paseo` rises to `>=0.21.1`, because `capabilities` and
+`addChatFooterItem` do not exist before it.
+
+### 31.4 Verification
+
+`npm run typecheck` exit 0 against `@getpaseo/plugin` and `@getpaseo/client` 0.21.1; `npm test` —
+**23 files / 219 tests** (the rewritten typography suite has 8 tests instead of 10). Not verified
+live: no reload into a 0.21.1 daemon, and the footer was reviewed against the SDK types and the
+styles, not rendered in a running chat.

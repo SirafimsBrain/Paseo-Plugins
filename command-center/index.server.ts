@@ -58,7 +58,7 @@ import { executeBatch, executeCommand } from "./server/executor";
 import { createCommandCenterTool } from "./server/agent-tool";
 import { readSavedMcpServers } from "./server/agent-record";
 import { forgetAgentMcp, loadAgentMcpRegistry } from "./server/agent-mcp";
-import { decideSessionOpen, needsCapabilityProbe } from "./server/session-open";
+import { decideSessionOpen } from "./server/session-open";
 import { eventsStream, type CommandEvent } from "./shared/events";
 import {
   notifyCommandEventListeners,
@@ -253,20 +253,12 @@ export default function contribute(server: PluginServerContext) {
       purpose: request.purpose,
       lookup: readSavedMcpServers(request.agentId),
       registry,
-      supportsMcpServers: known?.mode === "mcp" ? true : (null as boolean | null),
+      // Paseo 0.21.1 delivers the provider's effective capabilities with the
+      // request, so no `agents.ref(id).refresh()` round trip is needed per open.
+      supportsMcpServers: known?.mode === "mcp" ? true : request.capabilities.mcpServers,
       workspaceUntrusted,
       skipUntrustedWorkspaces: values?.skipUntrustedWorkspaces !== false,
     };
-
-    // The daemon is only consulted when an MCP contribution is still possible;
-    // every other branch is decided without touching it.
-    if (!backgroundExcluded && !untrustedExcluded && needsCapabilityProbe(decisionInput)) {
-      const snapshot = await paseo.agents
-        .ref(request.agentId)
-        .refresh()
-        .catch(() => null);
-      decisionInput.supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
-    }
 
     const decision = backgroundExcluded
       ? {

@@ -19,7 +19,7 @@ import { commandCenterSettings } from "../shared/settings";
  */
 export function CommandCenterSettingsScreen({ theme }: PluginSurfaceProps) {
   const settings = useSettings(commandCenterSettings);
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const fontStyles = uiFont ? { fontFamily: uiFont } : null;
