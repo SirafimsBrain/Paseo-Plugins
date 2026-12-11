@@ -1,8 +1,34 @@
 # Compatibility — remote-control
 
-Current: plugin **1.5.0**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.20.0`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.20.0).
-Verified against **Paseo 0.20.0 (2026-12-07)** — **compatible**, no deprecated API in use.
+Current: plugin **1.5.1**, `requirements.paseo >=0.16.0`, `@getpaseo/plugin ^0.21.1`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.1).
+Verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.5.1 — Paseo 0.21.1 pass and a flaky vault test (2026-12-11)
+
+Patch release (1.5.0 → 1.5.1): pin, documentation and one test fix. No RPC name, HTTP route,
+SSE event, setting key, vault format or source file changed.
+
+| `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
+| --- | --- |
+| `client.sidebarView` (`PluginSidebarViewController`) | **not adopted**: the plugin registers a sidebar view with `addSidebarView` and never switches it. The controller would let the console jump back to the stock sidebar; recorded as proposal 1 |
+| `client.addChatFooterItem`, `client/ui` `ProjectIcon`, `PluginTheme.fontSize` | not adopted |
+| `WorkspaceIndicator` gains `waiting` | not reached: the workspace badge counts this plugin's own sessions |
+| `PluginNotificationSendResult` gains `{ status: "suppressed", reason: "focused" }` | harmless: `notify()` is fire-and-forget and ignores the result. A send while the user already watches that agent now reports `suppressed` and keeps the deduplication key free |
+| `server.notifications` key comparison (per agent when `open` targets one, otherwise per plugin) | unchanged for this plugin: both keys (`remote-control.vault-locked`, `remote-control.session-exit.<id>`) open the plugin screen, so they share the plugin-wide scope |
+| `AgentToolContext.notifications`, `PluginSessionOpenRequest.capabilities` | not reached: the plugin registers no agent tool and no lifecycle hook |
+| Deprecations | same set as 0.20.0; none in use |
+
+**The test fix.** `tests/vault.test.ts` proved the auto-lock with a 50 ms window, then ran three
+gpg-backed operations inside it. On a busy machine one gpg call exceeds 50 ms, so the vault
+locked in the middle of the test and it failed at random — observed once in the full-suite run of
+this pass, then green when run alone. The window is now 2000 ms (still far below the 30 s suite
+timeout), the test asserts `unlocked` right after the last operation and `locked` after the window,
+so it measures the idle timer instead of gpg latency.
+
+Evidence: `npm run typecheck` exit 0 (plugin and `console/` project) against SDK 0.21.1;
+`npm test` — **24 files / 247 tests**. Not verified live: no 0.21.1 window, no real RDP/VNC viewer
+and no SSH host were used in this pass.
 
 ## Plugin 1.5.0 — the recorded improvements (2026-12-07)
 

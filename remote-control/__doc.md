@@ -2237,3 +2237,46 @@ through its wrapper; it still reads nothing per agent.
 **Not verified live:** no 0.20.0 window, no Windows host and no real RDP/VNC viewer, so the tree
 kill is covered by the typecheck and the platform branch only — it was not observed ending a window
 on Windows, and the per-connection tab was not seen on screen.
+
+## 30. Plugin 1.5.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release: the pin, one test fix and this documentation. No RPC, HTTP route, SSE event, setting
+key, vault format or source file changed.
+
+### 30.1 The SDK step 0.20.0 → 0.21.1
+
+Additive only, and no `@deprecated` mark was added. `client.sidebarView`
+(`PluginSidebarViewController`: `isActive`, `select`, `selectDefault`, `toggle`, `subscribe`) is the
+one addition this plugin is close to, because it owns a sidebar view — recorded as proposal 1.
+`addChatFooterItem`, `ProjectIcon`, `PluginTheme.fontSize`, `waiting` on `WorkspaceIndicator`,
+`notifications` on `AgentToolContext` and `capabilities` on the session-open request are unused:
+this plugin registers no agent tool and no lifecycle hook.
+
+### 30.2 Notifications keep working
+
+The result type gained `{ status: "suppressed", reason: "focused" }`, and keys are now compared per
+agent when `open` targets an agent and across the plugin otherwise. `notify()` is fire-and-forget
+(`Promise.resolve(...).catch(() => undefined)`), so a `suppressed` answer changes nothing here, and
+both keys this plugin uses (`remote-control.vault-locked`, `remote-control.session-exit.<id>`) open
+the plugin screen, which keeps them in the plugin-wide scope as before.
+
+### 30.3 The flaky test
+
+`tests/vault.test.ts` proved the auto-lock with `autoLockMs: 50` and then ran `setup`, `unlock` and
+`set` inside that window. Each of those shells out to gpg, which measures about 4 s per call on this
+machine in the same suite, so the timer fires mid-test and `set` throws `VaultLockedError`. The
+first full-suite run of this pass failed exactly there and passed when the file ran alone.
+The window is now 2000 ms — comfortably above one gpg call and far below the 30 s suite timeout —
+and the test asserts `unlocked` right after the last operation and `locked` after the window, so it
+still proves the idle timer rather than weakening the assertion.
+
+### 30.4 Verification and open items
+
+`npm run typecheck` exit 0 for the plugin and `console/` against SDK 0.21.1; `npm test` 24 files /
+247 tests. Not verified live: no 0.21.1 window, no real RDP/VNC viewer, no SSH host.
+
+Proposals, not implemented: (1) use `client.sidebarView.selectDefault()` from the console so a user
+who switched to the Remote Control view can return to the stock sidebar without walking to
+Settings → Sidebar; (2) `theme.fontSize` instead of the `localStorage` typography read;
+(3) bound `notifiedExits` by dropping ids that left the registry, so a long-running daemon does not
+accumulate one string per finished window.

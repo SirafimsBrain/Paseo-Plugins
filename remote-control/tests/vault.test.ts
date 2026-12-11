@@ -97,15 +97,21 @@ describeIf("vault service (gpg available)", () => {
   });
 
   it("auto-locks after the configured inactivity window", async () => {
-    const v = new VaultService({ paseoHome: tmp, autoLockMs: 50, log: () => {} });
+    // Every vault operation shells out to gpg, which takes about a second on a
+    // busy machine. A 50 ms window therefore locked the vault in the middle of
+    // `set` and failed at random (observed once in a full-suite run). The window
+    // must outlast one gpg call so the test measures the idle timer, not gpg.
+    const autoLockMs = 2000;
+    const v = new VaultService({ paseoHome: tmp, autoLockMs, log: () => {} });
     await v.setup("secret123");
     await v.unlock("secret123");
     await v.set("x", "y");
+    // `set` touches the timer: still unlocked right after the last operation.
     expect(v.isUnlocked()).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, autoLockMs + 500));
     expect(v.isUnlocked()).toBe(false);
     v.lock();
-  }, 5000);
+  }, 30000);
 
   it("supports a foreign store directory (PASSWORD_STORE_DIR override)", async () => {
     const foreign = path.join(tmp, "foreign-store");
