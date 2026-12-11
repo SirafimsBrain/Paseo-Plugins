@@ -710,3 +710,25 @@ all three statements and the absence of ids/divider.
   creation-step order, the three `AGENT_HANDLING_RULES` statements and its id-free shape.
 - Not verified live: the rendered panel and the actual clipboard copy were not exercised in
   a running Paseo window in this pass; the change is prompt text plus one header button.
+
+## Paseo 0.21.1 pass (2026-12-11, 0.6.1)
+
+Pin and documentation only: `@getpaseo/plugin` `^0.20.0` → `^0.21.1`. No source file changed.
+
+The 0.20.0 → 0.21.1 declarations were unpacked from npm and diffed path by path. Everything added
+is opt-in and unused here: `client.sidebarView` (`PluginSidebarViewController`), `addChatFooterItem`,
+`client/ui` `ProjectIcon`, `PluginTheme.fontSize` with `PluginFontSizes`, `waiting` on
+`WorkspaceIndicator`, `notifications` on `AgentToolContext`, `capabilities` on the session-open
+request, a `suppressed` notification result, and a subscription handler that may return a cleanup.
+No symbol was removed and no `@deprecated` mark was added.
+
+The plugin has no server entry, so the server-side additions cannot reach it. Its own surface is
+unchanged: `addWorkspacePanel` with `locations`, `params`, `identity` and `minWidth`, `useHosts`,
+`usePaseo().hosts.list/add/remove`, `useWorkspaceLayout`, `useComposers` and `copyText`.
+
+Verification: `npm run typecheck` exit 0 against SDK 0.21.1, `npm test` 3 files / 36 tests. Not
+verified live: the panel was not opened in a 0.21.1 window for this pass.
+
+Open proposal: `theme.fontSize` (0.21.1) gives the host's scaled sizes directly, so
+`client/use-host-typography.ts` could stop parsing `@paseo:app-settings` out of web
+`localStorage` — one fewer DOM read and it would work on native clients too.

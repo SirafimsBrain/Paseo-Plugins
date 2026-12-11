@@ -15,6 +15,25 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — new-agent target insertion (0.5.0): typecheck and 31 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — self-host/one-preflight/payload-scope guards (0.5.1): typecheck and 31 tests pass |
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact 4-line blocks + agent rules button (0.6.0): typecheck and 36 tests pass |
+| 0.21.1 | 2026-12-11 | `@getpaseo/plugin ^0.21.1` | Compatible — pin-only release (0.6.1): typecheck and 36 tests pass |
+
+## Plugin 0.6.1 — Paseo 0.21.1 pass (2026-12-11)
+
+Patch release (0.6.0 → 0.6.1): the dev pin and documentation only. No source file changed, no
+panel field, prompt text, RPC or `requirements` value moved.
+
+The 0.20.0 → 0.21.1 declarations add, for this plugin, only opt-in surface it does not use: a
+sidebar-view controller (`client.sidebarView`), `addChatFooterItem`, `client/ui` `ProjectIcon`,
+`PluginTheme.fontSize` with host-scaled sizes, a `waiting` value on `WorkspaceIndicator`, the
+required `notifications` field on `AgentToolContext`, a read-only `capabilities` object on the
+session-open request, a `suppressed` notification result, and a subscription handler that may
+return a cleanup function. `addWorkspacePanel` (with `locations`, `params`, `identity`,
+`minWidth`), `useHosts`, `usePaseo().hosts.list/add/remove`, `useWorkspaceLayout`, `useComposers`
+and `copyText` are unchanged, and no `@deprecated` mark was added. This plugin has no server entry,
+so the server-side additions cannot reach it.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` — **3 files / 36 tests**. Not
+verified live: the panel was not opened in a 0.21.1 window for this pass.
 
 ## Plugin 0.6.0 — compact 4-line blocks and agent rules (2026-12-08)
 
