@@ -28,8 +28,8 @@ import {
 import {
   defaultHostTypography,
   scaledFont,
+  typographyFromHostSizes,
 } from "../shared/host-fonts";
-import { readHostTypography } from "./web";
 
 const AGE_FILTERS: { label: string; days: number }[] = [
   { label: "Any age", days: 0 },
@@ -457,10 +457,9 @@ export function SessionManagerPanel({
 
   const styles = useMemo(
     () => {
-      // The host-fonts read goes through `client/web.ts`: that module owns
-      // every DOM global in this plugin's client code (Paseo's cross-platform
-      // rules), and it is a no-op outside the browser.
-      const typography = readHostTypography() ?? defaultHostTypography();
+      // The host supplies the scaled sizes as `theme.fontSize`; no page
+      // store is read, so no DOM global is involved.
+      const typography = typographyFromHostSizes(theme.fontSize) ?? defaultHostTypography();
       const font = (base: number) => scaledFont(base, typography);
       return {
       root: {

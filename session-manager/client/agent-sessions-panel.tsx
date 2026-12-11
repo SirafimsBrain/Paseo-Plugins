@@ -5,13 +5,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { sessionsForAgent } from "../shared/agent-sessions";
-import { defaultHostTypography, scaledFont } from "../shared/host-fonts";
+import {
+  defaultHostTypography,
+  scaledFont,
+  typographyFromHostSizes,
+} from "../shared/host-fonts";
 import type { AgentSession } from "../shared/session-manager";
 import { deleteSessions, exportSession, listSessions } from "../shared/session-manager";
 import { formatBytes, needsForce } from "../shared/session-summary";
 import { DEFAULT_SETTINGS, sessionManagerSettings } from "../shared/settings";
 import { ageLabel, errorMessage, sessionKey, sortSessions } from "./present";
-import { readHostTypography } from "./web";
 
 /**
  * Per-agent sessions panel (0.7.0, `addAgentPanel`).
@@ -105,7 +108,7 @@ export function AgentSessionsPanel({ theme, layout, params }: PluginAgentPanelPr
   });
 
   const styles = useMemo(() => {
-    const typography = readHostTypography() ?? defaultHostTypography();
+    const typography = typographyFromHostSizes(theme.fontSize) ?? defaultHostTypography();
     const font = (base: number) => scaledFont(base, typography);
     return {
       root: {

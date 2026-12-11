@@ -12,15 +12,16 @@ access on the daemon host) and renders a React Native panel in the Paseo app.
 
 ### Host typography (plugin 0.2.0)
 
-Paseo's `PluginTheme` passes colors only — no font settings — while the app has
-Appearance settings for interface font, code font, and interface text size.
-The panel therefore reads the app settings JSON from web `localStorage`
-(`@paseo:app-settings`) and scales its text sizes by `uiBaseFontSize / 14` with
-`shared/host-fonts.ts` (identical module to command-center; see that plugin's
-`__doc.md` § 5b for the full reverse-engineering details). A configured
-interface font family is applied via the hook in `client/use-host-typography.ts`
-usage in the panel styles; when unset, no `fontFamily` is forced so the host's
-`--paseo-ui-font` CSS rule stays in effect.
+Since 0.10.2 the panel takes its scale from `theme.fontSize` (Paseo 0.21.1
+`PluginFontSizes`, already scaled by Settings → Appearance) through
+`typographyFromHostSizes` in `shared/host-fonts.ts` — an identical module to
+command-center (see that plugin's `__doc.md` § 5b for the reasoning). Every
+hardcoded `fontSize: N` goes through `scaledFont(N, typography)`. No `fontFamily`
+is set: the host's `--paseo-ui-font` rule applies the interface font itself, and
+the theme carries no font families, so monospace text uses its own `"monospace"`
+stack. Before 0.10.2 the module parsed `@paseo:app-settings` out of web
+`localStorage` in `client/web.ts`; that file is deleted and no `client/` module
+reads page storage any more.
 
 ## Compatibility
 
@@ -1639,6 +1640,26 @@ and reports success — the file is still inside the user's own home.
 `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` 18 files / 135 tests. Not verified live:
 no reload and no real export for this pass.
 
-Proposals, not implemented: (1) `theme.fontSize` instead of the `localStorage` typography read;
-(2) mention the export path and its `0600` mode in the settings screen, so a user knows where the
-before-delete copy went.
+Proposal (1) was accepted and implemented in 0.10.2 — §31. Proposal (2) stays open: the export
+path and its `0600` mode are not shown in the settings screen yet.
+
+## 31. Plugin 0.10.2 — typography from `theme.fontSize` (2026-12-11)
+
+Patch release (0.10.1 → 0.10.2): one internal change, no RPC, settings key, hook, panel field or
+behavior changed.
+
+`shared/host-fonts.ts` no longer rebuilds the scale from `@paseo:app-settings` in web
+`localStorage`: `typographyFromHostSizes(theme.fontSize)` takes the sizes Paseo already scaled
+(0.21.1). Both panels that build their style sheet from typography call it with the `theme` they
+already receive, and `client/use-host-typography.ts` passes the theme through its hook.
+`client/web.ts` — the plugin's only DOM accessor — is deleted, so no `client/` module reads page
+storage any more.
+
+Consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no font
+families), monospace text falls back to its own `"monospace"` stack, and a host older than 0.21.1
+falls back to the default sizes. `requirements.paseo` stays `>=0.19.0`: `theme.fontSize` is
+optional in the 0.21.1 types, and the fallback is what an older host gets.
+
+Verification: `npm run typecheck` exit 0; `npm test` — **18 files / 135 tests**. Not verified live:
+the panels were not opened in a 0.21.1 window, so the sizes were reviewed against the theme types
+and the style sheets.

@@ -1,8 +1,25 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.1**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`.
+Current: plugin **0.10.2**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`.
 Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.10.2 — typography from `theme.fontSize` (2026-12-11)
+
+Patch release (0.10.1 → 0.10.2): one internal change. No RPC name, settings key, hook, panel or
+behaviour changed.
+
+| Item | What changed |
+| --- | --- |
+| `PluginTheme.fontSize` | **adopted**: `shared/host-fonts.ts` builds the typography from the host's scaled sizes (`typographyFromHostSizes`); both panels call it with the `theme` they already receive, and the hook passes the theme through. `client/web.ts` is deleted — no `client/` module reads `localStorage` any more |
+| `requirements.paseo` | unchanged `>=0.19.0` — `theme.fontSize` is optional and a host without it gets the default sizes |
+
+Typography consequences: UI text inherits the host's `--paseo-ui-font` rule (the theme carries no
+font families), monospace text falls back to its own `"monospace"` stack.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.21.1; `npm test` — **18 files / 135 tests**.
+Not verified live: the panels were not opened in a 0.21.1 window, so the sizes were reviewed
+against the theme types and the style sheets.
 
 ## Plugin 0.10.1 — Paseo 0.21.1 pass and export permissions (2026-12-11)
 
@@ -12,7 +29,8 @@ settings key, hook, panel or behaviour changed.
 | `@getpaseo/plugin` 0.20.0 → 0.21.1 | Reach here |
 | --- | --- |
 | `AgentToolContext.notifications`, `PluginSessionOpenRequest.capabilities` | not reached: the plugin registers no agent tool and no `agent.open.before` hook |
-| `PluginTheme.fontSize`, `addChatFooterItem`, `client.sidebarView`, `ProjectIcon` | not adopted |
+| `PluginTheme.fontSize` | adopted in 0.10.2 — the host-scaled sizes replace the `localStorage` read |
+| `addChatFooterItem`, `client.sidebarView`, `ProjectIcon` | not adopted |
 | `WorkspaceIndicator` gains `waiting` | not reached: the panel renders provider data, not host status |
 | `PluginNotificationSendResult` gains `suppressed` | additive: the compaction notice already ignores the result |
 | `server.handle` subscription handler may return a cleanup | not adopted: this plugin serves RPCs only |

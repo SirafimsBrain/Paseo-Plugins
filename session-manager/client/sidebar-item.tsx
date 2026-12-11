@@ -33,7 +33,7 @@ function SessionSummaryPopover({
   close,
   onSummary,
 }: PluginPopoverProps & { onSummary(summary: SessionSummary): void }) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const listRpc = useRpc(listSessions);
   const settings = useSettings(sessionManagerSettings);
@@ -222,7 +222,7 @@ function SessionSummaryPopover({
 }
 
 export function SessionManagerSidebarItem({ theme, layout, openPopover }: PluginSidebarItemProps) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
 

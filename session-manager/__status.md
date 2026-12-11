@@ -1,6 +1,6 @@
 # Status — session-manager
 
-Current: plugin **0.10.1**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`,
+Current: plugin **0.10.2**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`,
 verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use and
 nothing new deprecated by the release.
 
@@ -17,6 +17,8 @@ Compatible. `openPanel` was already replaced by the workspace layout API in 0.9.
 its own scrolling.
 
 ## Release notes
+
+- **0.10.2** — typography from `theme.fontSize` (third digit +1: internal change). `shared/host-fonts.ts` builds the scale from the sizes Paseo already scaled instead of reading `@paseo:app-settings` out of web `localStorage`; both panels pass the `theme` they already receive, and the hook passes it through. `client/web.ts` is deleted, so no `client/` module touches a DOM global. UI text inherits the host's own interface font; monospace text uses its own `"monospace"` stack; a host older than 0.21.1 gets the default sizes, so the floor stays `>=0.19.0`. Evidence: typecheck exit 0, **18 files / 135 tests**. Not verified live: the panels were not opened in a 0.21.1 window.
 
 - **0.10.1** — Paseo **0.21.1** compatibility pass (third digit +1: no new capability; one security fix and the pin). The 0.20.0 → 0.21.1 declarations add **no new `@deprecated` mark** and leave every symbol this plugin uses unchanged; the new surface (sidebar-view controller, chat footer items, `ProjectIcon`, `PluginTheme.fontSize`, a `waiting` indicator, notifications from agent tools, `suppressed` notification results) is opt-in and unused, and this plugin registers neither an agent tool nor an `agent.open.before` hook, so the two new request fields never arrive. Security: "export before delete" now creates its directory `0700` and re-modes every written transcript `0600` — they were world-readable on a default umask. Evidence: typecheck exit 0, **18 files / 135 tests**.
 - **0.10.0** — the 0.20.0 recommendations, implemented (second digit +1: new functionality). **Per-provider tabs:** the workspace panel declares `params: { provider }`, `identity(params) = provider ?? "all"` and `minWidth: 480`; every row of the *Stores* list carries **Open in its own tab**, which opens the panel filtered to that provider beside the current tab, and `tab.setTitle` names the tab after it. The recorded idea put this schema on the **agent** panel; nothing can supply a provider there — the host opens an agent panel with `agentId`, which is why it landed on the workspace panel, where a caller exists. The param seeds the persisted filter instead of replacing it: the chips still work. **Actions and keybindings:** `open-sessions` (`Mod+Shift+S`) and `cleanup-old-sessions`, both `workspace`, with `run` defined because the plugin mounts no action handler; they reuse the same `openSessionsPanel` and intent store as `/sessions` and the Command Center rows. `minWidth: 380` on the agent panel. Evidence: typecheck exit 0, **18 files / 135 tests** pass (17 / 130 before; the new suite pins the schema, identity and title). Not verified live: no 0.20.0 app was opened for this pass.
