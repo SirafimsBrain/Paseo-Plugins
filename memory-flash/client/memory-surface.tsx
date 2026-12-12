@@ -32,7 +32,7 @@ const KINDS: MemoryKind[] = ["decision", "procedure", "handoff", "bugfix", "patt
 type SkillRow = SkillStatusTarget;
 
 export function MemorySurface({ theme, navigation }: PluginScreenProps) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const mono = monoFontFamily(typography);

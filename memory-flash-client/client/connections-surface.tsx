@@ -37,7 +37,7 @@ type ConnectionsSurfaceProps = Pick<PluginScreenProps, "theme"> & {
 };
 
 export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSurfaceProps) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const mono = monoFontFamily(typography);

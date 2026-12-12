@@ -31,7 +31,7 @@ function titleFromPrompt(prompt: string): string {
 }
 
 export function MemoryComposerItem({ theme, layout }: PluginComposerItemProps) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const composer = useComposer();

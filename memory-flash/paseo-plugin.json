@@ -1,7 +1,7 @@
 {
   "id": "memory-flash",
   "requirements": {
-    "paseo": ">=0.17.0"
+    "paseo": ">=0.21.1"
   },
   "build": [
     [

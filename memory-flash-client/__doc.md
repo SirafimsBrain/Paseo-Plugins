@@ -329,6 +329,10 @@ The 0.12.0 client audit flags a DOM global (`window`, `document`,
 | `"DOM"` in `lib`, `/// <reference lib="dom" />` | none — `tsconfig.json` uses `"lib": ["ES2023"]` |
 | `shared/host-fonts.ts` | takes the storage object as a **parameter**; never reaches for a global |
 
+The `client/web.ts` home no longer exists: 0.19.1 deleted the module together with the page-store read,
+because Paseo 0.21.1 hands the scaled sizes to the component as `theme.fontSize`
+(`typographyFromHostSizes` in `shared/host-fonts.ts`). No `client/` module names a DOM global today.
+
 ### 15.4 Verification (2026-10-21, this machine)
 
 | Check | Result |
@@ -550,8 +554,8 @@ filesystem entirely for non-`opencode` providers. Both hooks consult it:
   `agent.create injection skipped for opencode: shared OpenCode service …`.
 - **`agent.session_open`** — the block reason is an input of
   `decideClientSessionOpen` (`openCodeMcpBlock`) and short-circuits to
-  `injectNames: []`, with the reason in `why`. The capability probe is skipped
-  when the block applies.
+  `injectNames: []`, with the reason in `why`. The capability answer from
+  `request.capabilities` is not consulted when the block applies.
 
 There is **no attached tool to fall back to**, by this plugin's own rule
 (§17.2 item 3): the tools belong to the remote host, and a local read-only copy

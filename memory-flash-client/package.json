@@ -1,14 +1,14 @@
 {
   "name": "memory-flash-client",
   "private": true,
-  "version": "0.19.0",
+  "version": "0.19.1",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "^0.20.0",
+    "@getpaseo/plugin": "^0.21.1",
     "@types/node": "^22.0.0",
     "@types/react": "~19.2.0",
     "react": "19.1.0",

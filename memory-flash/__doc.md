@@ -901,6 +901,10 @@ The 0.12.0 client audit flags a DOM global (`window`, `document`,
 | `"DOM"` in `lib`, `/// <reference lib="dom" />` | none — `tsconfig.json` uses `"lib": ["ES2023"]` |
 | `shared/host-fonts.ts` | takes the storage object as a **parameter**; never reaches for a global — which is what lets `client/web.ts` be the only accessor |
 
+The `client/web.ts` home no longer exists: 0.19.1 deleted the module together with the page-store read,
+because Paseo 0.21.1 hands the scaled sizes to the component as `theme.fontSize`
+(`typographyFromHostSizes` in `shared/host-fonts.ts`). No `client/` module names a DOM global today.
+
 ### 16.4 Verification (2026-10-21, this machine)
 
 | Check | Result |
@@ -1833,13 +1837,13 @@ through `server.notifications.send` (Paseo 0.18) — `Memory maintenance finishe
 from the set without a notification (the user cancelled it on purpose). The sink is looked up
 defensively, so a 0.17 host without the notification API keeps working.
 
-### 25.4 One capability answer per provider, for ten minutes
+### 25.4 The capability answer comes with the request (0.19.1)
 
-The open hook has to know whether the provider can carry an MCP server, and the host only answers that
-from an agent snapshot — a round trip on every `create` / `resume` / `refresh` / `import` for a value that
-is a property of the provider. `server/capability-cache.ts` keeps the answer for ten minutes and never
-caches `null`, so a host that cannot answer (older daemon, refused snapshot) is asked again next time
-instead of being remembered as "no MCP".
+The open hook has to know whether the provider can carry an MCP server. Until 0.19.0 the host answered
+that only from an agent snapshot, so the plugin asked on every open and `server/capability-cache.ts`
+kept the answer for ten minutes. Paseo 0.21.1 delivers the answer as `request.capabilities.mcpServers`,
+so the round trip and the cache module are gone: `index.server.ts` passes the field to
+`decideSessionOpen`, and the decision matrix in `server/session-open.ts` is unchanged.
 
 ### 25.5 A memory write is one transaction
 

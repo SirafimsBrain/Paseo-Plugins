@@ -41,7 +41,7 @@ import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } fr
  */
 export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
   const settings = useSettings(memoryFlashClientSettings);
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const mono = monoFontFamily(typography);

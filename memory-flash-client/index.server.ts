@@ -227,7 +227,7 @@ export default function contribute(server: PluginServerContext) {
 
   const removeSessionOpenHook = server.addHook(
     "agent.open.before",
-    async ({ request }, { paseo }) => {
+    async ({ request }) => {
       // Per-agent opt-out (0.18.1): nothing is contributed for a labelled agent
       // — no launch-only server and no instruction. A server saved at creation
       // stays saved; see __doc.md.
@@ -246,19 +246,10 @@ export default function contribute(server: PluginServerContext) {
       // pointless: no contribution is possible on this open.
       const openCodeMcpBlock = sharedOpenCodeMcpBlockFor(request.provider);
 
-      let supportsMcpServers: boolean | null = null;
-      const needsCapability =
-        injectIntoAgents &&
-        request.purpose !== "history" &&
-        request.reason !== "create" &&
-        openCodeMcpBlock === null;
-      if (needsCapability) {
-        const snapshot = await paseo.agents
-          .ref(request.agentId)
-          .refresh()
-          .catch(() => null);
-        supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
-      }
+      // Paseo 0.21.1 delivers the provider's effective capabilities with the
+      // request (`PluginSessionOpenRequest.capabilities`), so the open needs no
+      // `agents.ref(id).refresh()` round trip.
+      const supportsMcpServers: boolean | null = request.capabilities.mcpServers;
 
       const entries =
         values === null ? [] : buildServerEntries(values, resolveIdentity(values));

@@ -99,7 +99,6 @@ import { startChangeFeed } from "./server/changes";
 import { saveWorkspaceNameMap } from "./server/workspace-map";
 import { readSavedMcpServers } from "./server/agent-record";
 import { decideSessionOpen } from "./server/session-open";
-import { AgentCapabilityCache } from "./server/capability-cache";
 import { agentsRootLooksUnused } from "./server/agent-record";
 import { labelsDisableMemory, OPT_OUT_LABEL } from "./shared/agent-labels";
 import {
@@ -363,11 +362,6 @@ export default function contribute(server: PluginServerContext) {
 
   const memoryRecallTool = createMemoryRecallTool(store);
 
-  /**
-   * `supportsMcpServers` per provider (0.18.1). One round trip per provider per
-   * ten minutes instead of one on every open; see `server/capability-cache.ts`.
-   */
-  const capabilities = new AgentCapabilityCache();
   /** Warn once when the daemon's agent-record layout no longer matches. */
   let layoutWarningLogged = false;
 
@@ -412,29 +406,11 @@ export default function contribute(server: PluginServerContext) {
       // pointless: no MCP contribution is possible on this open.
       const openCodeMcpBlock = sharedOpenCodeMcpBlockFor(request.provider);
 
-      // Capability is only needed when an MCP contribution is still possible;
-      // every other branch is decided without touching the daemon.
-      let supportsMcpServers: boolean | null = null;
-      const needsCapability =
-        injectIntoAgents &&
-        request.purpose !== "history" &&
-        request.reason !== "create" &&
-        !cover.covered &&
-        openCodeMcpBlock === null;
-      if (needsCapability) {
-        const cached = capabilities.get(request.provider);
-        if (cached !== null) {
-          supportsMcpServers = cached;
-        } else {
-          const snapshot = await paseo.agents
-            .ref(request.agentId)
-            .refresh()
-            .catch(() => null);
-          supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
-          // `null` is not cached: an unanswerable host is asked again next time.
-          if (supportsMcpServers !== null) capabilities.set(request.provider, supportsMcpServers);
-        }
-      }
+      // Paseo 0.21.1 delivers the provider's effective capabilities with the
+      // request (`PluginSessionOpenRequest.capabilities`), so the open needs no
+      // `agents.ref(id).refresh()` round trip — the 0.18.1 per-provider cache
+      // that used to stand in for it is gone with it.
+      const supportsMcpServers: boolean | null = request.capabilities.mcpServers;
 
       // 0.13.5: keep the workspace id → name map current for the default project.
       void refreshWorkspaceNames(paseo);
@@ -945,7 +921,6 @@ export default function contribute(server: PluginServerContext) {
     removeCreateHook();
     removeSessionOpenHook();
     removeTurnHook();
-    capabilities.clear();
     maintenanceAgents.clear();
     unsubscribeSettings();
     void httpEndpoint.dispose();

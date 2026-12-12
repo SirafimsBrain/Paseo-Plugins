@@ -1,7 +1,34 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.19.0**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.0`,
-verified against **Paseo 0.20.0 (2026-12-07)**.
+Current: plugin **0.19.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
+verified against **Paseo 0.21.1 (2026-12-11)**.
+
+## Plugin 0.19.1 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
+
+Patch release (0.19.0 → 0.19.1), in lock-step with `memory-flash-client` 0.19.1. No MCP tool, RPC name,
+settings key, HTTP endpoint or database schema changed.
+
+| 0.21.x surface | State in this plugin |
+| --- | --- |
+| `PluginSessionOpenRequest.capabilities` | **adopted** in `agent.open.before`: `request.capabilities.mcpServers` replaces the snapshot probe |
+| `PluginTheme.fontSize` | **adopted**: `typographyFromHostSizes` + `useHostTypography(theme)`; no page-store read remains |
+| `AgentToolContext.notifications` (required) | supplied by the host; the test fake now provides it |
+| `addChatFooterItem`, sidebar-view controller, `ProjectIcon`, `waiting` indicator | not used — opt-in surface this plugin has no place for |
+| `@deprecated` marks | none added in 0.21.0 or 0.21.1, and no deprecated API is in use |
+
+- **Capability from the request.** The open hook no longer asks the daemon for the provider's MCP support. That
+  removes `server/capability-cache.ts` and its cases from `tests/agent-labels.test.ts`: the ten-minute cache existed
+  only to avoid the round trip, and 0.21.1 delivers the answer with the request.
+- **Typography from the host.** `client/web.ts` is deleted; no `client/` module reads `localStorage` any more. The
+  Appearance sizes arrive in `theme.fontSize`, so a size change reaches an open screen on its next render. UI text
+  inherits the host's interface-font rule; the theme carries no font families, so the plugin no longer applies a
+  configured code font, and its monospace spans inherit the interface font.
+- **Version and floor.** `requirements.paseo` `>=0.17.0` → `>=0.21.1`, because `request.capabilities` is a required
+  field of the 0.21.1 request. The dev pin moves to `@getpaseo/plugin ^0.21.1`.
+- Evidence: `npm run typecheck` exit 0; `npm test` — 26 files, 293 tests passed (three cache cases removed with the
+  module).
+- Not verified live: the app was not reloaded, so the typography was not observed on screen.
+- Linux first: verified on Linux (Node 24.20.0).
 
 ## Plugin 0.19.0 — lock-step version with the client's workspace panel (2026-12-07)
 

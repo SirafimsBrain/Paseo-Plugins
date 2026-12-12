@@ -320,8 +320,11 @@ function createFakeServer(initial: Record<string, unknown>): FakeServer {
     ): Promise<Record<string, unknown>> {
       const hook = hooks.get("agent.open.before");
       if (!hook) throw new Error("agent.open.before hook not registered");
-      const result = await hook({ request } as never, (context ?? fakeContext()) as never);
-      return (result ?? request) as Record<string, unknown>;
+      // Paseo 0.21.1 always delivers `request.capabilities`; a case that needs a
+      // provider without MCP support overrides `mcpServers` in the request.
+      const withCapabilities = { capabilities: CAPABILITIES, ...request };
+      const result = await hook({ request: withCapabilities } as never, (context ?? fakeContext()) as never);
+      return (result ?? withCapabilities) as Record<string, unknown>;
     },
     setSettings(values: Record<string, unknown>) {
       settingsState = { status: "ready", revision: "2", values };
@@ -351,6 +354,14 @@ function defaults(): Record<string, unknown> {
 }
 
 const AGENT = "11111111-2222-4333-8444-555555555555";
+
+/** `request.capabilities` — 0.21.1 delivers the provider's effective answers. */
+const CAPABILITIES = {
+  tools: true,
+  disabledTools: [],
+  appendSystemPrompt: true,
+  mcpServers: true,
+};
 
 describe("agent.session_open hook (contribution wiring)", () => {
   it("contributes the launch-only server when the agent has none saved", async () => {
@@ -523,11 +534,11 @@ describe("agent.session_open hook (contribution wiring)", () => {
         purpose: "interactive",
         title: null,
         labels: {},
+        capabilities: { ...CAPABILITIES, mcpServers: false },
         tools: [],
         env: {},
         mcpServers: {},
       },
-      fakeContext(false),
     );
 
     expect(request.mcpServers).toEqual({});
@@ -795,6 +806,8 @@ function fakeContextWithAgent(): AgentToolContext {
       metadata: {},
     },
     paseo: {} as never,
+    // Paseo 0.21.0 hands an agent tool its own notifications sender.
+    notifications: { send: async () => ({ status: "deduplicated" as const }) } as never,
     signal: new AbortController().signal,
   };
 }

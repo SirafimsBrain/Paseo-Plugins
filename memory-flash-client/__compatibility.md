@@ -1,7 +1,30 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.19.0**, `requirements.paseo >=0.20.0`, `@getpaseo/plugin ^0.20.0`,
-verified against **Paseo 0.20.0 (2026-12-07)**.
+Current: plugin **0.19.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
+verified against **Paseo 0.21.1 (2026-12-11)**.
+
+## Plugin 0.19.1 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
+
+Patch release (0.19.0 → 0.19.1), in lock-step with `memory-flash` 0.19.1. No RPC name, settings key or
+`connections.json` field changed.
+
+| 0.21.x surface | State in this plugin |
+| --- | --- |
+| `PluginSessionOpenRequest.capabilities` | **adopted** in `agent.open.before`: `request.capabilities.mcpServers` replaces the snapshot probe |
+| `PluginTheme.fontSize` | **adopted**: `typographyFromHostSizes` + `useHostTypography(theme)`; no page-store read remains |
+| `addChatFooterItem`, sidebar-view controller, `ProjectIcon`, `waiting` indicator | not used — opt-in surface this plugin has no place for |
+| `@deprecated` marks | none added in 0.21.0 or 0.21.1, and no deprecated API is in use |
+
+- **Capability from the request.** The open hook no longer calls `agents.ref(id).refresh()`. The `capabilities`
+  argument of `decideClientSessionOpen` keeps its meaning, so the decision matrix and its tests are unchanged; a host
+  that reports `mcpServers: false` still degrades to "no remote memory" instead of failing the open.
+- **Typography from the host.** `client/web.ts` is deleted; no `client/` module reads `localStorage` any more. The
+  Appearance sizes arrive in `theme.fontSize`. UI text inherits the host's interface-font rule, and the theme carries
+  no code font family, so URLs and ids inherit the interface font instead of a configured code font.
+- **Version and floor.** `requirements.paseo` `>=0.20.0` → `>=0.21.1`. The dev pin moves to `@getpaseo/plugin ^0.21.1`.
+- Evidence: `npm run typecheck` exit 0; `npm test` — 12 files, 123 tests passed.
+- Not verified live: the app was not reloaded, so the typography was not observed on screen.
+- Linux first: verified on Linux (Node 24.20.0).
 
 ## Plugin 0.19.0 — the memory screen as a workspace panel (2026-12-07)
 

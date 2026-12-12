@@ -42,8 +42,9 @@ interface FakeServer extends PluginServerContext {
 }
 
 /**
- * `paseo` stub for hook/RPC contexts: the session-open hook asks for the
- * agent's MCP capability, and the repair RPC calls `reload()`.
+ * `paseo` stub for hook/RPC contexts: the repair RPC calls `reload()`, and a
+ * hook context still carries the agent ref. Provider capability arrives on the
+ * request (`capabilities`), not from this stub.
  */
 function fakeContext(supportsMcpServers: boolean | null = true) {
   return {
@@ -115,8 +116,11 @@ function createFakeServer(initial: Record<string, unknown>): FakeServer {
     ): Promise<Record<string, unknown>> {
       const hook = hooks.get("agent.open.before");
       if (!hook) throw new Error("agent.open.before hook not registered");
-      const result = await hook({ request } as never, (context ?? fakeContext()) as never);
-      return (result ?? request) as Record<string, unknown>;
+      // Paseo 0.21.1 always delivers `request.capabilities`; a case that needs a
+      // provider without MCP support overrides `mcpServers` in the request.
+      const withCapabilities = { capabilities: CAPABILITIES, ...request };
+      const result = await hook({ request: withCapabilities } as never, (context ?? fakeContext()) as never);
+      return (result ?? withCapabilities) as Record<string, unknown>;
     },
     setSettings(values: Record<string, unknown>) {
       settingsState = { status: "ready", revision: "2", values };
@@ -405,6 +409,14 @@ function writeAgentRecord(agentId: string, mcpServers: Record<string, unknown> |
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** `request.capabilities` — 0.21.1 delivers the provider's effective answers. */
+const CAPABILITIES = {
+  tools: true,
+  disabledTools: [],
+  appendSystemPrompt: true,
+  mcpServers: true,
+};
+
 describe("agent.session_open injection (0.3.2)", () => {
   it("contributes the remote server on open when the saved config lacks it", async () => {
     addConnection({ label: "office", url: "https://office.example/mcp", secret: "mf_live_aaa" });
@@ -536,7 +548,7 @@ describe("agent.session_open injection (0.3.2)", () => {
     cleanup();
   });
 
-  it("fails safe when the record is missing/unusable or capabilities are unknown", async () => {
+  it("fails safe when the record is missing/unusable or the provider has no MCP", async () => {
     addConnection({ label: "office", url: "https://office.example/mcp", secret: "mf_live_aaa" });
     const server = createFakeServer({ ...defaults(), sendIdentityHeaders: false });
     const cleanup = contribute(server);
@@ -551,9 +563,15 @@ describe("agent.session_open injection (0.3.2)", () => {
     // Record exists but carries no `config` object: same fail-safe.
     writeAgentRecord("agent-2", null);
     expect((await open(undefined, { agentId: "agent-2" })).mcpServers).toEqual({});
-    // Snapshot unavailable (capabilities unknown): same fail-safe.
+    // Provider reports no MCP support (0.21.1 `request.capabilities`): same fail-safe.
     writeAgentRecord("agent-1", {});
-    expect((await open(fakeContext(null))).mcpServers).toEqual({});
+    expect(
+      (
+        await open(undefined, {
+          capabilities: { ...CAPABILITIES, mcpServers: false },
+        })
+      ).mcpServers,
+    ).toEqual({});
     cleanup();
   });
 
