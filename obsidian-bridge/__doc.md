@@ -359,8 +359,9 @@ Decision table for `agent.open.before` (`server/session-open.ts`, unit-tested):
 | Provider capabilities unknown | attached tools |
 | Otherwise | MCP server injection |
 
-The daemon is consulted (`agents.ref(id).refresh()` for `capabilities.supportsMcpServers`) **only** when an MCP
-contribution is still possible; every other branch is decided without a round trip. A saved-name collision would abort the
+Since 0.32.2 the provider's answer travels with the request: `request.capabilities.mcpServers` is read instead of a
+per-open `agents.ref(id).refresh()` round trip (Paseo 0.21.1). `needsCapabilityProbe` stays exported for the matrix its
+tests pin, but the hook no longer imports it. Every branch is decided without any daemon call. A saved-name collision would abort the
 session open, which is why `server/agent-record.ts` reads the record the daemon persists.
 
 Nothing in this hook touches the vault: no `fs` call, no Obsidian probe, no environment change. A test asserts the indexer

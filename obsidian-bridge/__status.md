@@ -1,7 +1,7 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.32.1**, `requirements.paseo >=0.17.0`, `@getpaseo/plugin ^0.20.2`,
-verified against **Paseo 0.20.0 (SDK 0.20.2, 2026-12-07)** — **compatible**.
+Current: plugin **0.32.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
+verified against **Paseo 0.21.1 (SDK 0.21.1, 2026-12-11)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -17,6 +17,11 @@ Compatible.
 `npm run bundle` exit 0 (the two `dist/` bundles are built at install time and are not tracked).
 `pi-mcp.test.ts` isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
 
+**Paseo 0.21.1 pass:** no deprecated plugin API is in use, and the release notes add no `@deprecated` mark. The
+session-open hook reads `request.capabilities.mcpServers` instead of a per-open `agents.ref(id).refresh()` round trip,
+the screens scale with `theme.fontSize` (so `client/web.ts` and the `localStorage` read are gone), and the `async`
+`status-stream` handler returns its cleanup, which 0.21.1 requires. `requirements.paseo` rises to `>=0.21.1`.
+
 **Paseo 0.20.0 pass:** no deprecated plugin API is in use. The plugin calls `addHook`, `addScreen`,
 `addSidebarHeaderItem`, `addWorkspacePanel`, `addFilePanel`, `addWorkspaceRowBadgeItem`, `addComposerItem`,
 `addAttachmentSource`, `addSlashCommand`, `addSettingsScreen`, `addCommandCenterItem`, `openScreen`, `useTabState`,
@@ -26,6 +31,12 @@ and are listed as proposals instead of being adopted unasked.
 
 ## Release notes
 
+- **0.32.2** — **Paseo 0.21.1 compatibility pass** (third digit +1: internal changes, no new capability). Typography now
+  comes from `theme.fontSize`, so `client/web.ts` and the page-store read are gone and a size change reaches an open
+  screen; `agent.open.before` takes `request.capabilities.mcpServers` instead of a per-open `agents.ref(id).refresh()`;
+  and the `status-stream` handler returns `stop`, because 0.21.1 closes a subscription whose `async` handler resolves to
+  `undefined`. `requirements.paseo` and the dev pin rise to `>=0.21.1` / `^0.21.1`, and `SCRIPT_VERSION` in the
+  installer follows. Evidence: typecheck exit 0, **61 files / 520 tests**.
 - **0.32.1** — **The release build installs again.** `package-lock.json` was out of sync with `package.json`: it had no
   entry for the `esbuild@0.28.2` that `vite` (under `vitest`) requires, so `npm ci` stopped with `EUSAGE` and
   `Missing: esbuild@0.28.2 from lock file` before typecheck or test could run. The lock is regenerated with npm 10.9.9

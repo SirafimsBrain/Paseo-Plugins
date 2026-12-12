@@ -56,7 +56,7 @@ import { planDirectoryState } from "./server/plan/folder";
 import { searchIndex } from "./server/search";
 import { parseSettingsFile } from "./server/settings-file";
 import { writeSettingsMirror } from "./server/settings-mirror";
-import { decideSessionOpen, needsCapabilityProbe } from "./server/session-open";
+import { decideSessionOpen } from "./server/session-open";
 import { checkVault, previewVaultFilters, readVaultNote } from "./server/vault";
 import * as path from "node:path";
 
@@ -233,15 +233,13 @@ export default function contribute(server: PluginServerContext) {
     };
     if (values === null) return request;
 
-    // The daemon is consulted only when an MCP contribution is still possible.
-    let supportsMcpServers: boolean | null = null;
-    if (needsCapabilityProbe(base)) {
-      const snapshot = await paseo.agents
-        .ref(request.agentId)
-        .refresh()
-        .catch(() => null);
-      supportsMcpServers = snapshot?.agent.capabilities.supportsMcpServers ?? null;
-    }
+    // Paseo 0.21.1 delivers the provider's effective capabilities with the
+    // request (`PluginSessionOpenRequest.capabilities`), so the hook needs no
+    // `agents.ref(id).refresh()` round trip per open. An agent this plugin
+    // already provisioned with the server answers without the field at all: the
+    // marker records that the provider accepted it.
+    const supportsMcpServers: boolean | null =
+      known?.mode === "mcp" ? true : request.capabilities.mcpServers;
 
     const decision = decideSessionOpen({ ...base, supportsMcpServers });
     console.log(
@@ -349,8 +347,14 @@ export default function contribute(server: PluginServerContext) {
       closed = true;
       unsubscribe();
     };
-    if (context.signal.aborted) stop();
-    else context.signal.addEventListener("abort", stop, { once: true });
+    if (context.signal.aborted) {
+      stop();
+      return stop;
+    }
+    context.signal.addEventListener("abort", stop, { once: true });
+    // Paseo 0.21.1 closes a subscription whose `async` handler resolves to
+    // `undefined`, so the cleanup is returned instead of swallowed.
+    return stop;
   });
 
   // "Is the plugin actually installed for my agents?" — the settings screen

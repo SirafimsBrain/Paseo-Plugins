@@ -23,7 +23,7 @@ import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } fr
  * plugin's settings screen, where every setting belongs.
  */
 export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const mono = monoFontFamily(typography);

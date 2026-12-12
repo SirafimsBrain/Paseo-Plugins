@@ -20,7 +20,7 @@ PLUGIN_SUBDIR="obsidian-bridge"
 # tag, not `main`: the build, `install.json`'s `version` and `ref` all describe
 # the release whose installer was run, however much `main` has moved since.
 # The release workflow refuses to publish a tag that disagrees with this value.
-SCRIPT_VERSION="0.32.1"
+SCRIPT_VERSION="0.32.2"
 
 DEFAULT_HOME="${HOME}/.agents/obsidian-bridge-mcp"
 SKILL_CORE="obsidian-bridge obsidian-canvas"

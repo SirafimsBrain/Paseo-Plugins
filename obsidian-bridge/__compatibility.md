@@ -2,6 +2,35 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.2 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
+
+Patch release (0.32.1 → 0.32.2). No MCP tool, settings key, settings-schema version or RPC shape change.
+
+| 0.21.x surface | State in this plugin |
+| --- | --- |
+| `PluginSessionOpenRequest.capabilities` | **adopted** in `agent.open.before`: `request.capabilities.mcpServers` replaces the per-open `agents.ref(id).refresh()` round trip |
+| `PluginTheme.fontSize` | **adopted**: `shared/host-fonts.ts` builds the typography from the host's scaled sizes (`typographyFromHostSizes`), and `useHostTypography(theme)` memoizes it |
+| `addChatFooterItem`, sidebar-view controller, `ProjectIcon`, `waiting` indicator, plugin notifications | not used — opt-in surface this plugin has no place for |
+| `@deprecated` marks | none added in 0.21.0 or 0.21.1, and no deprecated API is in use |
+
+- **`request.capabilities.mcpServers`.** The open hook no longer asks the daemon for the provider's MCP support: Paseo
+  0.21.1 delivers the effective answer with the request. An agent this plugin already provisioned with the server
+  (`knownMode: "mcp"`) still answers `true` without reading the field, and every other branch of
+  `server/session-open.ts` is unchanged. `needsCapabilityProbe` stays exported because its matrix is unit-tested.
+- **Typography from the host.** `client/web.ts` is deleted: no `client/` module reads `localStorage` any more, and the
+  Appearance → Interface / Content / Code sizes arrive in `theme.fontSize`. A size change reaches an open screen on its
+  next render. UI text inherits the host's own interface-font rule, and the theme carries no font families, so the
+  plugin no longer applies a configured code font to paths and code text — those spans inherit the interface font.
+- **Subscription cleanup.** The `status-stream` handler is `async`, and 0.21.1 closes a subscription whose `async`
+  handler resolves to `undefined`. It now returns `stop`, so the indexer subscription stays open until the client goes
+  away.
+- **Version and floor.** `requirements.paseo` `>=0.17.0` → `>=0.21.1`: `request.capabilities` is a required field of the
+  0.21.1 request. The dev pin moves to `@getpaseo/plugin ^0.21.1`, and `SCRIPT_VERSION` in the standalone installer
+  follows the plugin version, as its tag check requires.
+- Evidence: `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed; `npm run bundle` exit 0.
+- Not verified live: the app was not reloaded, so the new typography and the status stream were not observed on screen.
+- Linux first: verified on Linux (Node 24.20.0).
+
 ## Plugin 0.32.1 — lock file synced for the release build (2026-12-09)
 
 Patch release (0.32.0 → 0.32.1) for the release pipeline only. No plugin behaviour changes.

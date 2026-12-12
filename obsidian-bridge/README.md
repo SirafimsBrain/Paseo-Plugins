@@ -254,8 +254,9 @@ the normal lexical + graph + semantic path and is reported in the panel and `obs
 
 ## Requirements
 
-- Paseo `>= 0.17.0` (the agent instruction uses `appendSystemPrompt`, which older daemons reject); verified against the
-  0.20.0 release (typecheck and tests on SDK 0.20.2) — see [__compatibility.md](./__compatibility.md).
+- Paseo `>= 0.21.1` (the session-open hook reads `request.capabilities`, a required field of the 0.21.1 request, and
+the screens scale with `theme.fontSize`); verified against the 0.21.1 release (typecheck and tests on SDK 0.21.1) —
+see [__compatibility.md](./__compatibility.md).
 - Node.js `>= 22.13` (the index uses the built-in `node:sqlite` with FTS5, which needs no flag from 22.13; verified on
   Node 24). The same floor applies to the standalone server.
 - Semantic search downloads a model once (~118 MB for the default q8 e5-small) into

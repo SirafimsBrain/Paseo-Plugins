@@ -49,7 +49,7 @@ function configRowStatus(row: AgentIntegrationStatus["configs"][number]): string
  */
 export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
   const settings = useSettings(obsidianBridgeSettings);
-  const typography = useHostTypography();
+  const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
