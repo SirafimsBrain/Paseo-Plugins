@@ -1102,7 +1102,12 @@ path outside `$PASEO_HOME/plugins/obsidian-bridge/` is reported, not rewritten.
 - `VaultIndexer.subscribeStatus()` publishes on `scanNow`, on a watched-note flush
   that changed something, on a reconcile, and on every `reconfigure` (which is
   what a settings change and the start-up scan call).
-- The handler pushes once on subscribe and unsubscribes on `context.signal.abort`.
+- The handler pushes once on subscribe and unsubscribes on `context.signal.abort`; `stop` also
+  clears a pending push.
+- Since 0.32.3 the pushes are coalesced: `STATUS_PUSH_INTERVAL_MS` (400 ms) is the smallest gap
+  between two events, so the burst a scan emits (start, a flush per changed note, finish) reaches the
+  client as the latest snapshot instead of one event per note. Every event carries the whole status,
+  so a coalesced burst loses nothing.
 - The screen and the workspace tab use `useSubscription`; the one-shot `vaultStatus`
   read stays for the first paint and for a host older than 0.16.0.
 

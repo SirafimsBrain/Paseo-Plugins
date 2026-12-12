@@ -2,6 +2,33 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.3 — code text marker and a coalesced status stream (2026-12-12)
+
+Patch release (0.32.2 → 0.32.3). No MCP tool, settings key, settings-schema version, RPC shape or event
+shape change.
+
+| Item | State in this plugin |
+| --- | --- |
+| `data-pmono` code marker | **adopted** on paths, directory roles, the semantic line, the Obsidian line, a hit's path and the note preview |
+| `PluginTheme` font families | none exist in 0.21.1 (the theme is colors + `fontSize`), so the plugin applies none |
+| `status-stream` event | unchanged; the handler only sends fewer of them |
+
+- **Code text is marked, not styled.** The host paints the configured interface font on every element under
+  the app root with `:is(#root, #overlay-root) *:not([data-pmono]):not([data-pmono] *)…`. `client/mono-text.ts`
+  exports `MONO_TEXT_PROPS`, which sets `dataSet: { pmono: "" }` on web only: React Native Web writes that as the
+  `data-pmono` attribute, a native client has no DOM, so the marker is skipped there. Paseo 0.21.1 styles the
+  marker no further and hands plugins no code font, so those spans keep the host's default font instead of the
+  interface font — the plugin no longer sets a family of its own, and the empty `monoFontFamily()` helper is
+  deleted.
+- **Coalesced status stream.** One scan emits a burst of notifications (start, a flush per changed note, finish).
+  The handler now pushes the latest status at most once per `STATUS_PUSH_INTERVAL_MS` (400 ms) and pushes again
+  when the burst settles, so a subscription sees the same final state with far fewer events. The first snapshot
+  still arrives immediately on subscribe, and `stop` clears a pending push.
+- **Release lock file.** The `obsidian-bridge@0.32.2` release workflow failed in **Install**: `npm ci` on the
+  runner's npm 10 aborted with `Missing: @esbuild/win32-x64@0.28.2 from lock file`, because npm 12 had written
+  the lock without the nested `vitest/node_modules/@esbuild/*` platform entries that npm 10 requires. The lock is
+  regenerated with npm 10 and verified with `npm ci --ignore-scripts` under npm 10 and npm 12.
+
 ## Plugin 0.32.2 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
 
 Patch release (0.32.1 → 0.32.2). No MCP tool, settings key, settings-schema version or RPC shape change.

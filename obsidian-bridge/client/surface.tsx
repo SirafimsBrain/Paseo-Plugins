@@ -13,7 +13,8 @@ import {
   type SearchHit,
   type VaultStatus,
 } from "../shared/contracts";
-import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { MONO_TEXT_PROPS } from "./mono-text";
 
 /**
  * Knowledge-base screen.
@@ -26,9 +27,7 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
   const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
-  const mono = monoFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const monoFontStyle = mono ? { fontFamily: mono } : null;
   const fg = theme.colors.foreground;
   const fgMuted = theme.colors.foregroundMuted;
   const border = theme.colors.border;
@@ -207,7 +206,8 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
             ).map(([role, value, fallback]) => (
               <Text
                 key={role}
-                style={{ color: fgMuted, fontSize: font(10), ...monoFontStyle }}
+                {...MONO_TEXT_PROPS}
+                style={{ color: fgMuted, fontSize: font(10) }}
                 numberOfLines={1}
               >
                 {role}: {value === null || value.length === 0 ? fallback : value}
@@ -218,7 +218,7 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
 
         {status ? (
           <View style={{ gap: 2 }}>
-            <Text style={{ color: fgMuted, fontSize: font(10), ...monoFontStyle }} numberOfLines={1}>
+            <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(10) }} numberOfLines={1}>
               semantic:{" "}
               {status.embedding.enabled
                 ? `${status.embedding.model} (${status.embedding.dtype}) · ${status.embedding.embedded}/${status.embedding.chunks} vectors · ${status.embedding.state}`
@@ -233,7 +233,7 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
               </Text>
             ) : null}
             {status.enrichment.enabled ? (
-              <Text style={{ color: fgMuted, fontSize: font(10), ...monoFontStyle }} numberOfLines={2}>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(10) }} numberOfLines={2}>
                 obsidian: {status.enrichment.reachable ? "connected" : "unreachable"}
                 {status.enrichment.version ? ` · ${status.enrichment.version}` : ""}
                 {status.enrichment.events ? " · live events" : ""}
@@ -322,7 +322,7 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
               <Text style={{ color: fg, fontSize: font(12), ...uiFontStyle }} numberOfLines={2}>
                 {hit.title}
               </Text>
-              <Text style={{ color: fgMuted, fontSize: font(10), ...monoFontStyle }} numberOfLines={1}>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(10) }} numberOfLines={1}>
                 {hit.role}
                 {hit.callout ? ` · [!${hit.callout}]` : ""} ·{" "}
                 {hit.heading.length > 0 ? `${hit.path} § ${hit.heading}` : hit.path}
@@ -341,7 +341,8 @@ export function KnowledgeSurface({ theme, params }: PluginScreenProps) {
             {noteTitle}
           </Text>
           <Text
-            style={{ color: fg, fontSize: font(11), ...monoFontStyle }}
+            {...MONO_TEXT_PROPS}
+            style={{ color: fg, fontSize: font(11) }}
             selectable
           >
             {noteText}

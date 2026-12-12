@@ -61,6 +61,14 @@ import { checkVault, previewVaultFilters, readVaultNote } from "./server/vault";
 import * as path from "node:path";
 
 /**
+ * Smallest gap between two `status-stream` pushes (0.32.3). One scan emits a
+ * burst of notifications — start, a flush per changed note, finish — and every
+ * event carries the whole status, so the handler coalesces the burst into one
+ * push per window and still ends on the last state.
+ */
+const STATUS_PUSH_INTERVAL_MS = 400;
+
+/**
  * Plugin server for Obsidian Bridge.
  *
  * Responsibilities:
@@ -324,12 +332,14 @@ export default function contribute(server: PluginServerContext) {
   server.handle(vaultStatus, async () => indexer.status());
 
   // Live status stream (0.9.11, Paseo 0.16.0 `addSubscription`): a complete
-  // snapshot on subscribe, then one per indexer change — a scan, a watched-note
-  // flush, a reconcile or a settings edit — so the screen and the workspace tab
-  // no longer poll and a finished reindex shows up on its own.
+  // snapshot on subscribe, then the latest state after each burst of indexer
+  // changes — a scan, a watched-note flush, a reconcile or a settings edit — so
+  // the screen and the workspace tab no longer poll and a finished reindex shows
+  // up on its own.
   server.handle(statusStream, async (_input, context) => {
     let closed = false;
-    const emit = () => {
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const push = () => {
       if (closed) return;
       void context
         .push({ at: new Date().toISOString(), status: indexer.status() })
@@ -341,10 +351,19 @@ export default function contribute(server: PluginServerContext) {
           );
         });
     };
-    emit();
+    const emit = () => {
+      if (closed || pending !== null) return;
+      pending = setTimeout(() => {
+        pending = null;
+        push();
+      }, STATUS_PUSH_INTERVAL_MS);
+    };
+    push();
     const unsubscribe = indexer.subscribeStatus(emit);
     const stop = () => {
       closed = true;
+      if (pending !== null) clearTimeout(pending);
+      pending = null;
       unsubscribe();
     };
     if (context.signal.aborted) {

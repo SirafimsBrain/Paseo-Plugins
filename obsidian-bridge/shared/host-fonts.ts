@@ -11,7 +11,7 @@
  * The host also applies the configured interface font through its own
  * `--paseo-ui-font` rule, so this module never sets a `fontFamily` for
  * interface text — it inherits the host rule. The theme carries no font
- * families, so `uiFontFamily` and `monoFontFamily` stay empty.
+ * family, so `uiFontFamily` stays empty.
  *
  * `scale` is the bridge between the theme tokens and the hardcoded numbers
  * plugin styles use: `scaledFont(13, typography)` reproduces the host's own
@@ -50,8 +50,6 @@ export interface HostTypography {
   scale: number;
   /** Always "" — the host applies the interface font itself. */
   uiFontFamily: string;
-  /** Always "" — the theme carries no code font family. */
-  monoFontFamily: string;
   /** Interface size (px), 14 when unset. */
   uiBaseFontSize: number;
   /** Content size (px), 15 when unset. */
@@ -63,7 +61,6 @@ export interface HostTypography {
 const DEFAULT_TYPOGRAPHY: HostTypography = {
   scale: 1,
   uiFontFamily: "",
-  monoFontFamily: "",
   uiBaseFontSize: HOST_FONT_SIZE.base,
   contentFontSize: 15,
   codeFontSize: 12,
@@ -102,7 +99,6 @@ export function typographyFromHostSizes(
   return {
     scale: clampScale(uiBaseFontSize / HOST_FONT_SIZE.base),
     uiFontFamily: "",
-    monoFontFamily: "",
     uiBaseFontSize,
     contentFontSize: toFiniteNumber(sizes.content) ?? DEFAULT_TYPOGRAPHY.contentFontSize,
     codeFontSize: toFiniteNumber(sizes.code) ?? DEFAULT_TYPOGRAPHY.codeFontSize,
@@ -126,15 +122,5 @@ export function scaledFont(base: number, typography: HostTypography): number {
  */
 export function interfaceFontFamily(typography: HostTypography): string | null {
   const family = typography.uiFontFamily;
-  return family.length > 0 ? family : null;
-}
-
-/**
- * Resolves the font family for monospace text (templates, code). Empty here:
- * the theme carries no code font, so plugin styles fall back to their own
- * `"monospace"` stack.
- */
-export function monoFontFamily(typography: HostTypography): string | null {
-  const family = typography.monoFontFamily;
   return family.length > 0 ? family : null;
 }
