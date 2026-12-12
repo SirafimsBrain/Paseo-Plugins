@@ -44,13 +44,14 @@ memory-flash/
 ├── client/
 │   ├── memory-surface.tsx     # Memories / History & tasks / Remote hosts tabs
 │   ├── settings-screen.tsx    # Settings → Plugins screen with skill install buttons
-│   └── use-host-typography.ts # host font scale/family hook (copied from command-center)
+│   ├── use-host-typography.ts # theme.fontSize → the plugin's font scale (copied from command-center)
+│   └── mono-text.ts           # data-pmono marker for code text (0.19.2)
 ├── scripts/
 │   ├── bundle-mcp-server.mjs  # esbuild → dist/mcp-server.js (standalone stdio server)
 │   ├── e2e-entry-resolution.mjs  # entry-path e2e across a simulated plugin update
 │   └── entry-probe.ts         # bundled by the e2e above to read the real launch config
 ├── skill/                     # (reserved for extra skill assets; SKILL.md is generated)
-└── tests/                     # vitest: 22 suites, 260 tests (incl. real-process stdio e2e)
+└── tests/                     # vitest: 26 suites, 293 tests (incl. real-process stdio e2e)
 ```
 
 ### Data flow

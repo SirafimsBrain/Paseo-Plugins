@@ -12,8 +12,9 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 
 Compatible.
 
-**Evidence (0.32.1):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
-`npm ci --ignore-scripts` verified with Node 22.23.5 / npm 10.9.9, the toolchain the release workflow uses;
+**Evidence (0.32.3):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
+`npm ci --ignore-scripts` passes with npm 10.9 (the release runner's npm) and with npm 12 (this machine) against the
+regenerated lock; the `Release obsidian-bridge` workflow for tag `obsidian-bridge@0.32.3` finished `success`;
 `npm run bundle` exit 0 (the two `dist/` bundles are built at install time and are not tracked).
 `pi-mcp.test.ts` isolates `PASEO_HOME` alongside `HOME`, so the suite no longer depends on the shell's daemon home.
 

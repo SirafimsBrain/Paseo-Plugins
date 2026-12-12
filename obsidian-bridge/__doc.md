@@ -87,7 +87,8 @@ obsidian-bridge/
 │   ├── workspace-panel.tsx  # compact tab: status, search, preview, open in Obsidian
 │   ├── composer-item.tsx    # "insert note links for this prompt" control (0.9.11)
 │   ├── settings-screen.tsx  # every setting, validated in place
-│   ├── use-host-typography.ts, web.ts
+│   ├── use-host-typography.ts  # theme.fontSize → the plugin's font scale
+│   └── mono-text.ts         # data-pmono marker for code text (0.32.3)
 └── scripts/bundle-mcp-server.mjs
 ```
 
@@ -539,7 +540,27 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1, 0.32.2, 0.32.3)
+
+### 0.32.3 — code text marker, a coalesced stream, and the npm 10 lock
+
+- **Code text is marked, not styled.** `client/mono-text.ts` exports `MONO_TEXT_PROPS`, which sets
+  `dataSet: { pmono: "" }` on web only — React Native Web writes it as the `data-pmono` attribute the host's
+  interface-font rule excludes, and a native client has no DOM. `PluginTheme` carries no font family in 0.21.1 and
+  the marker is not styled further, so those spans keep the host's default font. The empty `monoFontFamily()`
+  helper is deleted from `shared/host-fonts.ts` and `client/use-host-typography.ts`.
+- **Coalesced status stream.** `STATUS_PUSH_INTERVAL_MS` (400 ms) is the smallest gap between two pushes: a scan
+  emits a burst (start, a flush per changed note, finish) and the client only needs the latest snapshot. `stop`
+  clears a pending push. See **Live status stream** above.
+- **Release lock.** The `obsidian-bridge@0.32.2` workflow failed in **Install**: npm 10 on the runner refused the
+  lock npm 12 wrote (`Missing: @esbuild/win32-x64@0.28.2 from lock file`). `package-lock.json` is regenerated with
+  npm 10 and `npm ci --ignore-scripts` passes under npm 10 and npm 12.
+
+### 0.32.2 — Paseo 0.21.1 pass
+
+`request.capabilities.mcpServers` replaces the per-open probe, typography comes from `theme.fontSize`,
+`client/web.ts` is deleted, and the `status-stream` handler returns its cleanup. The full table:
+[`__compatibility.md`](./__compatibility.md).
 
 ### 0.32.1 — the lock file matches the release toolchain
 

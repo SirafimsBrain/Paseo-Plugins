@@ -44,6 +44,7 @@ Modules:
 | `index.server.ts` | Settings, identity fallback, the `agent.create` hook, the RPCs. |
 | `client/connections-surface.tsx` | Sidebar surface: connection list, add form, Test/Check. |
 | `client/settings-screen.tsx` | Settings → Plugins → Memory Flash Client. |
+| `client/mono-text.ts` | `MONO_TEXT_PROPS`: the host's `data-pmono` marker for code text (UUID, URL, key prefix), web only. |
 
 ## 3. Connections
 
