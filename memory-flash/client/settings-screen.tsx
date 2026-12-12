@@ -47,7 +47,8 @@ import {
   uninstallSkill,
 } from "../shared/memories";
 import type { ApiKey, ApiKeyScope, HttpStatus } from "../shared/memories";
-import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { MONO_TEXT_PROPS } from "./mono-text";
 
 /**
  * Plugin settings screen (Paseo Settings → Plugins → Memory Flash).
@@ -102,8 +103,6 @@ export function MemoryFlashSettingsScreen({ theme }: PluginSurfaceProps) {
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const mono = monoFontFamily(typography);
-  const monoStyle = mono ? { fontFamily: mono } : null;
   const fg = theme.colors.foreground;
   const fgMuted = theme.colors.foregroundMuted;
   const accent = theme.colors.accent;
@@ -636,10 +635,10 @@ export function MemoryFlashSettingsScreen({ theme }: PluginSurfaceProps) {
               <Text style={{ color: fg, fontSize: font(12), fontWeight: "600" as const, ...uiFontStyle }}>
                 Copy now — this secret is shown once and cannot be recovered
               </Text>
-              <Text style={{ color: fgMuted, fontSize: font(11), marginTop: 4, ...monoStyle }} selectable>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11), marginTop: 4 }} selectable>
                 URL:    {revealed.url}
               </Text>
-              <Text style={{ color: fgMuted, fontSize: font(11), ...monoStyle }} selectable>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11) }} selectable>
                 Header: Authorization: Bearer {revealed.secret}
               </Text>
               <Pressable onPress={() => setRevealed(null)} style={[styles.skillButton, { borderColor: border, marginTop: 6 }]}>
@@ -655,7 +654,7 @@ export function MemoryFlashSettingsScreen({ theme }: PluginSurfaceProps) {
             <View key={key.id} style={styles.skillRow}>
               <View style={styles.skillInfo}>
                 <Text style={{ color: fg, fontSize: font(12), ...uiFontStyle }}>{key.label}</Text>
-                <Text style={{ color: fgMuted, fontSize: font(10), ...monoStyle }} numberOfLines={1}>
+                <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(10) }} numberOfLines={1}>
                   {key.id} · {key.prefix}… · {key.scopes.join(", ")}
                 </Text>
                 <Text style={{ color: fgMuted, fontSize: font(10), ...uiFontStyle }}>

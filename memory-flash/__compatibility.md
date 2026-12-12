@@ -1,7 +1,26 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.19.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
+Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
 verified against **Paseo 0.21.1 (2026-12-11)**.
+
+## Plugin 0.19.2 — code text marker (2026-12-12)
+
+Patch release (0.19.1 → 0.19.2), in lock-step with `memory-flash-client` 0.19.2. No MCP tool, RPC name,
+settings key, HTTP endpoint or database schema changed.
+
+| Item | State in this plugin |
+| --- | --- |
+| `data-pmono` code marker | **adopted** on a memory body, its snippet, a revealed URL and a key id |
+| `PluginTheme` font families | none exist in 0.21.1 (the theme is colors + `fontSize`), so the plugin applies none |
+
+- **Code text is marked, not styled.** The host paints the configured interface font on every element under the
+  app root with `:is(#root, #overlay-root) *:not([data-pmono])…`. `client/mono-text.ts` exports
+  `MONO_TEXT_PROPS` (`dataSet: { pmono: "" }`, web only — React Native Web writes the attribute, a native client
+  has no DOM). Paseo 0.21.1 styles the marker no further and hands plugins no code font, so those spans keep the
+  host's default font instead of the interface font. The empty `monoFontFamily()` helper is deleted.
+- **Release lock file.** `package-lock.json` is regenerated with npm 10, because a lock written by npm 12 left out
+  nested `@esbuild/*` platform entries and `npm ci` refuses such a lock on the runner's npm 10 (the failure the
+  `obsidian-bridge@0.32.2` release hit). Both npm 10 and npm 12 accept the regenerated lock.
 
 ## Plugin 0.19.1 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
 

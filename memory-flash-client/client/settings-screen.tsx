@@ -24,7 +24,8 @@ import type {
   ConflictCheck,
   SkillStatusTarget,
 } from "../shared/contracts";
-import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { MONO_TEXT_PROPS } from "./mono-text";
 
 /**
  * Memory Flash Client settings (Paseo Settings → Plugins → Memory Flash
@@ -44,9 +45,7 @@ export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
   const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
-  const mono = monoFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const monoStyle = mono ? { fontFamily: mono } : null;
   const fg = theme.colors.foreground;
   const fgMuted = theme.colors.foregroundMuted;
   const danger = theme.colors.statusDanger;
@@ -189,7 +188,7 @@ export function ConnectionsSettingsScreen({ theme }: PluginSurfaceProps) {
             onPress={() => void resetUuid()}
           />
           {status ? (
-            <Text style={{ color: fgMuted, fontSize: font(11), ...monoStyle }}>
+            <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11) }}>
               current identity: {status.identityHost} · {status.clientId}
             </Text>
           ) : null}

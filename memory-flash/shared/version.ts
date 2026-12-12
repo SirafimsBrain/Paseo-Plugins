@@ -8,4 +8,4 @@
  * from `package.json`, which is what used to happen: the server announced
  * `0.1.1` while the plugin was at `0.15.1`.
  */
-export const PLUGIN_VERSION = "0.19.1";
+export const PLUGIN_VERSION = "0.19.2";

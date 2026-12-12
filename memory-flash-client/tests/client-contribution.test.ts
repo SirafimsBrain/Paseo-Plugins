@@ -14,6 +14,9 @@ vi.mock("react-native", () => {
     Pressable: Null,
     ScrollView: Null,
     TextInput: Null,
+    // The code-text marker is web-only, so the real client takes the `dataSet`
+    // branch on this surface.
+    Platform: { OS: "web" },
     StyleSheet: { create: (styles: unknown) => styles },
   };
 });

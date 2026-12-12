@@ -20,6 +20,10 @@ import { PLUGIN_VERSION } from "../shared/version";
  * The probe never logs the secret, and 401/403 answers are translated
  * into an actionable message ("the API key was rejected") without
  * revealing anything about the memory host's store.
+ *
+ * No step follows a redirect (0.19.2): the check reports a redirecting host
+ * as an error instead, so a saved key never travels to an origin the user did
+ * not enter.
  */
 
 /** Whole-probe budget: the three steps share these 8 s, not 8 s each. */
@@ -109,6 +113,10 @@ export async function probeConnection(
     const response = await fetch(healthUrlFor(mcpUrl), {
       method: "GET",
       signal: health.signal,
+      // A redirect is not followed: a host that answers with one is not the
+      // host the user typed, and following it could carry the Bearer key to
+      // another origin (0.19.2).
+      redirect: "error",
     });
     if (!response.ok) {
       return fail(
@@ -129,6 +137,7 @@ export async function probeConnection(
       method: "POST",
       headers: headers(secret, identity),
       signal: init.signal,
+      redirect: "error",
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: INITIALIZE_ID,
@@ -172,6 +181,7 @@ export async function probeConnection(
       method: "POST",
       headers: headers(secret, identity),
       signal: tools.signal,
+      redirect: "error",
       body: JSON.stringify({ jsonrpc: "2.0", id: TOOLS_LIST_ID, method: "tools/list", params: {} }),
     });
     if (response.status === 401 || response.status === 403) {
@@ -215,6 +225,10 @@ function describeNetworkError(cause: unknown, target: string): string {
   const code = (cause as { code?: unknown } | null)?.code;
   if (code === "ECONNREFUSED") return `Connection refused by ${target}.`;
   if (code === "ENOTFOUND" || code === "EAI_AGAIN") return `Host in ${target} could not be resolved.`;
+  const inner = (cause as { cause?: unknown } | null)?.cause;
+  if (inner instanceof Error && /redirect/i.test(inner.message)) {
+    return `${target} answered with a redirect. Use the URL it points to, not the redirecting one.`;
+  }
   const message = cause instanceof Error ? cause.message : String(cause);
   return `Cannot reach ${target}: ${message}`;
 }

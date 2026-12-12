@@ -3,7 +3,6 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import {
   defaultHostTypography,
   interfaceFontFamily,
-  monoFontFamily,
   scaledFont,
   typographyFromHostSizes,
   type HostTypography,
@@ -25,5 +24,5 @@ export function useHostTypography(theme: Pick<PluginTheme, "fontSize">): HostTyp
   );
 }
 
-export { interfaceFontFamily, monoFontFamily, scaledFont };
+export { interfaceFontFamily, scaledFont };
 export type { HostTypography };

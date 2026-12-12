@@ -958,14 +958,16 @@ not find it: the only JSON the client parses is its own `connections.json` (vali
 (the label gate, the sweep timer) and the failure modes recorded in §22: an unreadable agent record,
 unknown provider capabilities, a shared OpenCode service, a probe timeout shared across three steps.
 
-Two observations are recorded rather than changed:
+One observation is recorded rather than changed:
 
 1. `normalizeUrl()` keeps a scheme other than `http(s)` as typed (`htps://…`), so it fails at probe
    time with a network error instead of being rejected when saved. A save-time scheme check would be
    a behaviour change, so it stays a recommendation.
-2. The probe's `fetch` follows redirects. On this host Node strips `Authorization` on a cross-origin
-   redirect, so a key is not forwarded to an unrelated host; a `redirect: "manual"` policy would make
-   that explicit but is not required.
+
+A second observation is closed: 0.19.2 gave all three probe requests `redirect: "error"`. Node did
+strip `Authorization` on a cross-origin redirect, but the check still answered for a host the user
+did not enter, so a redirect is now reported (`… answered with a redirect. Use the URL it points
+to…`) instead of followed, and `tests/probe.test.ts` covers it.
 
 ### 24.3 Verification
 

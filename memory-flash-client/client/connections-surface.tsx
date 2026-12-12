@@ -12,7 +12,8 @@ import {
   saveConnection,
 } from "../shared/contracts";
 import type { ConnectionView, ConflictCheck, ClientStatus } from "../shared/contracts";
-import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { MONO_TEXT_PROPS } from "./mono-text";
 
 /**
  * Memory Flash Client surface — the remote memory hosts this machine
@@ -40,9 +41,7 @@ export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSu
   const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
-  const mono = monoFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const monoStyle = mono ? { fontFamily: mono } : null;
   const fg = theme.colors.foreground;
   const fgMuted = theme.colors.foregroundMuted;
   const border = theme.colors.border;
@@ -186,7 +185,7 @@ export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSu
             <Text style={{ color: fg, fontSize: font(13), fontWeight: "600" as const, ...uiFontStyle }}>
               This client
             </Text>
-            <Text style={{ color: fgMuted, fontSize: font(11), ...monoStyle }} numberOfLines={1}>
+            <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11) }} numberOfLines={1}>
               uuid {status.clientId}
             </Text>
             <Text style={{ color: fgMuted, fontSize: font(11), ...uiFontStyle }}>
@@ -212,10 +211,10 @@ export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSu
               <Text style={{ color: fg, fontSize: font(13), fontWeight: "600" as const, ...uiFontStyle }}>
                 {entry.label}{entry.enabled ? "" : " (disabled)"}
               </Text>
-              <Text style={{ color: fgMuted, fontSize: font(11), ...monoStyle }} numberOfLines={1}>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11) }} numberOfLines={1}>
                 {entry.url}
               </Text>
-              <Text style={{ color: fgMuted, fontSize: font(11), ...monoStyle }} numberOfLines={1}>
+              <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(11) }} numberOfLines={1}>
                 key {entry.keyPrefix}…
               </Text>
               <Text style={{ color: statusColor(entry), fontSize: font(11), ...uiFontStyle }}>
@@ -260,7 +259,8 @@ export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSu
           placeholder="http://100.64.0.2:8787/mcp"
           placeholderTextColor={fgMuted}
           autoCapitalize="none"
-          style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }, monoStyle]}
+          {...MONO_TEXT_PROPS}
+          style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }]}
         />
         <TextInput
           value={secret}
@@ -269,7 +269,8 @@ export function ConnectionsSurface({ theme, focusedConnectionId }: ConnectionsSu
           placeholderTextColor={fgMuted}
           autoCapitalize="none"
           secureTextEntry
-          style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }, monoStyle]}
+          {...MONO_TEXT_PROPS}
+          style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }]}
         />
         <View style={styles.formButtons}>
           <Pressable

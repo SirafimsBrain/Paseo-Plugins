@@ -1,7 +1,29 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.19.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
+Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
 verified against **Paseo 0.21.1 (2026-12-11)**.
+
+## Plugin 0.19.2 — code text marker and a redirect-refusing probe (2026-12-12)
+
+Patch release (0.19.1 → 0.19.2), in lock-step with `memory-flash` 0.19.2. No RPC name, settings key or
+`connections.json` field changed.
+
+| Item | State in this plugin |
+| --- | --- |
+| `data-pmono` code marker | **adopted** on a client UUID, a host URL and an API key prefix |
+| `PluginTheme` font families | none exist in 0.21.1 (the theme is colors + `fontSize`), so the plugin applies none |
+| Probe `redirect` mode | `error` on all three requests — a redirecting host is reported, not followed |
+
+- **Code text is marked, not styled.** `client/mono-text.ts` exports `MONO_TEXT_PROPS` (`dataSet: { pmono: "" }`,
+  web only). The host's interface-font rule skips `[data-pmono]`, so those spans keep the host's default font;
+  the plugin applies no family of its own and the empty `monoFontFamily()` helper is deleted.
+- **The probe refuses redirects.** `GET /healthz`, `initialize` and `tools/list` all pass `redirect: "error"`. A
+  host behind a moved URL, or a proxy that redirects, now fails the check with `… answered with a redirect. Use
+  the URL it points to, not the redirecting one.` instead of the client quietly reaching another origin with the
+  saved key. This replaces the 0.18.2 observation that the probe followed redirects (Node stripped
+  `Authorization` across origins, but the check still answered for a host the user did not enter).
+- **Release lock file.** `package-lock.json` is regenerated with npm 10 so `npm ci` passes on the release runner's
+  npm 10 as well as on npm 12.
 
 ## Plugin 0.19.1 — Paseo 0.21.0 / 0.21.1 compatibility pass (2026-12-12)
 

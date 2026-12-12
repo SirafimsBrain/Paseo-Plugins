@@ -22,7 +22,8 @@ import {
   skillStatus,
 } from "../shared/memories";
 import type { Memory, MemoryKind, RemoteHost, SkillStatusTarget } from "../shared/memories";
-import { interfaceFontFamily, monoFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { interfaceFontFamily, scaledFont, useHostTypography } from "./use-host-typography";
+import { MONO_TEXT_PROPS } from "./mono-text";
 
 type Tab = "memories" | "history" | "hosts";
 
@@ -35,9 +36,7 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
   const typography = useHostTypography(theme);
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
-  const mono = monoFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const monoStyle = mono ? { fontFamily: mono } : null;
   const fg = theme.colors.foreground;
   const fgMuted = theme.colors.foregroundMuted;
   const border = theme.colors.border;
@@ -421,7 +420,7 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
                   {memory.tags.length > 0 ? (
                     <Text style={{ color: accent, fontSize: font(11), marginTop: 2, ...uiFontStyle }}>{memory.tags.join(" · ")}</Text>
                   ) : null}
-                  <Text style={[{ color: fgMuted, fontSize: font(12), marginTop: 4 }, monoStyle]} numberOfLines={snippet ? 4 : 3}>
+                  <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(12), marginTop: 4 }} numberOfLines={snippet ? 4 : 3}>
                     {snippet ?? memory.content}
                   </Text>
                   <View style={styles.cardActions}>
@@ -555,7 +554,7 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
               ))}
             </View>
             <TextInput value={editTitle} onChangeText={setEditTitle} placeholder="Title" placeholderTextColor={fgMuted} style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }, uiFontStyle]} />
-            <TextInput value={editContent} onChangeText={setEditContent} placeholder="Content" placeholderTextColor={fgMuted} multiline style={[styles.input, styles.multiline, { borderColor: border, color: fg, fontSize: font(13) }, monoStyle]} />
+            <TextInput {...MONO_TEXT_PROPS} value={editContent} onChangeText={setEditContent} placeholder="Content" placeholderTextColor={fgMuted} multiline style={[styles.input, styles.multiline, { borderColor: border, color: fg, fontSize: font(13) }]} />
             <TextInput value={editTags} onChangeText={setEditTags} placeholder="tags, comma-separated" placeholderTextColor={fgMuted} style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }, uiFontStyle]} />
             <TextInput value={editProject} onChangeText={setEditProject} placeholder="Project (optional)" placeholderTextColor={fgMuted} style={[styles.input, { borderColor: border, color: fg, fontSize: font(13) }, uiFontStyle]} />
             {saveError ? <Text style={{ color: danger, fontSize: font(12), ...uiFontStyle }}>{saveError}</Text> : null}
@@ -578,7 +577,7 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
             <Text style={{ color: fg, fontSize: font(15), fontWeight: "600" as const, ...uiFontStyle }}>
               #{viewingMemory.id} [{viewingMemory.kind}] {viewingMemory.title}
             </Text>
-            <Text style={[{ color: fgMuted, fontSize: font(12), marginTop: 4 }, monoStyle]}>{viewingMemory.content}</Text>
+            <Text {...MONO_TEXT_PROPS} style={{ color: fgMuted, fontSize: font(12), marginTop: 4 }}>{viewingMemory.content}</Text>
             <Text style={[styles.sectionTitle, { color: fg, fontSize: font(14), marginTop: 12 }, uiFontStyle]}>Revisions</Text>
             <ScrollView style={styles.flex}>
               {viewingHistory.map((entry) => (

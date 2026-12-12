@@ -214,7 +214,7 @@ non-zero on regression.
 - **`server.registerSettings`** — host-scoped settings (`injectIntoAgents`, `mcpServerName`, `defaultAgentId`, `historyPerMemory`), edited in Settings → Plugins → Memory Flash. The spawned MCP server cannot receive settings through the SDK and reads the host-written `settings.json` instead (`server/settings-file.ts` accepts both the host layout `{revision, values}` and a flat object; clamps out-of-range values).
 - **`client.addSurface` / `addSidebarItem` / `addCommandCenterItem` / `addSettingsScreen`** — the management UI.
 - **`paseo.agents.list()` / `agents.ref(id).send()`** — live agent picker for delegation and safe delivery (refuses archived/closed agents; readable error otherwise).
-- **Host typography** — the surface and settings screen scale fonts by the host Appearance settings (`shared/host-fonts.ts`, same module as command-center) and apply the configured interface/mono font families; theme colors come from `PluginSurfaceProps.theme`, nothing hardcoded.
+- **Host typography** — the surface and settings screen scale fonts by the host Appearance settings (`shared/host-fonts.ts`, same module as command-center); theme colors come from `PluginSurfaceProps.theme`, nothing hardcoded. The host applies the interface font itself and the theme carries no font family, so the plugin sets none; code text (a memory body, its snippet, a revealed URL, a key id) is marked with the host's `data-pmono` flag from `client/mono-text.ts` instead.
 
 ## 5. Skill (requirement 6)
 

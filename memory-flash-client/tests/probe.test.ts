@@ -17,6 +17,8 @@ interface StubOptions {
   brokenHandshake?: boolean;
   /** Skip /healthz so the liveness step fails. */
   noHealth?: boolean;
+  /** Answer /healthz with a 302, like a proxy or a moved host. */
+  redirect?: boolean;
   tools?: string[];
 }
 
@@ -43,6 +45,11 @@ async function startStub(options: StubOptions = {}): Promise<Stub> {
         auth: req.headers.authorization,
       });
 
+      if (url.pathname === "/healthz" && options.redirect) {
+        res.writeHead(302, { Location: "http://127.0.0.1:1/mcp" });
+        res.end();
+        return;
+      }
       if (url.pathname === "/healthz" && !options.noHealth) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, server: "memory-flash-mcp" }));
@@ -184,6 +191,18 @@ describe("probeConnection", () => {
     const result = await probeConnection(stub!.url, SECRET, identity);
     expect(result.ok).toBe(false);
     expect(result.error).toContain("/healthz");
+  });
+
+  it("reports a redirecting host instead of following it", async () => {
+    await stub!.close();
+    stub = await startStub({ redirect: true });
+    const { probeConnection } = await import("../server/probe");
+    const result = await probeConnection(stub!.url, SECRET, identity);
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("redirect");
+    // The key never travels to the redirect target.
+    expect(stub!.requests.filter((entry) => entry.path === "/mcp").length).toBe(0);
   });
 
   it("fails when the handshake carries no serverInfo", async () => {
