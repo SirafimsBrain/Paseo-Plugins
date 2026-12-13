@@ -4,7 +4,7 @@
 > **stopped**. The reason is the **high complexity of maintaining the code and
 > developing further functionality**. No new features, fixes or changes are planned
 > here. The plugin's functionality is being **migrated to
-> [obsidian-bridge](../obsidian-bridge/README.md)**; new work should go there.
+> [obsidian-bridge](../../obsidian-bridge/README.md)**; new work should go there.
 > Everything below is a historical record of the implementation as it stood at the
 > freeze — the roadmap in §7 is no longer being pursued.
 >
@@ -3174,7 +3174,7 @@ annotated tag `luck-planner@0.35.2`.
 Audited against the stable **0.15.0** release (2026-11-03) — release notes:
 <https://github.com/getpaseo/paseo/releases/tag/v0.15.0>. The
 repository-wide inventory of what 0.15.0 adds and deprecates is in the root
-[README](../README.md#paseo-0150--new-and-deprecated-sdk-surface-2026-11-03);
+[README](../../README.md#paseo-0150--new-and-deprecated-sdk-surface-2026-11-03);
 this section records what is specific to luck-planner.
 
 **Result: compatible, but only after a mandatory migration — `server.before`
@@ -3251,7 +3251,7 @@ moves the pin to `@getpaseo/plugin@^0.15.0`, and the lockfile with it.
 **A host-level interaction introduced by 0.15.0 (#7435, "Reuse running
 OpenCode v2 services") — not a defect of the migration, but it hits exactly
 the agents this plugin injects into.** The mechanism is documented against
-the host code in [bunny-search §16.3](../bunny-search/__doc.md#163-compatibility-finding-injected-mcp-vs-opencodes-shared-service-0150);
+the host code in [bunny-search §16.3](../../bunny-search/__doc.md#163-compatibility-finding-injected-mcp-vs-opencodes-shared-service-0150);
 it was reproduced for luck-planner here, 2026-11-03, in the isolated 0.15.0
 daemon of §10.10.6.
 

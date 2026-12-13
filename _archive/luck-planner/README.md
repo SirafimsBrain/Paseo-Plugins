@@ -4,7 +4,7 @@ Project planning tree for coding agents on [Paseo](https://paseo.sh/): a tech-st
 
 Coding agents keep their plan in their own context window, and a chat log is a poor place to look up *what do we already know about this module*. Luck Planner gives a project one durable tree: the agents write it through MCP tools, a human reviews the tree in the panel and approves goals in the dashboard, and every write is audited.
 
-> **⚠ Development status: FROZEN — code freeze.** Development of `luck-planner` is **stopped**. The reason is the **high complexity of maintaining the code and developing further functionality**. No new features, fixes or changes are planned here. The plugin's functionality is being **migrated to [obsidian-bridge](../obsidian-bridge/README.md)**; new work should go there. The documentation below describes the plugin as it stands at the freeze — it is kept for reference, not as a roadmap.
+> **⚠ Archived — no longer supported.** Development of `luck-planner` is **stopped** and the plugin is **not published for use in Paseo**; it lives in this repository only under `_archive/`. The reason is the **high complexity of maintaining the code and developing further functionality**. No new features, fixes or changes are planned here. The plugin's functionality was **migrated to [obsidian-bridge](../../obsidian-bridge/README.md)**; new work should go there. The documentation below describes the plugin as it stands at the freeze — it is kept for reference, not as a roadmap.
 
 ## What it does
 
@@ -157,7 +157,7 @@ Full detail: [__compatibility.md](./__compatibility.md); technical evidence: [`_
 
 ## License
 
-MIT. See [LICENSE](../LICENSE).
+MIT. See [LICENSE](../../LICENSE).
 
 ## Plain view (default)
 

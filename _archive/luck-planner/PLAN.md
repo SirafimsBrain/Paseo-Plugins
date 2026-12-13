@@ -1,6 +1,6 @@
 # luck-planner — development plan (atomic stages)
 
-> **⚠ Development status: FROZEN — code freeze.** Development of `luck-planner` is **stopped** because of the **high complexity of maintaining the code and developing further functionality**. No new features, fixes or changes are planned. Its functionality is being **migrated to [obsidian-bridge](../obsidian-bridge/README.md)**; new work should go there. The stage plan below is kept as a historical record of the state at the freeze.
+> **⚠ Development status: FROZEN — code freeze.** Development of `luck-planner` is **stopped** because of the **high complexity of maintaining the code and developing further functionality**. No new features, fixes or changes are planned. Its functionality is being **migrated to [obsidian-bridge](../../obsidian-bridge/README.md)**; new work should go there. The stage plan below is kept as a historical record of the state at the freeze.
 
 > **Historical status (no longer current): version in development (`0.34.1`).** Stages **E4** (settings screen +
 > retention), **F1** (HTTP dashboard server), **F2** ("Open dashboard"), **G1**
