@@ -31,6 +31,21 @@ describe("console http server", () => {
     expect(body.server).toBe("remote-control");
   });
 
+  it("health names no version", async () => {
+    const res = await fetch(`${base}/health`);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.version).toBeUndefined();
+  });
+
+  it("sends the console security headers on pages and API replies", async () => {
+    for (const path of ["/", "/api/state"]) {
+      const res = await fetch(`${base}${path}`, { headers: { authorization: `Bearer ${TOKEN}` } });
+      expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    }
+  });
+
   it("api requires token", async () => {
     const res = await fetch(`${base}/api/state`);
     expect(res.status).toBe(401);

@@ -1,9 +1,26 @@
 # Compatibility — remote-control
 
-Current: plugin **1.6.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`
+Current: plugin **1.6.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.2).
 Verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**, no deprecated API in use,
 with two defects fixed.
+
+## Plugin 1.6.2 — console security headers (2026-12-13)
+
+Patch release (1.6.1 → 1.6.2): two hardening changes in the console HTTP server. No RPC, route,
+setting, store or vault change; no SDK change.
+
+- **Content-Security-Policy on every response.** The console loads one external module script and
+  keeps its styles in one inline block, so the policy allows `script-src 'self'` and
+  `style-src 'self' 'unsafe-inline'`, with `connect-src 'self'`, `object-src 'none'`,
+  `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'none'`. `X-Content-Type-Options:
+  nosniff` and `Referrer-Policy: no-referrer` go with it. This is the second layer under the
+  `escapeHtml` fix: a missed interpolation can no longer run an inline script.
+- **`GET /health` no longer names the version.** The route stays public so a launcher can wait for
+  the port, but an unauthenticated caller no longer learns the build.
+- Verified: typecheck exit 0 (plugin and `console/`), `npm test` **24 files / 249 tests** pass (the
+  two new tests pin the absent version and the headers on a page and an API reply). **Not verified
+  live:** this machine runs daemon 0.20.3 and no browser opened the console for this pass.
 
 ## Plugin 1.6.1 — Paseo 0.21.2 pass (2026-12-13)
 

@@ -47,7 +47,7 @@ paseo plugin add https://github.com/SirafimsBrain/Paseo-Plugins.git:paseo-host-s
 | [command-center](./command-center/README.md) | `npm ci` | `@getpaseo/client` (the low-level daemon client for the scheduler bridge) |
 | [memory-flash](./memory-flash/README.md) | `npm ci`, `npm run bundle` | `esbuild` for the standalone MCP server bundle |
 | [bunny-search](./bunny-search/README.md) | `npm ci`, `npm run bundle` | `esbuild` for the standalone MCP server bundle |
-| [remote-control](./remote-control/README.md) | `npm ci`, `npm run bundle` | `esbuild` for the standalone console bundle |
+| [remote-control](./remote-control/README.md) | — | `esbuild` for the standalone console bundle |
 | [obsidian-bridge](./obsidian-bridge/README.md) | `npm ci`, `npm run bundle` | `esbuild` for the standalone MCP server bundle |
 
 The three plugins with a bundle build step need npm-registry access on the host during install and update; the other two have no external dependency at all.
@@ -77,7 +77,7 @@ MIT. See [LICENSE](./LICENSE).
 | [memory-flash](./memory-flash/README.md) | 0.19.3 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
 | [bunny-search](./bunny-search/README.md) | 0.11.3 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible — [__status.md](./bunny-search/__status.md) | [__compatibility.md](./bunny-search/__compatibility.md) |
 | [memory-flash-client](./memory-flash-client/README.md) | 0.19.3 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible — [__status.md](./memory-flash-client/__status.md) | [__compatibility.md](./memory-flash-client/__compatibility.md) |
-| [remote-control](./remote-control/README.md) | 1.6.1 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible as-is — [__status.md](./remote-control/__status.md) | [__compatibility.md](./remote-control/__compatibility.md) |
+| [remote-control](./remote-control/README.md) | 1.6.2 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible as-is — [__status.md](./remote-control/__status.md) | [__compatibility.md](./remote-control/__compatibility.md) |
 | [paseo-host-sync](./paseo-host-sync/README.md) | 0.6.3 | 0.21.2 (2026-12-13) | `>=0.19.0` | `@getpaseo/plugin ^0.21.2` | Compatible — [__status.md](./paseo-host-sync/__status.md) | [__compatibility.md](./paseo-host-sync/__compatibility.md) |
 | [obsidian-bridge](./obsidian-bridge/README.md) | 0.32.4 | 0.21.2 (2026-12-13) | `>=0.21.1` | `@getpaseo/plugin ^0.21.2` | Compatible — [__status.md](./obsidian-bridge/__status.md) | [__compatibility.md](./obsidian-bridge/__compatibility.md) |
 

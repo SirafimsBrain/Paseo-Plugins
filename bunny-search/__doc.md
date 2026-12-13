@@ -1992,3 +1992,15 @@ the subscriber leaves, and the provisioning listener is released once at that po
 The session-open test fake now carries `capabilities`, and its "provider cannot do MCP" case
 answers `mcpServers: false` on the request. Not verified live: no reload into a 0.21.1 daemon, so
 the subscription lifetime rests on the SDK contract and the types, not on a running screen.
+
+## 31. Known gap: creation-time capabilities (0.21.2, recorded)
+
+`agent.open.before` carries `request.capabilities.mcpServers` since 0.21.1, and
+`decideSessionOpen` uses it: a provider that reports `false` gets `bunny_web_search` and the
+log says `provider does not support MCP servers`.
+
+`agent.create.before` carries no capabilities (`config`, `env`, `metadata`, `workspaceId`
+only), so the creation hook still writes the MCP entry without asking. A provider that does
+not accept `mcpServers` is therefore discovered on the first open, not at creation. Fixing
+this needs a host change (capabilities on the create request) or a provider allowlist here;
+an allowlist would go stale, so it is recorded rather than implemented.

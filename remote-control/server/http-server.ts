@@ -64,6 +64,31 @@ function contentTypeFor(file: string): string {
   return CONTENT_TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
 }
 
+/**
+ * Applied to every console response.
+ *
+ * The console loads one external module script (`./main.js`) and keeps its
+ * styles in one inline `<style>` block, so scripts need no inline exception
+ * while styles do. `frame-ancestors 'none'` keeps the tokenized origin out of
+ * a frame, and `connect-src 'self'` keeps a future fetch or EventSource on the
+ * console's own origin.
+ */
+const CONSOLE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
 const PLACEHOLDER_HTML = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>remote-control console</title></head>
@@ -216,13 +241,19 @@ export class ConsoleHttpServer {
 
   private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
     const url = new URL(req.url ?? "/", "http://localhost");
+    for (const [name, value] of Object.entries(CONSOLE_SECURITY_HEADERS)) {
+      res.setHeader(name, value);
+    }
 
+    // Public by design, so a launcher can wait for the port. It names no
+    // version: the token is the only credential and an unauthenticated caller
+    // learns nothing about the build.
     if (url.pathname === "/health") {
       if (req.method !== "GET") {
         this.sendJson(res, 405, { error: "method not allowed" });
         return;
       }
-      this.sendJson(res, 200, { ok: true, server: "remote-control", version: this.version });
+      this.sendJson(res, 200, { ok: true, server: "remote-control" });
       return;
     }
 

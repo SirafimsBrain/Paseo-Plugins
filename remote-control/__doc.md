@@ -2320,3 +2320,23 @@ interpolated field in both rows; the static table headers stay literal markup.
 
 The SDK `0.21.1 → 0.21.2` diff is `package.json` only; its exact zod peer moved to 4.6.7, so the dev
 pin follows.
+
+## 33. Plugin 1.6.2 — console security headers (2026-12-13)
+
+Every console response now carries `CONSOLE_SECURITY_HEADERS` from `server/http-server.ts`,
+set once at the top of `handleRequest` so pages, redirects, static files and API replies all
+inherit them:
+
+| Header | Value |
+| ------ | ----- |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `no-referrer` |
+
+`style-src` needs `'unsafe-inline'` because `console/index.html` keeps its styles in one
+inline `<style>` block; the script is a separate `./main.js` module, so `script-src 'self'`
+is enough. The policy is the second layer under the 1.6.1 `escapeHtml` fix: even a missed
+interpolation cannot execute inline script.
+
+`GET /health` keeps its public place (a launcher waits for the port) but drops the `version`
+field, so an unauthenticated caller learns nothing about the build.
