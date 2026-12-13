@@ -1959,3 +1959,25 @@ short-circuits the question. `requirements.paseo` rises to `>=0.21.1`, because `
 **23 files / 219 tests** (the rewritten typography suite has 8 tests instead of 10). Not verified
 live: no reload into a 0.21.1 daemon, and the footer was reviewed against the SDK types and the
 styles, not rendered in a running chat.
+
+## 32. Plugin 0.17.1 — the events handler stops resolving (2026-12-13)
+
+Paseo 0.21 states the subscription contract as: a synchronous `undefined` return keeps the
+subscription open, a returned `PluginCleanup` function runs when `signal` aborts, and an `async`
+handler that resolves to `undefined` **closes** the subscription.
+
+`eventsStream` was the third shape — `async (_input, context) => { …; await emit(null); … }` — so on
+0.21 the feed would close after its first snapshot. Everything that follows the feed would go
+quiet: the History and Schedules tabs, the dashboard, the workspace row badge, the agent panel and
+the chat footer item.
+
+The handler is synchronous now:
+
+1. the first snapshot is pushed without awaiting, with its own `.catch` so a failed push is logged
+   instead of becoming an unhandled rejection;
+2. the abort listener stays, which is what keeps the stream open on hosts before 0.21;
+3. it returns the same `stop` function, which is what keeps it open on 0.21 and later.
+
+The SDK `0.21.1 → 0.21.2` diff is `package.json` only (declarations byte-identical, same twenty-three
+`@deprecated` marks), but its exact zod peer moved to 4.6.7, so `devDependencies.zod` follows it —
+otherwise `npm install @getpaseo/plugin@^0.21.2` fails with `ERESOLVE`.

@@ -684,7 +684,7 @@ export default function contribute(server: PluginServerContext) {
   // Pushes the current feed on subscribe and again on every event, so the History
   // and Schedules tabs refresh themselves and the dashboard can show what just
   // happened without a manual reload.
-  server.handle(eventsStream, async (_input, context) => {
+  server.handle(eventsStream, (_input, context) => {
     let closed = false;
     const emit = async (event: CommandEvent | null) => {
       await context.push({
@@ -693,7 +693,15 @@ export default function contribute(server: PluginServerContext) {
         recent: recentCommandEvents(),
       });
     };
-    await emit(null);
+    // The first push is not awaited: an `async` handler that resolves closes the
+    // subscription on Paseo 0.21 (see the `return stop` below).
+    void emit(null).catch((cause: unknown) => {
+      console.warn(
+        `[command-center] event push failed: ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`,
+      );
+    });
     const unsubscribe = subscribeCommandEvents((event) => {
       if (closed) return;
       void emit(event).catch((cause: unknown) => {
@@ -708,8 +716,14 @@ export default function contribute(server: PluginServerContext) {
       closed = true;
       unsubscribe();
     };
-    if (context.signal.aborted) stop();
-    else context.signal.addEventListener("abort", stop, { once: true });
+    if (context.signal.aborted) {
+      stop();
+      return stop;
+    }
+    context.signal.addEventListener("abort", stop, { once: true });
+    // Paseo 0.21 closes a subscription whose `async` handler resolves to
+    // `undefined`, so the cleanup is returned instead of swallowed.
+    return stop;
   });
 
   // Annotated return type: 0.16.0's `handle` is overloaded for RPC and

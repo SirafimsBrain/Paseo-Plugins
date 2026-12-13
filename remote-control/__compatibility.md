@@ -1,8 +1,42 @@
 # Compatibility — remote-control
 
-Current: plugin **1.6.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.1).
-Verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use.
+Current: plugin **1.6.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.2).
+Verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**, no deprecated API in use,
+with two defects fixed.
+
+## Plugin 1.6.1 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (1.6.0 → 1.6.1): one subscription handler fixed, one console XSS fixed, the SDK pin
+and documentation. No RPC name, console route, SSE event, setting key or vault format changed.
+Release checked: [0.21.2](https://github.com/getpaseo/paseo/releases/tag/v0.21.2).
+
+### Defect 1: the activity stream would close on subscribe
+
+Since 0.21 an `async` subscription handler that resolves to `undefined` closes the subscription,
+and a returned `PluginCleanup` function runs on abort. The 0.21.1 pass fixed that shape in
+`bunny-search` and `obsidian-bridge` but missed this plugin: `activityStream` awaited its first
+`context.push`, so the panel, screen and workspace badge would stop receiving live updates after
+the first snapshot. It is now synchronous, pushes the first snapshot without awaiting, keeps the
+abort listener for older hosts, and returns its stop function. The floor stays `>=0.21.1`.
+
+### Defect 2: stored XSS in the console
+
+`sessionRow` and `connectionRow` built table rows with `innerHTML` templates that interpolated
+`name`, `host`, `username`, `target`, `protocol`, `id` and state labels without escaping. A
+connection can arrive through an imported JSON file, so a crafted name could inject markup into the
+console page — stored XSS in the origin that holds the `rc_session` cookie and therefore the console
+API. A local `escapeHtml` helper now escapes every interpolated field.
+
+### The 0.21.2 SDK diff
+
+`dist/*.d.ts` is byte-identical to 0.21.1 and the `@deprecated` set stays at twenty-three marks,
+none referenced here. The exact zod peer moves `4.4.3 → 4.6.7`, so the dev pin follows. The release's
+other plugin notes do not apply.
+
+Verified: typecheck exit 0 (`tsc --noEmit` plus the console config) and `npm test` passes against
+SDK 0.21.2. **Not verified live:** this machine runs daemon 0.20.3, and the console XSS fix was not
+exercised in a browser.
 
 ## Plugin 1.6.0 — the accepted 0.21.1 proposals (2026-12-11)
 

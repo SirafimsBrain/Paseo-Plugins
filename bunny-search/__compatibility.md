@@ -1,8 +1,25 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.2**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible,
+Current: plugin **0.11.3**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.21.2`. Verified against **Paseo 0.21.2 (2026-12-13)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.11.3 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (0.11.2 → 0.11.3): SDK pin and documentation only. Release checked:
+[0.21.2](https://github.com/getpaseo/paseo/releases/tag/v0.21.2).
+
+- **The `@getpaseo/plugin` `0.21.1 → 0.21.2` diff is `package.json` only**: every `dist/*.d.ts` file
+  is byte-identical and the `@deprecated` set stays at twenty-three marks, none referenced here.
+  The 0.21.1 verification below therefore applies unchanged.
+- **Exact zod peer `4.4.3 → 4.6.7`**, so the dev pin moves to `^4.6.7`; the old pin made
+  `npm install @getpaseo/plugin@^0.21.2` fail with `ERESOLVE`.
+- **The `statusStream` handler is already correct:** it returns its cleanup function and does not
+  resolve an `async` handler to `undefined` (fixed in the 0.21.1 pass). The 0.21.2 plugin notes
+  (phone sidebar-view insets, plugin-modal freeze) do not apply: the plugin has a screen, not a
+  sidebar view, and opens no modal over a host sheet.
+- Verified: `npm run bundle` and typecheck exit 0, `npm test` passes. **Not verified live:** this
+  machine runs daemon 0.20.3.
 
 ## Plugin 0.11.2 — the accepted 0.21.1 proposals (2026-12-11)
 

@@ -172,6 +172,9 @@ async function api(path, init) {
   if (ct.includes("application/json")) return res.json();
   return res.text();
 }
+function escapeHtml(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
 var modalRoot = document.getElementById("modal-root");
 function openModal(content) {
   modalRoot.classList.remove("hidden");
@@ -800,7 +803,7 @@ function sessionRow(session) {
   const started = session.startedAt ? new Date(session.startedAt).toLocaleTimeString() : "-";
   const connection = connectionLabel(session.connectionId) ?? "-";
   const stateLabel = sessionStateLabel(session);
-  tr.innerHTML = `<td></td><td class="mono">${session.id}</td><td>${session.name}</td><td>${session.kind}</td><td${session.state === "exited" ? ' class="muted"' : ""}>${stateLabel}</td><td>${connection === "-" ? '<span class="muted">-</span>' : connection}</td><td class="mono">${session.target || "-"}</td><td>${sessionSurface(session)}</td><td>${started}</td>`;
+  tr.innerHTML = `<td></td><td class="mono">${escapeHtml(session.id)}</td><td>${escapeHtml(session.name)}</td><td>${escapeHtml(session.kind)}</td><td${session.state === "exited" ? ' class="muted"' : ""}>${escapeHtml(stateLabel)}</td><td>${connection === "-" ? '<span class="muted">-</span>' : escapeHtml(connection)}</td><td class="mono">${escapeHtml(session.target || "-")}</td><td>${escapeHtml(sessionSurface(session))}</td><td>${escapeHtml(started)}</td>`;
   const checkCell = tr.firstElementChild;
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
@@ -1171,7 +1174,7 @@ function authLabel(c) {
 function connectionRow(c) {
   const tr = document.createElement("tr");
   const auth = authLabel(c);
-  tr.innerHTML = `<td>${c.name}</td><td>${c.protocol}</td><td class="mono">${c.username ? c.username + "@" : ""}${c.host}${c.port ? ":" + c.port : ""}</td><td class="mono${auth === "unknown" ? " muted" : ""}">${auth}</td>`;
+  tr.innerHTML = `<td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.protocol)}</td><td class="mono">${c.username ? `${escapeHtml(c.username)}@` : ""}${escapeHtml(c.host)}${c.port ? `:${escapeHtml(c.port)}` : ""}</td><td class="mono${auth === "unknown" ? " muted" : ""}">${escapeHtml(auth)}</td>`;
   if (typeof c.note === "string" && c.note.length > 0) tr.title = c.note;
   const actions = document.createElement("td");
   if (c.protocol === "ssh") {

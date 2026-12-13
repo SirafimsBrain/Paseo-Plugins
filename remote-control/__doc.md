@@ -2301,3 +2301,22 @@ is the only source of live windows, so a dropped id can never come back.
 `npm run typecheck` exit 0 (plugin and `console/`); `npm test` — **24 files / 247 tests**. Not
 verified live: no 0.21.1 window, no real RDP/VNC viewer, so the button was reviewed against the
 controller type, not pressed in a running sidebar.
+
+## 32. Plugin 1.6.1 — activity stream and console escaping (2026-12-13)
+
+**The activity stream.** Paseo 0.21 closes a subscription whose `async` handler resolves to
+`undefined`, and a returned `PluginCleanup` function runs on abort. `activityStream` awaited its
+first `context.push`, so on 0.21 the panel, screen and workspace badge would stop receiving live
+updates after the first snapshot. The handler is synchronous now: the first snapshot is pushed
+without awaiting (with a `.catch` that logs), the abort listener stays for older hosts, and the
+stop function is returned for 0.21 and later.
+
+**The console.** `sessionRow` and `connectionRow` in `console/src/main.ts` built table rows with
+`innerHTML` templates and interpolated `name`, `host`, `username`, `target`, `protocol`, `id` and
+the state labels without escaping. Connection records can arrive through an imported JSON file, so
+a crafted name would run markup in the console origin — stored XSS in the page that holds the
+`rc_session` cookie and therefore the console API. A local `escapeHtml` helper now escapes every
+interpolated field in both rows; the static table headers stay literal markup.
+
+The SDK `0.21.1 → 0.21.2` diff is `package.json` only; its exact zod peer moved to 4.6.7, so the dev
+pin follows.

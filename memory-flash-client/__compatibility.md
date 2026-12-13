@@ -1,7 +1,20 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)**.
+Current: plugin **0.19.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
+verified against **Paseo 0.21.2 (2026-12-13)** — compatible.
+
+## Plugin 0.19.3 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (0.19.2 → 0.19.3), lock-step with `memory-flash` 0.19.3: SDK pin and documentation
+only. No RPC name, settings key, `connections.json` field or hook payload changed.
+
+- **The SDK diff `0.21.1 → 0.21.2` is `package.json` only**; declarations and the deprecated set
+  (twenty-three marks) are identical. The **exact zod peer moves `4.4.3 → 4.6.7`**, so the dev pin
+  follows.
+- The plugin registers no subscription and no agent tool, so neither the 0.21 subscription contract
+  nor `AgentToolContext.notifications` reaches it.
+- Verified: typecheck exit 0 and `npm test` **12 files / 124 tests** pass. **Not verified live:** this
+  machine runs daemon 0.20.3.
 
 ## Plugin 0.19.2 — code text marker and a redirect-refusing probe (2026-12-12)
 

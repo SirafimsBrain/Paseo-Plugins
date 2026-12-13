@@ -2,6 +2,20 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.4 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (0.32.3 → 0.32.4): SDK pin and documentation only. Release checked:
+[0.21.2](https://github.com/getpaseo/paseo/releases/tag/v0.21.2).
+
+- **The `@getpaseo/plugin` `0.21.1 → 0.21.2` diff is `package.json` only**: every `dist/*.d.ts` file
+  is byte-identical and the `@deprecated` set stays at twenty-three marks, none referenced here.
+- **Exact zod peer `4.4.3 → 4.6.7`.** The dev pin moves to `^4.6.7` in the same install, because
+  `npm install @getpaseo/plugin@^0.21.2` refuses the old 4.4.3 resolution with `ERESOLVE`.
+- **The status stream is already correct** after 0.32.3: a synchronous handler that coalesces and
+  returns its cleanup, so the 0.21 contract is satisfied.
+- Verified: typecheck exit 0 and `npm test` **61 files / 520 tests** pass. **Not verified live:** this
+  machine runs daemon 0.20.3.
+
 ## Plugin 0.32.3 — code text marker and a coalesced status stream (2026-12-12)
 
 Patch release (0.32.2 → 0.32.3). No MCP tool, settings key, settings-schema version, RPC shape or event

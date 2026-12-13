@@ -1,8 +1,8 @@
 # Status — bunny-search
 
-Current: plugin **0.11.2**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**.
+Current: plugin **0.11.3**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.21.2`,
+verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -17,6 +17,7 @@ deprecates (`openPanel`) was never called here — the plugin opens its screen w
 
 ## Release notes
 
+- **0.11.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin follows. The status stream already returns its cleanup from the 0.21.1 pass. Evidence: `npm run bundle` and typecheck exit 0, **15 files / 205 tests** (2 skipped live-search tests). Not verified live: this machine runs daemon 0.20.3.
 - **0.11.2** — the three 0.21.1 proposals, implemented (third digit +1: internal fixes, no new capability). Typography now comes from `theme.fontSize`, so `client/web.ts` and the `localStorage` read are gone and a size change reaches an open surface; `agent.open.before` takes `request.capabilities.mcpServers` instead of a per-open `agents.ref(id).refresh()`; the status-stream handler returns its cleanup, which 0.21.1 needs — an async handler that resolves to `undefined` closes the subscription. `requirements.paseo` rises to `>=0.21.1` for `request.capabilities`. UI text now inherits the host's own interface font, and monospace plugin text uses its own `"monospace"` stack. Evidence: typecheck exit 0, **15 files / 205 tests** (2 live-search tests skipped).
 - **0.11.1** — Paseo **0.21.1** compatibility pass (third digit +1: no new capability; one security fix, one test fix, pins). The 0.20.0 → 0.21.1 declarations are additive for every symbol this plugin uses and add **no new `@deprecated` mark**: a sidebar-view controller, `addChatFooterItem`, `ProjectIcon`, `PluginTheme.fontSize`, a `waiting` workspace indicator, notifications from agent tools and a `suppressed` notification result are opt-in and unused. Two fields now arrive on objects the plugin already handles — `PluginSessionOpenRequest.capabilities` (echoed back unchanged, which the 0.21.1 host accepts) and the required `AgentToolContext.notifications` (supplied by the test fake). Security: the mirrored `settings.json` that carries the provider API key is written and re-moded `0600`. Evidence: bundle exit 0, typecheck exit 0, **16 files / 205 tests**.
 - **0.11.0** — the 0.20.0 recommendations this plugin could use (second digit +1: new functionality; the app floor stays `>=0.20.0`). **An action and its keybinding:** *Search the web for this agent's task* is now `client.addAction` (context `agent`) with `Mod+Shift+B`, rebindable in Settings → Shortcuts and listed on its Command Center row. The Command Center item and the action call one function, so the beside-open with its screen fallback cannot drift apart. **`minWidth: 380`** on the agent panel keeps a result column readable in the Explorer. **The Claude Code requirement is stated as a capability, not a version:** the plugin checks no Claude Code version and depends on no particular release — the host refuses an MCP-carrying Claude agent whose CLI predates its stdin MCP transport, and that gate is Paseo's, so a number in this repository would only go stale. Evidence: `npm run bundle` exit 0 (`SERVER_VERSION = "0.11.0"`), typecheck exit 0, **16 files / 205 tests** pass. Not verified live: the daemon was not reloaded, so the keybinding and the panel width were reviewed against the SDK types and the styles, not pressed on screen.

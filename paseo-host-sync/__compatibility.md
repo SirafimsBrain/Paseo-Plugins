@@ -4,6 +4,7 @@
 
 | Paseo | Date | SDK | Result |
 | ----- | ---- | --- | ------ |
+| 0.21.2 | 2026-12-13 | `@getpaseo/plugin ^0.21.2` | Compatible — pin-only release (0.6.3): typecheck and 36 tests pass; SDK diff is `package.json` only (zod peer 4.6.7) |
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — per-host tabs (0.2.0): typecheck and 17 tests pass |

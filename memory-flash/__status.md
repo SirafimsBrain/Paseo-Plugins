@@ -1,7 +1,7 @@
 # Status — memory-flash
 
-Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**.
+Current: plugin **0.19.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
+verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -14,6 +14,7 @@ Compatible.
 
 ## Release notes
 
+- **0.19.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation), lock-step with `memory-flash-client` 0.19.3. The SDK diff `0.21.1 → 0.21.2` is `package.json` only; the exact zod peer moves to 4.6.7, so the dev pin follows. The `memoryChanges` handler is synchronous and still keeps its subscription open. Evidence: typecheck exit 0, **26 files / 293 tests** pass. Not verified live: this machine runs daemon 0.20.3.
 - **0.19.2** — **Code text marker and release lock fix**, lock-step with memory-flash-client 0.19.2 (third digit +1). A memory body, its snippet, a revealed URL and a key id are marked with the host's `data-pmono` flag through `client/mono-text.ts` (`dataSet` on web only), so Paseo's interface-font rule stops painting them; the always-empty `monoFontFamily` plumbing is gone from `shared/host-fonts.ts` and `client/use-host-typography.ts`. Paseo 0.21.1 gives plugins no code font, so those spans keep the host's default font. `package-lock.json` is regenerated with npm 10: the lock npm 12 wrote left out nested `@esbuild/*` platform entries, which made the obsidian-bridge release workflow abort at `npm ci` on the runner's npm 10. Evidence: typecheck exit 0, tests **26 files / 293 tests**.
 - **0.19.1** — **Paseo 0.21.1 compatibility pass**, lock-step with memory-flash-client 0.19.1 (third digit +1: internal changes, no new capability). Three things moved. (1) `agent.open.before` reads `request.capabilities.mcpServers` instead of calling `agents.ref(id).refresh()`, so one daemon round trip per open is gone; `server/capability-cache.ts` and its three cases in `tests/agent-labels.test.ts` were deleted with it. (2) Typography comes from `theme.fontSize`: `shared/host-fonts.ts` builds it with `typographyFromHostSizes`, `useHostTypography(theme)` memoizes it, and `client/web.ts` is deleted — no `client/` module reads `localStorage` any more, and a size change reaches an open screen. UI text inherits the host's interface font; the theme carries no code font, so monospace spans inherit the interface font too. (3) The test fake gained the required `AgentToolContext.notifications`. `requirements.paseo` rises `>=0.17.0` → `>=0.21.1` and the dev pin moves to `^0.21.1`. Evidence: typecheck exit 0, **26 files / 293 tests**, bundle exit 0. Not verified live: no reload, so the typography was not seen on screen.
 - **0.19.0** — Version-only lock-step release with memory-flash-client 0.19.0, which turned its memory screen into a workspace panel. No host-side change: no RPC name, MCP tool name, settings key or database schema moved, and `requirements.paseo` stays `>=0.17.0` (the panel API the client now needs is a client-side surface and does not exist on this side of the plugin at all). `dist/mcp-server.js` is rebuilt only because it embeds `PLUGIN_VERSION`, which is now 0.19.0. Evidence: typecheck exit 0, **26 files / 296 tests**, bundle exit 0.

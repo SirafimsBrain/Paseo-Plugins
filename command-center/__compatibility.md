@@ -1,8 +1,38 @@
 # Compatibility — command-center
 
-Current: plugin **0.17.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
-`@getpaseo/client ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, no API
-migration and **no deprecated API in use**.
+Current: plugin **0.17.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
+`@getpaseo/client ^0.21.2`. Verified against **Paseo 0.21.2 (2026-12-13)** — compatible,
+**no deprecated API in use**, with one defect fixed.
+
+## Plugin 0.17.1 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (0.17.0 → 0.17.1): one subscription handler fixed, the SDK pin and documentation. No
+RPC name, settings key, store field or scheduler contract changed. Release checked:
+[0.21.2](https://github.com/getpaseo/paseo/releases/tag/v0.21.2).
+
+### The defect: a live feed that would close on subscribe
+
+Since 0.21 the subscription contract reads: *an `async` handler that resolves to `undefined` closes
+the subscription; a synchronous `undefined` return keeps it open; a returned `PluginCleanup` function
+runs when `signal` aborts.* The 0.21.1 pass fixed that shape in `bunny-search` and `obsidian-bridge`
+but missed this plugin: the `eventsStream` handler in `index.server.ts` was still `async` and awaited
+its first push, so on 0.21.2 the feed would close after the first snapshot — the History and
+Schedules tabs, the dashboard, the workspace badge and the agent panel would stop refreshing.
+
+The handler is now synchronous: it pushes the first snapshot without awaiting, keeps the abort
+listener for older hosts, and returns its stop function. The floor stays `>=0.21.1`.
+
+### The 0.21.2 SDK diff
+
+`@getpaseo/plugin` `0.21.1 → 0.21.2` changes `package.json` only: every `dist/*.d.ts` file is
+byte-identical and the `@deprecated` set stays at twenty-three marks, none referenced here. The
+one change that reaches an install is the exact **zod peer 4.4.3 → 4.6.7**, so the dev pin moves to
+`^4.6.7`. The release's other plugin notes (phone sidebar-view insets, the plugin-modal freeze, the
+new Archived Command Center tab) do not apply: the plugin registers no sidebar view and opens its own
+modals.
+
+Verified: typecheck exit 0 (both `@getpaseo/plugin` and `@getpaseo/client` at 0.21.2) and `npm test`
+passes. **Not verified live:** this machine runs daemon 0.20.3.
 
 ## Plugin 0.17.0 — the accepted 0.21.1 proposals (2026-12-11)
 

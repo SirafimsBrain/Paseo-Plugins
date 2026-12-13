@@ -301,10 +301,20 @@ export default function contribute(server: PluginServerContext): () => void {
   // --- Live activity (Paseo 0.16.0 subscriptions, stage 1.1.0) -------------
   // Pushes the current snapshot on subscribe and again on every change, so the
   // panel, the screen and the workspace badge stop polling `state`.
-  server.handle(activityStream, async (_input, context) => {
+  server.handle(activityStream, (_input, context) => {
     let closed = false;
     const initial = activitySnapshot("snapshot");
-    if (initial) await context.push(initial);
+    // The first snapshot is not awaited: an `async` handler that resolves closes
+    // the subscription on Paseo 0.21 (see the `return stop` below).
+    if (initial) {
+      void context.push(initial).catch((cause: unknown) => {
+        console.warn(
+          `[remote-control] activity push failed: ${
+            cause instanceof Error ? cause.message : String(cause)
+          }`,
+        );
+      });
+    }
     const unsubscribe = subscribeActivity((snapshot) => {
       if (closed) return;
       void context.push(snapshot).catch((cause: unknown) => {
@@ -319,8 +329,14 @@ export default function contribute(server: PluginServerContext): () => void {
       closed = true;
       unsubscribe();
     };
-    if (context.signal.aborted) stop();
-    else context.signal.addEventListener("abort", stop, { once: true });
+    if (context.signal.aborted) {
+      stop();
+      return stop;
+    }
+    context.signal.addEventListener("abort", stop, { once: true });
+    // Paseo 0.21 closes a subscription whose `async` handler resolves to
+    // `undefined`, so the cleanup is returned instead of swallowed.
+    return stop;
   });
 
   // Per-workspace counts for the sidebar row badge (stage 1.1.0): the ssh

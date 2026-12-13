@@ -1,8 +1,27 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.2**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`.
-Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, **no deprecated API in use**
+Current: plugin **0.10.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.2`.
+Verified against **Paseo 0.21.2 (2026-12-13)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.10.3 — Paseo 0.21.2 pass (2026-12-13)
+
+Patch release (0.10.2 → 0.10.3): SDK pin and documentation. **No source file changed** — no RPC
+name, settings key, SQLite shape or lifecycle hook moved. Release checked:
+[0.21.2](https://github.com/getpaseo/paseo/releases/tag/v0.21.2).
+
+- **The `@getpaseo/plugin` `0.21.1 → 0.21.2` diff is `package.json` only.** Every `dist/*.d.ts` file
+  is byte-identical, so the 0.21.1 verification below applies unchanged, and the `@deprecated` set
+  stays at twenty-three marks with none referenced here.
+- **The one change that can break an install:** the SDK pins its exact zod peer at **4.6.7**
+  (was 4.4.3), so the dev pin moves to `^4.6.7`; without it `npm install @getpaseo/plugin@^0.21.2`
+  fails with `ERESOLVE`.
+- **Nothing else in 0.21.2 reaches this plugin:** the release's plugin notes are the zod peer, the
+  phone sidebar-view inset fix and the plugin-modal freeze fix; the new Archived Command Center
+  tab is host UI. The plugin registers no sidebar view, opens no modal while a sheet is up, and
+  registers no subscription.
+- Verified: `npm run typecheck` exit 0 and `npm test` **18 files / 135 tests** pass against SDK
+  0.21.2. **Not verified live:** this machine runs daemon 0.20.3, so no 0.21.2 window was opened.
 
 ## Plugin 0.10.2 — typography from `theme.fontSize` (2026-12-11)
 
