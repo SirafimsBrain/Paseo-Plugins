@@ -1,7 +1,25 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.19.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
+Current: plugin **0.20.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
 verified against **Paseo 0.21.2 (2026-12-13)** — compatible.
+
+## Plugin 0.20.3 — note compaction (2026-12-14)
+
+Feature release (0.19.3 → 0.20.3). No Paseo API is involved: the change is a SQLite schema
+migration, three MCP tools, one search field and one skill section, so `requirements.paseo` stays
+`>=0.21.1` and the SDK pin is unchanged.
+
+- **Schema v4** — `ALTER TABLE memories ADD COLUMN superseded_by INTEGER` plus an index. A fresh
+  database creates the column with the table; a v3 database is altered only when `PRAGMA
+  table_info(memories)` does not already list it, so a re-run cannot fail.
+- **Compatibility of the MCP surface is additive.** `memory_search` gains `liveMatches`,
+  `supersededMatches`, `compactionCandidate` and `hint`; `memory_get` gains `requestedId`,
+  `supersededChain` and `note` **only** when it resolved a compacted id. Existing clients that read
+  `matches`/`results` and the memory fields keep working unchanged.
+- **`memory-flash-client` stays at 0.19.3.** The two plugins normally ship one number; this release
+  is the documented exception because no RPC name, output shape, settings key or screen changed.
+- Verified: `npm run typecheck` exit 0, `npm test` **27 files / 308 tests**. **Not verified live:** no
+  daemon reload on this host (daemon 0.20.3), so the tools have not been exercised by a real agent.
 
 ## Plugin 0.19.3 — Paseo 0.21.2 pass (2026-12-13)
 

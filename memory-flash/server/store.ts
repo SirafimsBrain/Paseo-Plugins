@@ -4,9 +4,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync, type StatementSync, type DatabaseSyncOptions } from "node:sqlite";
 import {
+  COMPACTED_TAG,
   memoryInputSchema,
   memoryUpdateSchema,
   type Memory,
+  type MemoryCluster,
   type MemoryInput,
   type MemoryKind,
   type MemoryRevision,
@@ -50,6 +52,33 @@ export function paseoHome(): string {
 
 export function memoryDbPath(): string {
   return path.join(paseoHome(), "plugins", "memory-flash", "memory.db");
+}
+
+export interface CompactRequest {
+  /** Live memories the consolidated note replaces (at least two). */
+  sourceIds: number[];
+  kind: MemoryKind;
+  title: string;
+  content: string;
+  tags: string[];
+  project: string | null;
+  agentId: string | null;
+}
+
+export interface CompactResult {
+  /** Id of the consolidated note. */
+  id: number;
+  /** Sources that are now superseded by `id`. */
+  superseded: number[];
+  /** Sources that were already compacted elsewhere and were left alone. */
+  skipped: number[];
+}
+
+export interface UncompactResult {
+  /** Source rows whose pointers were cleared. */
+  restored: number;
+  /** Whether the consolidated note was found and deleted. */
+  deleted: boolean;
 }
 
 export interface StoreOptions {
@@ -171,6 +200,9 @@ export class MemoryStore {
   private stmtFtsDelete!: StatementSync;
   private stmtTagsDelete!: StatementSync;
   private stmtUpdate!: StatementSync;
+  private stmtSetSuperseded!: StatementSync;
+  private stmtClearSuperseded!: StatementSync;
+  private stmtChildren!: StatementSync;
   private stmtApiKeyInsert!: StatementSync;
   private stmtApiKeyByHash!: StatementSync;
   private stmtApiKeyById!: StatementSync;
@@ -183,6 +215,9 @@ export class MemoryStore {
   private stmtChangesTrim!: StatementSync;
   /** Writes since the last change-log trim (see {@link notifyChange}). */
   private changeWrites = 0;
+
+  /** Longest supersede chain followed by {@link resolveSuperseded}. */
+  static readonly SUPERSEDE_DEPTH = 5;
 
   constructor(options: StoreOptions = {}) {
     this.dbPath = options.dbPath ?? memoryDbPath();
@@ -217,7 +252,8 @@ export class MemoryStore {
         agent_id    TEXT,
         created_at  TEXT NOT NULL,
         updated_at  TEXT NOT NULL,
-        revision    INTEGER NOT NULL DEFAULT 1
+        revision    INTEGER NOT NULL DEFAULT 1,
+        superseded_by INTEGER
       );
       CREATE INDEX IF NOT EXISTS idx_memories_kind ON memories(kind);
       CREATE INDEX IF NOT EXISTS idx_memories_project ON memories(project);
@@ -295,7 +331,7 @@ export class MemoryStore {
     const schemaVersion = versionRow ? Number.parseInt(versionRow.value, 10) : 0;
     if (schemaVersion < 1) {
       // Fresh database: start at the current version (nothing to backfill).
-      this.db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', '3')").run();
+      this.db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', '4')").run();
     } else if (schemaVersion < 2) {
       // 0.3.2: the project name became part of the tag index, so searching
       // by the project tag finds memories that only set the `project`
@@ -311,6 +347,21 @@ export class MemoryStore {
       // 0.5.0: remote-access API keys. The table itself is created above
       // (IF NOT EXISTS), so only the version marker moves here.
       this.db.prepare("UPDATE meta SET value = '3' WHERE key = 'schema_version'").run();
+    }
+    if (schemaVersion >= 1 && schemaVersion < 4) {
+      // 0.20.3: note compaction. `superseded_by` is the id of the consolidated
+      // note that replaced a row; NULL means live. One nullable column, no new
+      // table — the source row keeps its content, so the change is reversible.
+      // A v3 database has the column created above only if the table was
+      // missing, so add it when it is not there yet.
+      const columns = this.db.prepare("PRAGMA table_info(memories)").all() as Array<{ name: string }>;
+      if (!columns.some((column) => column.name === "superseded_by")) {
+        this.db.exec("ALTER TABLE memories ADD COLUMN superseded_by INTEGER;");
+      }
+      this.db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_memories_superseded ON memories(superseded_by);",
+      );
+      this.db.prepare("UPDATE meta SET value = '4' WHERE key = 'schema_version'").run();
     }
   }
 
@@ -350,6 +401,9 @@ export class MemoryStore {
       `UPDATE memories SET kind = ?, title = ?, content = ?, project = ?, agent_id = ?, updated_at = ?, revision = revision + 1
        WHERE id = ?`,
     );
+    this.stmtSetSuperseded = this.db.prepare("UPDATE memories SET superseded_by = ? WHERE id = ?");
+    this.stmtClearSuperseded = this.db.prepare("UPDATE memories SET superseded_by = NULL WHERE superseded_by = ?");
+    this.stmtChildren = this.db.prepare("SELECT id FROM memories WHERE superseded_by = ? ORDER BY id");
     this.stmtApiKeyInsert = this.db.prepare(
       `INSERT INTO api_keys (id, label, key_hash, prefix, created_at, expires_at, revoked_at, last_used_at, scopes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -389,6 +443,10 @@ export class MemoryStore {
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
       revision: Number(row.revision),
+      supersededBy:
+        row.superseded_by === null || row.superseded_by === undefined
+          ? null
+          : Number(row.superseded_by),
     };
   }
 
@@ -534,6 +592,9 @@ export class MemoryStore {
       const now = new Date().toISOString();
       // Keep a tombstone revision before removing the row.
       this.transaction(() => {
+        // If this row was a consolidated note, its sources must come back into
+        // search: a pointer to a missing id would hide them for ever.
+        this.stmtClearSuperseded.run(id);
         this.recordHistoryWith(
           id,
           Number(existing.revision),
@@ -614,6 +675,25 @@ export class MemoryStore {
 
   getById(id: number): Memory | null {
     return this.memoryWithTags(this.stmtById.get(id) as Record<string, unknown> | undefined);
+  }
+
+  /** Follows a supersede chain to the live memory (0.20.3). */
+  resolveSuperseded(id: number): { memory: Memory; requestedId: number; chain: number[] } | null {
+    const chain: number[] = [];
+    let current = id;
+    for (let depth = 0; depth <= MemoryStore.SUPERSEDE_DEPTH; depth += 1) {
+      if (chain.includes(current)) {
+        throw new Error(
+          `Supersede cycle at memory ${current}. Run memory_uncompact on the note in the cycle to break it.`,
+        );
+      }
+      const memory = this.getById(current);
+      if (!memory) return null;
+      chain.push(current);
+      if (memory.supersededBy === null) return { memory, requestedId: id, chain };
+      current = memory.supersededBy;
+    }
+    throw new Error(`Supersede chain from memory ${id} is longer than ${MemoryStore.SUPERSEDE_DEPTH}.`);
   }
 
   /** History (audit trail) of one memory, newest first. */
@@ -738,46 +818,14 @@ export class MemoryStore {
    */
   search(options: SearchOptions): SearchResult[] {
     const limit = Math.max(1, Math.min(100, options.limit));
-    const parsed = parseQuery(options.query);
-    const kinds = mergeUnique(options.kinds, parsed.filters.kinds);
-    const tags = mergeUnique(options.tags, parsed.filters.tags);
-    const project = options.project ?? parsed.filters.project;
-    const agentId = options.agentId ?? parsed.filters.agentId;
-
-    const where: string[] = [];
-    const params: Array<string | number> = [];
-
+    const { parsed, where, params } = this.searchFilters(options);
     const ftsMatch = parsed.match;
     const useFts = ftsMatch !== null;
 
-    // Structured filters are shared by every view, so build them once.
-    if (kinds.length > 0) {
-      where.push(`m.kind IN (${kinds.map(() => "?").join(",")})`);
-      params.push(...kinds);
-    }
-    if (project) {
-      where.push("m.project = ?");
-      params.push(project);
-    }
-    if (agentId) {
-      where.push("m.agent_id = ?");
-      params.push(agentId);
-    }
-    if (tags.length > 0) {
-      const normalized = normalizeTags(tags);
-      const placeholders = normalized.map(() => "?").join(",");
-      if (options.tagMode === "all") {
-        where.push(
-          `(SELECT COUNT(DISTINCT tag) FROM memory_tags t WHERE t.memory_id = m.id AND t.tag IN (${placeholders})) = ?`,
-        );
-        params.push(...normalized, normalized.length);
-      } else {
-        where.push(
-          `EXISTS (SELECT 1 FROM memory_tags t WHERE t.memory_id = m.id AND t.tag IN (${placeholders}))`,
-        );
-        params.push(...normalized);
-      }
-    }
+    // Compaction (0.20.3): a row folded into a consolidated note must not
+    // compete with the note that replaced it. This is the whole point of the
+    // feature — without it a compaction adds rows to the page it just cleared.
+    if (options.includeSuperseded !== true) where.push("m.superseded_by IS NULL");
 
     const whereSql = where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "";
     const filtersSql = where.length > 0 ? ` AND ${where.join(" AND ")}` : "";
@@ -874,6 +922,97 @@ export class MemoryStore {
       });
     }
     return results;
+  }
+
+  /**
+   * Structured filters shared by {@link search} and {@link countMatches}.
+   *
+   * Both must see exactly the same WHERE clauses, otherwise the `memory_search`
+   * compaction hint would count a different set than the page it describes.
+   */
+  private searchFilters(options: SearchOptions): {
+    parsed: ParsedQuery;
+    where: string[];
+    params: Array<string | number>;
+  } {
+    const parsed = parseQuery(options.query);
+    const kinds = mergeUnique(options.kinds, parsed.filters.kinds);
+    const tags = mergeUnique(options.tags, parsed.filters.tags);
+    const project = options.project ?? parsed.filters.project;
+    const agentId = options.agentId ?? parsed.filters.agentId;
+
+    const where: string[] = [];
+    const params: Array<string | number> = [];
+
+    // Structured filters are shared by every view, so build them once.
+    if (kinds.length > 0) {
+      where.push(`m.kind IN (${kinds.map(() => "?").join(",")})`);
+      params.push(...kinds);
+    }
+    if (project) {
+      where.push("m.project = ?");
+      params.push(project);
+    }
+    if (agentId) {
+      where.push("m.agent_id = ?");
+      params.push(agentId);
+    }
+    if (tags.length > 0) {
+      const normalized = normalizeTags(tags);
+      const placeholders = normalized.map(() => "?").join(",");
+      if (options.tagMode === "all") {
+        where.push(
+          `(SELECT COUNT(DISTINCT tag) FROM memory_tags t WHERE t.memory_id = m.id AND t.tag IN (${placeholders})) = ?`,
+        );
+        params.push(...normalized, normalized.length);
+      } else {
+        where.push(
+          `EXISTS (SELECT 1 FROM memory_tags t WHERE t.memory_id = m.id AND t.tag IN (${placeholders}))`,
+        );
+        params.push(...normalized);
+      }
+    }
+    return { parsed, where, params };
+  }
+
+  /**
+   * Number of memories that answer these options, ignoring `limit` (0.20.3).
+   *
+   * This is the signal behind the agent-initiated compaction rule: a search
+   * that matches eight or more live rows on one topic means the answer is
+   * spread over many notes, which is exactly the case one consolidated note
+   * would serve better.
+   */
+  countMatches(options: SearchOptions): { live: number; superseded: number } {
+    const { parsed, where, params } = this.searchFilters(options);
+    const freeText = parsed.freeText.trim();
+    const freeWhere: string[] = [];
+    const freeParams: Array<string | number> = [];
+    if (parsed.match === null && freeText.length > 0) {
+      const like = `%${freeText}%`;
+      freeWhere.push("(m.title LIKE ? OR m.content LIKE ?)");
+      freeParams.push(like, like);
+    }
+    const structural = [...freeWhere, ...where];
+    const structuralParams = [...freeParams, ...params];
+    const from =
+      parsed.match === null
+        ? "FROM memories m"
+        : "FROM memories m JOIN memories_fts ON memories_fts.rowid = m.id";
+    const matchClause = parsed.match === null ? [] : ["memories_fts MATCH ?"];
+    const matchParams: Array<string | number> = parsed.match === null ? [] : [parsed.match];
+
+    const count = (visibility: string): number => {
+      const clauses = [...matchClause, ...structural, visibility];
+      const sql = `SELECT COUNT(*) AS c ${from} WHERE ${clauses.join(" AND ")}`;
+      const row = this.db.prepare(sql).get(...matchParams, ...structuralParams) as { c: number };
+      return Number(row.c);
+    };
+
+    return {
+      live: count("m.superseded_by IS NULL"),
+      superseded: count("m.superseded_by IS NOT NULL"),
+    };
   }
 
   /** Highlighted FTS5 snippet for a matched row. */
@@ -1008,6 +1147,167 @@ export class MemoryStore {
       .all(...params) as Array<{ id: number }>;
     for (const { id } of ids) this.delete(id, "purge");
     return ids.length;
+  }
+
+  // -------------------------------------------------------------------------
+  // Note compaction (0.20.3)
+  //
+  // One consolidated note replaces a topic without deleting anything: the
+  // source rows keep their content and get `superseded_by = <new id>`. Search
+  // hides them, `getById`/`resolveSuperseded` still reaches them and follows the
+  // pointer, and `uncompact` undoes the whole thing because the links are data.
+  // The design and its measurements live in COMPACTION-PLAN.md.
+  // -------------------------------------------------------------------------
+
+  /**
+   * Inserts one consolidated note and points every live source row at it, in
+   * one `BEGIN IMMEDIATE` transaction. Sources are never modified otherwise, so
+   * history keeps the evidence and the undo path stays cheap.
+   */
+  compact(input: CompactRequest, changedBy: string | null = null): CompactResult {
+    return this.withWriteRetry(() => {
+      const parsed = memoryInputSchema.safeParse({
+        kind: input.kind,
+        title: input.title,
+        content: input.content,
+        tags: [...input.tags, COMPACTED_TAG],
+        project: input.project,
+        agentId: input.agentId,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          `Invalid consolidated note: ${parsed.error.issues.map((issue) => issue.message).join("; ")}`,
+        );
+      }
+      const value = parsed.data;
+      const author = changedBy ?? value.agentId ?? null;
+      const now = new Date().toISOString();
+      const sourceIds = [...new Set(input.sourceIds)];
+
+      return this.transaction(() => {
+        const sources: number[] = [];
+        const skipped: number[] = [];
+        for (const sourceId of sourceIds) {
+          const row = this.stmtById.get(sourceId) as Record<string, unknown> | undefined;
+          if (!row) throw new Error(`Memory ${sourceId} not found; compaction cancelled.`);
+          if (row.superseded_by !== null && row.superseded_by !== undefined) {
+            skipped.push(sourceId);
+            continue;
+          }
+          sources.push(sourceId);
+        }
+        if (sources.length < 2) {
+          throw new Error(
+            `Compaction needs at least two live source memories; ${sources.length} live, ${skipped.length} already compacted.`,
+          );
+        }
+
+        const inserted = this.stmtInsert.run(
+          value.kind,
+          value.title,
+          value.content,
+          value.project,
+          value.agentId,
+          now,
+          now,
+        );
+        const summaryId = Number(inserted.lastInsertRowid);
+        for (const tag of effectiveTags(value.tags, value.project)) {
+          this.stmtAddTag.run(summaryId, tag);
+        }
+        this.recordHistory(summaryId, 1, "create", author, now);
+
+        for (const sourceId of sources) {
+          this.stmtSetSuperseded.run(summaryId, sourceId);
+          // The source content is untouched, so its revision count is too; the
+          // pointer change is announced but not written as a fake revision.
+          this.notifyChange("update", sourceId, now);
+        }
+        this.notifyChange("create", summaryId, now);
+        return { id: summaryId, superseded: sources, skipped };
+      });
+    });
+  }
+
+  /**
+   * Undoes a compaction: clears the pointers of the rows the note owns and
+   * deletes the note itself. Returns `deleted: false` when the id is unknown or
+   * is not a consolidated note, so a mistaken undo cannot remove an ordinary
+   * memory.
+   */
+  uncompact(id: number, changedBy: string | null = null): UncompactResult {
+    return this.withWriteRetry(() =>
+      this.transaction(() => {
+        const row = this.stmtById.get(id) as Record<string, unknown> | undefined;
+        if (!row) return { restored: 0, deleted: false };
+        const children = this.stmtChildren.all(id) as Array<{ id: number }>;
+        if (children.length === 0) return { restored: 0, deleted: false };
+        const now = new Date().toISOString();
+        this.stmtClearSuperseded.run(id);
+        for (const child of children) {
+          this.notifyChange("update", Number(child.id), now);
+        }
+        // Same tombstone-and-delete steps as delete(), inline because delete()
+        // opens its own transaction and SQLite does not nest BEGIN.
+        this.recordHistoryWith(
+          id,
+          Number(row.revision),
+          "delete",
+          changedBy,
+          now,
+          String(row.title),
+          String(row.content),
+          String(row.kind),
+          this.tagsFor(id),
+        );
+        this.stmtDelete.run(id);
+        this.stmtTagsDelete.run(id);
+        this.notifyChange("delete", id, now);
+        return { restored: children.length, deleted: true };
+      }),
+    );
+  }
+
+  /**
+   * Topics large enough to be worth compacting, measured by tag (0.20.3).
+   * Read-only: it changes nothing, so an agent can look before it writes.
+   */
+  clusters(options: { project: string | null; minSize: number; limit: number }): MemoryCluster[] {
+    const liveCase = "CASE WHEN m.superseded_by IS NULL THEN";
+    const rows = this.db
+      .prepare(
+        `SELECT t.tag AS tag,
+                SUM(${liveCase} 1 ELSE 0 END) AS live,
+                SUM(${liveCase} 0 ELSE 1 END) AS superseded,
+                SUM(${liveCase} length(m.content) ELSE 0 END) AS chars,
+                MAX(${liveCase} m.updated_at END) AS newest,
+                SUM(${liveCase} CASE WHEN EXISTS (
+                      SELECT 1 FROM memories c WHERE c.superseded_by = m.id
+                    ) THEN 1 ELSE 0 END END) AS summaries
+         FROM memory_tags t JOIN memories m ON m.id = t.memory_id
+         WHERE (? IS NULL OR m.project = ?)
+         GROUP BY t.tag
+         HAVING SUM(${liveCase} 1 ELSE 0 END) >= ?
+         ORDER BY live DESC, chars DESC
+         LIMIT ?`,
+      )
+      .all(options.project, options.project, options.minSize, options.limit) as Array<{
+      tag: string;
+      live: number;
+      superseded: number;
+      chars: number;
+      newest: string | null;
+      summaries: number;
+    }>;
+    return rows.map((row) => ({
+      tag: String(row.tag),
+      liveCount: Number(row.live),
+      supersededCount: Number(row.superseded),
+      contentChars: Number(row.chars),
+      estTokens: Math.round(Number(row.chars) / 4),
+      newestAt: row.newest === null ? null : String(row.newest),
+      summaries: Number(row.summaries),
+    }));
   }
 
   // -------------------------------------------------------------------------

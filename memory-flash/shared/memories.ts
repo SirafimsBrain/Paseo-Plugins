@@ -46,6 +46,14 @@ export const memorySchema = z.object({
   updatedAt: z.string(),
   /** Bumped on every content edit; 1 on creation. */
   revision: z.number().int().positive(),
+  /**
+   * Id of the consolidated note that replaced this row (0.20.3).
+   *
+   * `null` means live: the row competes in search. A non-null id means the row
+   * was compacted into another note; `memory_search` hides it and `memory_get`
+   * follows the pointer, so an id quoted in a document still resolves.
+   */
+  supersededBy: z.number().int().positive().nullable().default(null),
 });
 
 export type Memory = z.infer<typeof memorySchema>;
@@ -103,6 +111,12 @@ export const searchOptionsSchema = z.object({
   project: z.string().nullable().default(null),
   agentId: z.string().nullable().default(null),
   limit: z.number().int().min(1).max(100).default(20),
+  /**
+   * Include notes that were compacted into another note (0.20.3). Off by
+   * default: a compaction is only useful when the superseded rows stop
+   * competing with the consolidated note it wrote.
+   */
+  includeSuperseded: z.boolean().optional(),
 });
 
 export type SearchOptions = z.infer<typeof searchOptionsSchema>;
@@ -132,6 +146,64 @@ export const mcpSearchInputSchema = z.object({
 });
 
 export type McpSearchInput = z.infer<typeof mcpSearchInputSchema>;
+
+// ---------------------------------------------------------------------------
+// Note compaction (0.20.3). The agent reads a topic, writes one consolidated
+// note and points the source rows at it; nothing is deleted, so every id keeps
+// resolving and the change is reversible with memory_uncompact.
+// ---------------------------------------------------------------------------
+
+export const COMPACTED_TAG = "compacted";
+
+/** Minimum live rows a topic needs before compaction is worth its cost. */
+export const COMPACTION_RESULT_THRESHOLD = 8;
+
+export const mcpCompactInputSchema = z.object({
+  /** Live memories that the consolidated note replaces (minimum two). */
+  sourceIds: z.array(z.number().int().positive()).min(2).max(60),
+  /** Kind of the consolidated note. */
+  kind: memoryKindSchema.default("note"),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1),
+  tags: z.array(z.string()).max(24).default([]),
+  project: z.string().trim().max(120).nullable().default(null),
+  agentId: z.string().trim().max(120).nullable().default(null),
+});
+
+export type McpCompactInput = z.infer<typeof mcpCompactInputSchema>;
+
+export const mcpUncompactInputSchema = z.object({
+  /** Id of the consolidated note to undo. */
+  id: z.number().int().positive(),
+});
+
+export type McpUncompactInput = z.infer<typeof mcpUncompactInputSchema>;
+
+export const mcpClustersInputSchema = z.object({
+  project: z.string().nullable().default(null),
+  /** Smallest number of live memories a tag must carry to be listed. */
+  minSize: z.number().int().min(2).max(100).default(5),
+  limit: z.number().int().min(1).max(100).default(20),
+});
+
+export type McpClustersInput = z.infer<typeof mcpClustersInputSchema>;
+
+/** One tag-sized topic as reported by `memory_clusters`. */
+export interface MemoryCluster {
+  tag: string;
+  /** Live (searchable) memories carrying the tag. */
+  liveCount: number;
+  /** Memories already compacted into a consolidated note. */
+  supersededCount: number;
+  /** Content characters of the live memories; the cost of reading them all. */
+  contentChars: number;
+  /** `contentChars / 4` — the estimate the plugin uses elsewhere. */
+  estTokens: number;
+  /** Newest update among the live memories. */
+  newestAt: string | null;
+  /** Consolidated notes already carrying the tag. */
+  summaries: number;
+}
 
 // ---------------------------------------------------------------------------
 // Plugin RPC surface (Paseo UI ↔ plugin server).

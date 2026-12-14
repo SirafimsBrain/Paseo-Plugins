@@ -94,6 +94,8 @@ const READ_ONLY_TOOLS = new Set([
   "memory_stats",
   // Measures search quality over control queries; writes nothing.
   "memory_diagnose",
+  // Lists compaction candidates; writes nothing.
+  "memory_clusters",
 ]);
 
 /** Reject bodies larger than this (bytes). */

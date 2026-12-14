@@ -1,11 +1,18 @@
 import {
+  COMPACTION_RESULT_THRESHOLD,
+  mcpClustersInputSchema,
+  mcpCompactInputSchema,
   mcpSaveInputSchema,
   mcpSearchInputSchema,
+  mcpUncompactInputSchema,
   memoryKindSchema,
   type Memory,
   type MemoryKind,
+  type McpClustersInput,
+  type McpCompactInput,
   type McpSearchInput,
   type McpSaveInput,
+  type McpUncompactInput,
 } from "../shared/memories";
 import type { MemoryStore } from "./store";
 import { diagnose, formatReport, type ControlQuery } from "./diagnose";
@@ -49,6 +56,10 @@ function strArray(description: string): JsonSchemaProperty {
 
 function num(description: string): JsonSchemaProperty {
   return { type: "number", description };
+}
+
+function numArray(description: string): JsonSchemaProperty {
+  return { type: "array", items: { type: "number" }, description };
 }
 
 const KIND_DESCRIPTION =
@@ -205,6 +216,62 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: "memory_clusters",
+    title: "Find topics worth compacting",
+    description:
+      "List the topics (tags) that carry many live memories, with their record " +
+      "count, content size and whether a consolidated note already exists. " +
+      "Read-only. Run it when a search set looks too wide, then compact only the " +
+      "topics you will need again.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: str("Only count memories of this project."),
+        minSize: num("Smallest number of live memories to list (default 5)."),
+        limit: num("Max clusters, 1-100 (default 20)."),
+      },
+    },
+  },
+  {
+    name: "memory_compact",
+    title: "Compact a topic into one note",
+    description:
+      "Replace a topic with ONE consolidated note and mark the source memories " +
+      "as superseded: they stay in the base and still resolve by id, but they " +
+      "stop competing with the summary in search. Use it on your own initiative " +
+      "when memory_search reports compactionCandidate (8 or more live matches on " +
+      "one topic) and you will need that topic again. Read the sources first, " +
+      "keep every error string, path and command. Skip it when the user asked to " +
+      "work without compaction, and do not compact a topic you will not revisit. " +
+      "Undo with memory_uncompact.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sourceIds: numArray("Live memory ids the note replaces (at least two)."),
+        kind: { type: "string", enum: ["decision", "procedure", "handoff", "bugfix", "pattern", "pitfall", "reference", "note"], description: KIND_DESCRIPTION },
+        title: str("Title of the consolidated note, e.g. 'Widgets — consolidated state'."),
+        content: str("The consolidated body, written from the sources."),
+        tags: strArray("Topic tags; always include the project and the topic."),
+        project: str("Project name; defaults to the current workspace."),
+        agentId: str("Your agent id."),
+      },
+      required: ["sourceIds", "title", "content"],
+    },
+  },
+  {
+    name: "memory_uncompact",
+    title: "Undo a compaction",
+    description:
+      "Undo memory_compact: clear the pointers of the rows a consolidated note " +
+      "owns and delete the note. The source memories come back into search " +
+      "unchanged. Use it when a summary turned out wrong or stale.",
+    inputSchema: {
+      type: "object",
+      properties: { id: num("Id of the consolidated note.") },
+      required: ["id"],
+    },
+  },
+  {
     name: "memory_stats",
     title: "Memory statistics",
     description: "Counts by kind, agent, project and top tags of the shared memory.",
@@ -282,18 +349,35 @@ export function dispatchMcpTool(name: string, args: unknown, context: McpDispatc
       const parsed = mcpSearchInputSchema.safeParse(input);
       if (!parsed.success) return error(`Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
       const value: McpSearchInput = parsed.data;
-      const results = store.search({
+      const options = {
         query: value.query,
         tags: value.tags,
         kinds: value.kinds,
         project: value.project,
         agentId: null,
-        tagMode: "any",
+        tagMode: "any" as const,
         limit: value.limit,
-      });
-      if (results.length === 0) return text({ matches: 0, results: [] });
+      };
+      const results = store.search(options);
+      // Compaction hint (0.20.3): the whole base is searched, not just the page,
+      // so a wide match set is visible even when the page is short. The agent
+      // decides whether to compact; the server never writes on its own.
+      const counts = store.countMatches(options);
+      const candidate = counts.live >= COMPACTION_RESULT_THRESHOLD;
+      const hint = candidate
+        ? `${counts.live} live memories match this query. This topic is a compaction candidate: ` +
+          "read the matching rows, then call memory_compact with the ids that belong to one topic. " +
+          "Compact only a topic you will need again, and skip it when the user asked to work without compaction."
+        : null;
+      if (results.length === 0) {
+        return text({ matches: 0, liveMatches: counts.live, supersededMatches: counts.superseded, results: [] });
+      }
       return text({
         matches: results.length,
+        liveMatches: counts.live,
+        supersededMatches: counts.superseded,
+        compactionCandidate: candidate,
+        hint,
         results: results.map((result) => ({
           line: memoryLine(result.memory),
           snippet: result.snippet ?? result.memory.content.slice(0, 300),
@@ -306,9 +390,84 @@ export function dispatchMcpTool(name: string, args: unknown, context: McpDispatc
     case "memory_get": {
       const id = Number(input.id);
       if (!Number.isInteger(id) || id <= 0) return error("id must be a positive integer.");
-      const memory = store.getById(id);
-      if (!memory) return error(`Memory ${id} not found.`);
-      return text(memory);
+      // Compaction (0.20.3): an id quoted in a document keeps working — the
+      // chain is followed to the live note, and the answer says where it went.
+      let resolved: ReturnType<MemoryStore["resolveSuperseded"]>;
+      try {
+        resolved = store.resolveSuperseded(id);
+      } catch (cause) {
+        return error(cause instanceof Error ? cause.message : String(cause));
+      }
+      if (!resolved) return error(`Memory ${id} not found.`);
+      const payload: Record<string, unknown> = { ...resolved.memory };
+      if (resolved.memory.id !== id) {
+        payload.requestedId = id;
+        payload.supersededChain = resolved.chain;
+        payload.note = `Memory #${id} was compacted into #${resolved.memory.id}; this is the consolidated note.`;
+      }
+      return text(payload);
+    }
+
+    case "memory_clusters": {
+      const parsed = mcpClustersInputSchema.safeParse(input);
+      if (!parsed.success) return error(`Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+      const value: McpClustersInput = parsed.data;
+      // No workspace default here: the report answers "what is large in the base",
+      // and a silent project filter would hide every other topic (found in the
+      // live-base check, where it returned an empty list).
+      const clusters = store.clusters({
+        project: value.project,
+        minSize: value.minSize,
+        limit: value.limit,
+      });
+      return text({ threshold: COMPACTION_RESULT_THRESHOLD, clusters });
+    }
+
+    case "memory_compact": {
+      const parsed = mcpCompactInputSchema.safeParse(input);
+      if (!parsed.success) return error(`Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+      const value: McpCompactInput = parsed.data;
+      const agentId = value.agentId ?? context.defaultAgentId ?? null;
+      try {
+        const result = store.compact(
+          {
+            sourceIds: value.sourceIds,
+            kind: value.kind,
+            title: value.title,
+            content: value.content,
+            tags: value.tags,
+            project: value.project ?? context.defaultProject ?? null,
+            agentId,
+          },
+          agentId ?? "mcp",
+        );
+        return text({
+          compacted: true,
+          id: result.id,
+          superseded: result.superseded,
+          skipped: result.skipped,
+          note:
+            `Sources are hidden from search and still readable by id. ` +
+            `Undo with memory_uncompact { "id": ${result.id} }.`,
+        });
+      } catch (cause) {
+        return error(cause instanceof Error ? cause.message : String(cause));
+      }
+    }
+
+    case "memory_uncompact": {
+      const parsed = mcpUncompactInputSchema.safeParse(input);
+      if (!parsed.success) return error(`Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+      const value: McpUncompactInput = parsed.data;
+      try {
+        const result = store.uncompact(value.id, context.defaultAgentId ?? "mcp");
+        if (!result.deleted) {
+          return error(`Memory #${value.id} is not a consolidated note: no memories point at it.`);
+        }
+        return text({ restored: result.restored, deleted: true });
+      } catch (cause) {
+        return error(cause instanceof Error ? cause.message : String(cause));
+      }
     }
 
     case "memory_update": {

@@ -51,7 +51,7 @@ memory-flash/
 │   ├── e2e-entry-resolution.mjs  # entry-path e2e across a simulated plugin update
 │   └── entry-probe.ts         # bundled by the e2e above to read the real launch config
 ├── skill/                     # (reserved for extra skill assets; SKILL.md is generated)
-└── tests/                     # vitest: 26 suites, 293 tests (incl. real-process stdio e2e)
+└── tests/                     # vitest: 27 suites, 308 tests (incl. real-process stdio e2e)
 ```
 
 ### Data flow
@@ -1979,3 +1979,109 @@ The only artifact that changes is `dist/mcp-server.js`, rebuilt because it embed
 Verification is the full suite again, not a spot check: `npm run bundle` exit 0, `npm run typecheck`
 exit 0 against SDK 0.20.0, `npm test` 26 files / **296 tests** — the same numbers as 0.18.2, which is
 the expected result for a release with no behavioural change.
+
+## 28. 0.20.3 — note compaction, and the agent's initiative (2026-12-14)
+
+Compaction is the answer to one measured shape of the base: a topic that grows into
+dozens of small notes. The analysis, the cost model and the acceptance gates are in
+[COMPACTION-PLAN.md](./COMPACTION-PLAN.md); this section records what was built, why the
+agent holds the trigger, and what the top-down review found.
+
+### 28.1 The mechanism
+
+Schema **v4** adds one nullable column, `memories.superseded_by` (`NULL` = live). No new
+table, no new index on text, no change to the FTS5 triggers — the row text never changes,
+only its visibility. A `v3` database gets the column with `ALTER TABLE` guarded by
+`PRAGMA table_info`, so a half-applied migration cannot fail; a fresh database creates it
+with the table and records version `4` directly.
+
+`store.compact()` does five things in one `BEGIN IMMEDIATE` transaction: validate the
+sources, insert the consolidated note (tagged `compacted` as well as the topic tags), set
+`superseded_by` on every live source, write the `create` revision of the note, and append
+change-log rows. A source that was already compacted is skipped and reported, not
+re-pointed; fewer than two live sources is an error, because a one-row summary costs more
+than it saves. `store.uncompact()` clears those pointers and deletes the note, again in one
+transaction, and it refuses (returns `deleted: false`) when nothing points at the id, so a
+mistaken undo cannot delete an ordinary memory.
+
+Search hides superseded rows (`m.superseded_by IS NULL`), and that line is the feature: a
+summary that leaves its forty sources in the ranking makes search *worse*. The filter is
+shared by both search paths through `searchFilters()`, which `countMatches()` reuses, so
+the page and the hint it reports can never describe different sets. The surface browser
+(`store.list()`) deliberately does not filter — it is the maintenance view of the whole
+base — and the client shows a "superseded by #N" badge instead of hiding the row.
+
+`memory_get` follows the chain through `resolveSuperseded()` (depth 5, a cycle is a
+readable error), so an id quoted in a document or another note still reaches the current
+content, and the answer says which id it was asked for and where it went.
+
+### 28.2 Why the agent holds the trigger, not the server
+
+A server-side rule ("compact when a tag reaches N rows") spends tokens on topics nobody
+asks about and produces summaries that rot unread. The trigger therefore sits where the
+demand is visible: `memory_search` returns `liveMatches` for the **whole** matching set,
+not only the page, and at `COMPACTION_RESULT_THRESHOLD` (8) answers
+`compactionCandidate: true` with a hint naming `memory_compact`. The agent decides, because
+the agent is the only party that knows whether the topic will be needed again.
+
+The skill makes the rule usable and bounded. Compaction is allowed on the agent's own
+initiative when a search it ran showed eight or more live notes on one topic; the agent
+must read every source before writing the summary, must skip it when the user asked to
+work without compaction, must not compact a one-off topic, and must run `memory_uncompact`
+rather than leave a summary that contradicts the base. "Eight or more" is deliberately a
+signal, not an order: the hint says so, and an agent that ignores it loses nothing.
+
+### 28.3 Critical regression review, top level down
+
+Each level was read against its callers, not against its own intent.
+
+1. **Plugin entry and tool catalogue.** `MCP_TOOLS` grows to eleven. Every new definition
+   carries a description of the rule and of the undo path, because that text is the only
+   documentation an agent sees. `memory_clusters` joined `READ_ONLY_TOOLS`, so a
+   `read`-scoped HTTP key can measure a topic but cannot compact it; the exact-list
+   assertion in `tests/http-server.test.ts` was updated with it, which is what kept the
+   scope from silently widening.
+2. **MCP dispatch.** `memory_compact` and `memory_uncompact` catch store errors and return
+   `isError` results, so a failed compaction is a sentence the agent can read rather than a
+   dead transport. `memory_search` now makes a second query (`countMatches`) per call; it
+   is one indexed count and it runs only when a search runs.
+3. **Store: schema.** The `ALTER` is guarded and the index is `IF NOT EXISTS`, so re-entry
+   after a partial upgrade is safe. The FTS trigger fires on `UPDATE OF title, content`
+   only, so setting `superseded_by` does not rebuild index rows — checked in the migration
+   test, which drops the column, rewinds the version and compacts afterwards.
+4. **Store: search.** The visibility clause is added through the same `where` array that
+   feeds `whereSql`, `filtersSql` and the LIKE fallback, so no path can miss it.
+   `includeSuperseded` is optional in the shared schema on purpose: internal callers that
+   predate the field keep the safe default (hide). `searchFilters()` was extracted without
+   changing a clause, and the existing search tests pass unchanged.
+5. **Store: delete.** The review found a real defect: deleting a consolidated note left its
+   sources pointing at a missing id, which hid them from search permanently. `delete()` now
+   clears those pointers inside the same transaction, so deleting or purging a summary
+   restores its sources; `reset()` needs nothing because the pointers leave with the rows.
+6. **Store: compact.** Validation runs before the transaction; the transaction covers the
+   insert, the tags, the history row and every pointer, so a failure cannot leave a summary
+   with live sources. Source revisions are not bumped — the content did not change — and
+   the pointer change is announced on the change feed, so an open surface refreshes.
+6. **Skill and instructions.** The new §3 is written as a rule with its own exceptions,
+   because an unbounded "compact when wide" instruction is how a base fills with confident
+   stale summaries. The front-matter description and the housekeeping list name the new
+   tools, and `tests/skill.test.ts` (actually `tests/hosts-skill.test.ts`) keeps the body in
+   sync with `MCP_TOOLS`.
+7. **Version and artifacts.** `0.19.3 → 0.20.3` (minor digit: new functionality).
+   `PLUGIN_VERSION` and `package.json` move together, `dist/mcp-server.js` is rebuilt by
+   the bundle step, and the tag is `memory-flash@0.20.3`. `memory-flash-client` stays at
+   0.19.3: no RPC, no output field it reads and no screen changed.
+
+Known gaps, stated rather than hidden: the hint counts a whole query, so a broad query
+("bug") can mark a candidate that is not one topic — the hint says to compact the ids that
+belong to one topic, and the agent reads the rows first. `memory_update` can still edit a
+superseded row; the edit is kept but stays hidden. And the feature has not been exercised
+by a real agent on the live base: the tests use temporary databases, and the daemon was not
+reloaded on this host.
+
+### 28.4 Verification
+
+`npm run typecheck` exit 0; `npm test` **27 files / 308 tests** pass, including the new
+`tests/compaction.test.ts` (hiding, resolution, undo, skip-and-refuse, counts, clusters,
+v3 → v4 migration, MCP hint, tool errors) and the updated read-scope list. Not verified:
+a daemon reload and a real agent compacting a real topic.

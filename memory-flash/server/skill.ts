@@ -49,7 +49,13 @@ description: >
 
   end of the session. Whenever functionality changes, update the existing
 
-  memories so the base stays current. Read the full memory with memory_get,
+  memories so the base stays current. When a search matches eight or more live
+
+  notes on one topic, you may compact that topic into one consolidated note on
+
+  your own initiative — unless the user asked to work without compaction.
+
+  Read the full memory with memory_get,
 
   not the snippet, and if you skipped one of these steps, name it in your
 
@@ -253,7 +259,53 @@ memory_diagnose { "queries": [{ "query": "stale data after write", "expectedIds"
 
 ---
 
-## 3. Always leave a handoff
+## 3. Compact a topic when the base gets noisy
+
+\`memory_search\` reports how many **live** memories answer your query, not only
+how many fit on the page. At **8 or more** the topic is a **compaction
+candidate**: many small notes answer one question, so an agent reads a sample
+and answers from a partial picture.
+
+You may compact such a topic **on your own initiative**, without being asked:
+
+1. Read every live row of the topic first (\`memory_search\`, then
+   \`memory_get\`). A summary written from snippets is wrong in exactly the
+   detail that matters.
+2. Call \`memory_compact\` with those ids, one consolidated note, and tags that
+   carry the project and the topic. Keep every literal error string, file path,
+   symbol and command from the sources.
+3. Answer from the consolidated note. The sources stay in the base, still
+   resolve by id, and \`memory_uncompact\` undoes the whole thing.
+
+**When not to compact:**
+
+- The user said to work without compaction ("без уплотнения", "no compaction",
+  "just fix it"). Do the task, ignore the hint, and do not raise it again
+  unless the user asks.
+- The topic is a one-off you will not revisit. The summary costs more than it
+  saves.
+- The rows are a fresh handoff or a single current decision. Compaction is for
+  a pile of notes about one subject, not for a small set.
+
+Do not guess which topic is wide: \`memory_clusters\` lists tags by live record
+count and content size and says which already have a consolidated note. Never
+compact in a loop — one topic, when your own search showed it is wide, is the
+whole rule.
+
+### Keep a consolidated note current
+
+Once a consolidated note exists, it is the topic's front page:
+
+- A new fact that **changes** what it says goes into it with \`memory_update\`.
+  Do not create a fourth note beside it.
+- A new detail that does not change it goes in beside it with the same topic
+  tag; search returns both.
+- If the summary turns out wrong or stale, undo it with \`memory_uncompact\`
+  rather than leaving a confident note that contradicts the base.
+
+---
+
+## 4. Always leave a handoff
 
 End every session that is not trivially complete — including successful ones,
 where the handoff records what was changed and what is now safe to rely on.
@@ -310,6 +362,8 @@ by the user):
 - \`memory_update\` — replace outdated content (history is kept automatically).
 - \`memory_delete\` — remove a wrong/obsolete memory by id (a tombstone stays in history).
 - \`memory_stats\` — counts by kind/agent/project and top tags.
+- \`memory_clusters\` — topics large enough to be worth compacting (read-only).
+- \`memory_compact\` / \`memory_uncompact\` — fold a topic into one note, or undo it.
 
 Be conservative with deletes: prefer updating a memory to be correct over
 deleting it. When asked to clean up, list matches first and confirm the scope

@@ -1,9 +1,14 @@
 # memory-flash — note compaction: analysis and design
 
-Status: **analysis, not implemented.** No code, RPC, MCP tool or schema in this
-release. This document answers three questions: how a compaction mechanism fits
-the current store, whether it is worth its cost, and what the smallest correct
-implementation looks like.
+Status: **implemented in 0.20.3** — schema v4, `memory_compact`, `memory_uncompact`,
+`memory_clusters`, hidden superseded rows in `memory_search`, chain resolution in
+`memory_get`, and the agent-initiated rule in the skill (see `__doc.md` §28). The
+measurements in §2–§4 are the basis of the decision; the acceptance gates in §8 are
+still open, because the feature has not yet run against the live base.
+
+This document answers three questions: how a compaction mechanism fits the current
+store, whether it is worth its cost, and what the smallest correct implementation
+looks like.
 
 Measurements below were taken on 2026-12-14 against a read-only copy of the live
 database (`$PASEO_HOME/plugins/memory-flash/memory.db`, 3.4 MB, **467 records**).

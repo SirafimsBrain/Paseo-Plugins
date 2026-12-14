@@ -200,6 +200,7 @@ describe("McpHttpServer", () => {
       "memory_get",
       "memory_list_by_tag",
       "memory_diagnose",
+      "memory_clusters",
       "memory_stats",
     ]);
   });
