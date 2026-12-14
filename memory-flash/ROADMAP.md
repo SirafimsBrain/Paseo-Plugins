@@ -172,6 +172,18 @@ What this run does **not** prove, and why the decision is unchanged:
 Next measurement that can move the decision: rerun after the base passes 1000
 records, and prefer recorded agent queries over agent-written ones.
 
+## Compaction of notes (analysed, not scheduled)
+
+Merging many notes on one topic into one consolidated note, with superseded rows
+kept and resolvable by id, was analysed on 2026-12-14 against the live base
+(467 records, 169k tokens, 105 tags with 5+ records). It is worth building only
+as an opt-in, per-topic, agent-triggered operation, and only together with a
+change to search that hides superseded rows — otherwise search gets worse.
+Estimated gain: ≈2x fewer tokens and ≈6x fewer tool calls per repeated topic
+question; zero for a topic asked once. Read-only cluster and duplicate reporting
+is the cheaper first step. Full analysis, schema, tool contract, failure modes
+and acceptance gates: [COMPACTION-PLAN.md](./COMPACTION-PLAN.md).
+
 ## Rejected
 
 - **Cross-encoder reranking** (`Xenova/bge-reranker-base`,
