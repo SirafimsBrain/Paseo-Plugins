@@ -2069,8 +2069,9 @@ Each level was read against its callers, not against its own intent.
    sync with `MCP_TOOLS`.
 7. **Version and artifacts.** `0.19.3 → 0.20.3` (minor digit: new functionality).
    `PLUGIN_VERSION` and `package.json` move together, `dist/mcp-server.js` is rebuilt by
-   the bundle step, and the tag is `memory-flash@0.20.3`. `memory-flash-client` stays at
-   0.19.3: no RPC, no output field it reads and no screen changed.
+   the bundle step, and the tag is `memory-flash@0.20.3`. `memory-flash-client` moves to
+   0.20.3 in the same commit and gets its own tag: the release workflow refuses a version
+   that differs from the other plugin's.
 
 Known gaps, stated rather than hidden: the hint counts a whole query, so a broad query
 ("bug") can mark a candidate that is not one topic — the hint says to compact the ids that
@@ -2079,7 +2080,19 @@ superseded row; the edit is kept but stays hidden. And the feature has not been 
 by a real agent on the live base: the tests use temporary databases, and the daemon was not
 reloaded on this host.
 
-### 28.4 Verification
+### 28.4 Release failure and its cause (2026-12-14)
+
+The first `memory-flash@0.20.3` run failed in 6 seconds, before `npm ci`. `release-memory-flash.yml`
+step *Check the tag against package.json and the client version* compares the tag's version with
+both `package.json` files and stops with "memory-flash 0.20.3 and memory-flash-client 0.19.3 must
+carry the same version". The plan here was to leave the client at 0.19.3 because nothing it renders or
+calls moved, but the workflow — not the documentation — owns that decision, so the client is
+versioned 0.20.3 as well (version-only: no RPC, settings key, `connections.json` field, hook payload
+or screen changed) and gets its own annotated tag. The fixed tag is the same version, re-pointed at
+the new commit, because a release tag is what the workflow builds from and no release was published
+from the failed run.
+
+### 28.5 Verification
 
 `npm run typecheck` exit 0; `npm test` **27 files / 308 tests** pass, including the new
 `tests/compaction.test.ts` (hiding, resolution, undo, skip-and-refuse, counts, clusters,

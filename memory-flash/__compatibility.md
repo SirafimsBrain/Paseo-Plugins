@@ -16,8 +16,10 @@ migration, three MCP tools, one search field and one skill section, so `requirem
   `supersededMatches`, `compactionCandidate` and `hint`; `memory_get` gains `requestedId`,
   `supersededChain` and `note` **only** when it resolved a compacted id. Existing clients that read
   `matches`/`results` and the memory fields keep working unchanged.
-- **`memory-flash-client` stays at 0.19.3.** The two plugins normally ship one number; this release
-  is the documented exception because no RPC name, output shape, settings key or screen changed.
+- **Lock-step with `memory-flash-client` 0.20.3.** The release workflow fails a tag whose version
+  differs from the other plugin's, so the client moves with the host even though no RPC name, output
+  shape, settings key or screen changed; the first run of this release failed precisely on that
+  check, before any build step.
 - Verified: `npm run typecheck` exit 0, `npm test` **27 files / 308 tests**. **Not verified live:** no
   daemon reload on this host (daemon 0.20.3), so the tools have not been exercised by a real agent.
 

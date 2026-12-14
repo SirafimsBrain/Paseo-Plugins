@@ -1,7 +1,19 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.19.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
+Current: plugin **0.20.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
 verified against **Paseo 0.21.2 (2026-12-13)** — compatible.
+
+## Plugin 0.20.3 — lock-step with memory-flash 0.20.3 (2026-12-14)
+
+Version-only release: the two plugins ship one number and the release workflow enforces it, so
+the client follows the host's feature release. Nothing on this side changed — no RPC, no settings
+key, no `connections.json` field, no hook payload, no screen, and `requirements.paseo` stays
+`>=0.21.1`. The host's compaction tools travel through the remote MCP server this client already
+injects, and their new output fields are additive. No Paseo API version was re-verified for this
+release; the 0.21.2 evidence below still applies.
+
+- Verified: `npm run typecheck` exit 0, `npm test` **12 files / 124 tests**. **Not verified live:**
+  the plugin is `disabled` on this host (daemon 0.20.3).
 
 ## Plugin 0.19.3 — Paseo 0.21.2 pass (2026-12-13)
 
