@@ -1,6 +1,6 @@
 # Status — paseo-host-sync
 
-Current: plugin **0.6.3**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
+Current: plugin **0.6.4**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
 `@getpaseo/plugin ^0.21.2`, verified against **Paseo 0.21.2 (2026-12-13)**.
 
 This file carries the status notes that the *Status* column of the root `README.md` only
@@ -13,6 +13,7 @@ Compatible with Paseo 0.21.1. `npm run typecheck` and `npm test` (**36 tests**) 
 
 ## Release notes
 
+- **0.6.4** — broken daemon registration made visible and fixable (third digit +1: bugfix of the registration flow and row display). Live failure: the `pbx.cloud31` registration had been created with the guessed target `ssh://tucfpevzzm9i`, derived from the opaque app server id `srv_tucfpevzZM9i`; the daemon route stayed `offline` with `serverId=null` while the row showed a green **Registered** badge, and inserted orchestration blocks failed with `host_unknown`/`host_offline`. `suggestConnection` now prefills from the host label (`ssh://pbx.cloud31`, dots kept), `registrationBroken(row)` / `stateBadge` / `describeRow` expose a disabled or non-online matched registration (`Registered · offline`, daemon-route state, target, and that agents cannot route tasks), and **Remove** is offered for such a broken registration so the host can be re-registered correctly. Evidence: typecheck exit 0, **3 files / 39 tests**. Not verified live: the panel was not opened in a running window for this pass; the real registry was inspected read-only with `paseo host ls --json`.
 - **0.6.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin follows. Evidence: typecheck exit 0, **3 files / 36 tests** pass. Not verified live: this machine runs daemon 0.20.3.
 - **0.6.2** — typography from `theme.fontSize` (third digit +1: internal change). The panel's scale is built from the sizes Paseo already scaled instead of from `@paseo:app-settings` in web `localStorage`; `client/web.ts` is deleted, so no `client/` module touches a DOM global, and the panel now scales correctly on a native client as well. UI text inherits the host's own interface font; monospace text uses its own `"monospace"` stack; a host older than 0.21.1 gets the default sizes, so the floor stays `>=0.19.0`. Evidence: typecheck exit 0, **3 files / 36 tests**. Not verified live: the panel was not opened in a 0.21.1 window.
 - **0.6.1** — Paseo **0.21.1** compatibility pass (third digit +1: pin only, no source change). The 0.20.0 → 0.21.1 declarations add **no new `@deprecated` mark** and leave `addWorkspacePanel` (with `locations`, `params`, `identity`, `minWidth`), `useHosts`, `usePaseo().hosts.*`, `useWorkspaceLayout`, `useComposers` and `copyText` exactly as they were; everything new is opt-in and unused, and this plugin has no server entry, so the server-side additions cannot reach it. Evidence: typecheck exit 0, **3 files / 36 tests**.

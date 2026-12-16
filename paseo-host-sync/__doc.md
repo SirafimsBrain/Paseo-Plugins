@@ -748,3 +748,41 @@ falls back to the default sizes, so `requirements.paseo` stays `>=0.19.0`.
 
 Verification: `npm run typecheck` exit 0; `npm test` — **3 files / 36 tests**. Not verified live:
 the panel was not opened in a 0.21.1 window for this pass.
+
+## 23. Plugin 0.6.4 — broken daemon registration visible and fixable (2026-12-16)
+
+### 23.1 The failure mode
+
+Live orchestration failed on `pbx.cloud31`: the orchestrating agent reported
+`host_unknown` for `srv_tucfpevzZM9i`, then `host_offline: Cannot reach host, serverId=null`,
+while the panel showed a green **Registered** badge and the remote agent was listed (through
+the app connection). Read-only `paseo host ls --json` showed why: the registration for
+`pbx.cloud31` had `status: offline`, `serverId: null` and `targetDescription:
+ssh://tucfpevzzm9i (daemon port 6767)` — an unreachable SSH target. The connection had been
+registered from the panel's **Register** prefill: `suggestConnection` derived the target
+from the app `serverId` (`srv_tucfpevzZM9i` → `tucfpevzzm9i`), but Paseo mints opaque app
+server ids, so the guess was garbage. Because the row was `synced` (paired by label), the
+panel showed no daemon status, showed no error text (the registration had none), and
+offered no way to remove the wrong registration.
+
+### 23.2 The fix
+
+- `suggestConnection(host)` (`shared/host-sync.ts`) now prefills from the host label:
+  trimmed, lowercased, whitespace runs → `-`, dots kept (`pbx.cloud31` →
+  `ssh://pbx.cloud31`). The `identityKey(serverId)` fallback stays only for an empty label.
+- New `registrationBroken(row)`: a `synced` row whose registration is disabled or whose
+  daemon status is not `online`. `stateBadge` appends the state (`Registered · offline`,
+  `Registered · disabled`), `describeRow` appends `— daemon route <state> (<target>); agents
+  cannot route tasks to this host`.
+- `canRemove(row)` now also accepts a broken matched registration. Removing it makes the row
+  `missing`, so **Register** appears with the corrected prefill.
+- The panel renders a **Daemon route unavailable** banner on such rows: the app can still
+  list agents, but agents cannot send tasks until the registration works; remove it and
+  register again with the connection that reaches the host.
+
+Verification: `npm run typecheck` exit 0; `npm test` — **3 files / 39 tests** (new tests:
+label-based prefill with dots for an opaque id, broken-registration flag/badge/description/
+removal, healthy registration not flagged). Not verified live: the panel was not opened in a
+running Paseo window. The existing broken `pbx.cloud31` registration is user data and was
+not changed by this pass; it must be removed (panel **Remove** or `paseo host rm`) and
+re-added with `ssh://pbx.cloud31`.

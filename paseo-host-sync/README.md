@@ -105,6 +105,24 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
   `npm run typecheck` and `npm test` (**36 tests**) pass. Paseo remote `agents.list()`
   was also checked read-only against an online connected host.
 
+## Version 0.6.4 — broken daemon registration made visible and fixable (2026-12-16)
+
+Live failure: the registration of `pbx.cloud31` had been created with the guessed target
+`ssh://tucfpevzzm9i` (derived from the opaque app server id `srv_tucfpevzZM9i`), so the
+daemon route stayed `offline` with `serverId=null` while the panel still showed a green
+**Registered** badge and the app connection listed the remote agents. The inserted
+orchestration block then failed with `host_unknown` / `host_offline`. Fixes:
+
+- **Register prefill** derives the ssh target from the host label, not the app server id
+  (`pbx.cloud31` → `ssh://pbx.cloud31`; dots are kept).
+- A matched registration that is disabled or not online is flagged: the badge reads
+  `Registered · offline` (or the real status), the row explains the daemon-route state and
+  the target it dials, and a warning banner says that the app can list agents while agents
+  cannot send tasks to the host.
+- **Remove** is now also offered for such a broken matched registration. Removing it turns
+  the row back into *Not registered*, so the host can be registered again with the correct
+  connection.
+
 ## Version 0.6.0 — compact 4-line blocks and remote-agent rules (2026-12-08)
 
 Prompt text was the main complaint of live use: a 5-line block of ~1.4–1.7k characters per
@@ -204,7 +222,7 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 ## Compatibility
 
 Paseo **0.21.1 (2026-12-11)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.21.1` — compatible. **0.6.1 is the 0.21.1 pass**: the declarations add only opt-in surface (a sidebar-view controller, chat footer items, `ProjectIcon`, host font sizes, a `waiting` indicator and the server-side additions this plugin cannot reach, since it has no server entry), and nothing it uses moved. Earlier, at 0.20.0 (2026-12-07), `@getpaseo/plugin ^0.20.0` was compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.6.0**.
+Current plugin version: **0.6.4**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

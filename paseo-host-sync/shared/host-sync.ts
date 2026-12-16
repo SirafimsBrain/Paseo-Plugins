@@ -117,10 +117,34 @@ export function identityKey(serverId: string): string {
  * A first guess at the connection string for a host that exists only in the
  * app. The app list stores no target, so the panel offers this as an editable
  * prefill instead of registering a guessed target silently.
+ *
+ * The label comes first: Paseo mints opaque app server ids (`srv_tucfpevzZM9i`),
+ * so deriving the ssh target from the id produced unreachable guesses such as
+ * `ssh://tucfpevzzm9i` — the daemon then stayed `offline` with `serverId=null`
+ * forever. The label is the name the user gave the host, and dots are kept so
+ * `pbx.cloud31` stays a host name rather than `pbx-cloud31`.
  */
 export function suggestConnection(host: UiHost): string {
-  const key = identityKey(host.serverId) || slugify(host.label) || "host";
+  const label = host.label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (label.length > 0) return `ssh://${label}`;
+  const key = identityKey(host.serverId) || "host";
   return `ssh://${key}`;
+}
+
+/**
+ * A matched registration the daemon route cannot use: disabled, or not online
+ * (offline / connecting / error). The app can still list agents through its own
+ * connection, so such a host looks alive in the panel while agent orchestration
+ * fails with `host_unknown` / `host_offline`.
+ */
+export function registrationBroken(row: SyncRow): boolean {
+  const host = row.daemonHost;
+  if (row.state !== "synced" || host === null) return false;
+  return !host.enabled || host.status !== "online";
 }
 
 function normalizedLabel(label: string | null): string {
@@ -230,10 +254,17 @@ export function summarizeRows(rows: readonly SyncRow[]): SyncSummary {
 /** One line describing what the panel should do with a row. */
 export function describeRow(row: SyncRow): string {
   switch (row.state) {
-    case "synced":
-      return row.matchedBy === "label"
-        ? "Registered in the daemon registry (paired by label)"
-        : "Registered in the daemon registry";
+    case "synced": {
+      const base =
+        row.matchedBy === "label"
+          ? "Registered in the daemon registry (paired by label)"
+          : "Registered in the daemon registry";
+      if (registrationBroken(row) && row.daemonHost !== null) {
+        const state = row.daemonHost.enabled ? row.daemonHost.status : "disabled";
+        return `${base} — daemon route ${state} (${row.daemonHost.targetDescription}); agents cannot route tasks to this host`;
+      }
+      return base;
+    }
     case "missing":
       return "In the Paseo UI only — agents cannot reach this host";
     case "orphan":
@@ -245,6 +276,10 @@ export function describeRow(row: SyncRow): string {
 export function stateBadge(row: SyncRow): string {
   switch (row.state) {
     case "synced":
+      if (registrationBroken(row) && row.daemonHost !== null) {
+        const state = row.daemonHost.enabled ? row.daemonHost.status : "disabled";
+        return `Registered · ${state}`;
+      }
       return "Registered";
     case "missing":
       return "Not registered";
@@ -254,11 +289,13 @@ export function stateBadge(row: SyncRow): string {
 }
 
 /**
- * Whether the removal action applies: only a registration that has no UI
- * counterpart, and only while the daemon still knows its registration id.
+ * Whether the removal action applies: a registration that has no UI
+ * counterpart (`orphan`), or a matched registration whose daemon route is
+ * broken — removing it turns the row back into `missing`, so the host can be
+ * registered again with the connection that actually reaches it.
  */
 export function canRemove(row: SyncRow): boolean {
-  return row.state === "orphan" && row.daemonHost !== null;
+  return row.daemonHost !== null && (row.state === "orphan" || registrationBroken(row));
 }
 
 /** Whether the registration action applies. */

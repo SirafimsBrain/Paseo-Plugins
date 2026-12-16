@@ -29,6 +29,7 @@ import {
   canRemove,
   describeRow,
   identityKey,
+  registrationBroken,
   stateBadge,
   suggestConnection,
   summarizeRows,
@@ -628,6 +629,17 @@ export function HostSyncPanel({
           </Text>
         ) : null}
         {registration?.error ? <Text style={styles.detail}>{registration.error}</Text> : null}
+        {registrationBroken(row) ? (
+          <View style={styles.banner}>
+            <Text style={styles.bannerTitle}>Daemon route unavailable</Text>
+            <Text style={styles.bannerText}>
+              The app can still list agents on this host, but agents cannot send tasks to it
+              until the registration works. The registration targets{" "}
+              {registration?.targetDescription ?? "an unknown address"}. Remove it and register the
+              host again with the connection that reaches it.
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.actions}>
           {action(

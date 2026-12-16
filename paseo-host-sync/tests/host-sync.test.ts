@@ -3,7 +3,9 @@ import {
   buildSyncRows,
   canRegister,
   canRemove,
+  describeRow,
   identityKey,
+  registrationBroken,
   slugify,
   stateBadge,
   suggestConnection,
@@ -53,6 +55,10 @@ describe("suggestConnection", () => {
 
   it("falls back to the label when the id has no usable identity", () => {
     expect(suggestConnection(ui("srv_", "Build Box"))).toBe("ssh://build-box");
+  });
+
+  it("prefers the label over an opaque app server id and keeps dots", () => {
+    expect(suggestConnection(ui("srv_tucfpevzZM9i", "pbx.cloud31"))).toBe("ssh://pbx.cloud31");
   });
 });
 
@@ -131,6 +137,38 @@ describe("buildSyncRows", () => {
   it("keeps the daemon server id on an orphan row so it can still be copied", () => {
     const rows = buildSyncRows([], [daemon({ registrationId: "reg_1", serverId: "srv_remote" })]);
     expect(rows[0]?.serverId).toBe("srv_remote");
+  });
+
+  it("flags a matched registration whose daemon route is offline and lets it be removed", () => {
+    const rows = buildSyncRows(
+      [ui("srv_tucfpevzZM9i", "pbx.cloud31")],
+      [
+        daemon({
+          registrationId: "reg_1",
+          label: "pbx.cloud31",
+          sourceKey: "tucfpevzzm9i",
+          status: "offline",
+          targetDescription: "ssh://tucfpevzzm9i (daemon port 6767)",
+        }),
+      ],
+    );
+    const row = rows[0]!;
+    expect(row.state).toBe("synced");
+    expect(registrationBroken(row)).toBe(true);
+    expect(stateBadge(row)).toBe("Registered · offline");
+    expect(describeRow(row)).toContain("daemon route offline");
+    expect(describeRow(row)).toContain("ssh://tucfpevzzm9i");
+    expect(canRemove(row)).toBe(true);
+  });
+
+  it("does not flag a healthy online registration", () => {
+    const rows = buildSyncRows(
+      [ui("srv_centurion", "Centurion")],
+      [daemon({ registrationId: "reg_1", serverId: "srv_centurion", label: "centurion" })],
+    );
+    expect(registrationBroken(rows[0]!)).toBe(false);
+    expect(stateBadge(rows[0]!)).toBe("Registered");
+    expect(describeRow(rows[0]!)).toBe("Registered in the daemon registry");
   });
 });
 
