@@ -5,6 +5,7 @@ import {
   canRemove,
   describeRow,
   identityKey,
+  orchestrationServerId,
   registrationBroken,
   slugify,
   stateBadge,
@@ -169,6 +170,70 @@ describe("buildSyncRows", () => {
     expect(registrationBroken(rows[0]!)).toBe(false);
     expect(stateBadge(rows[0]!)).toBe("Registered");
     expect(describeRow(rows[0]!)).toBe("Registered in the daemon registry");
+  });
+});
+
+describe("orchestrationServerId", () => {
+  it("uses the daemon-reported serverId, not the app-side id", () => {
+    const rows = buildSyncRows(
+      [ui("srv_app_side", "pbx.cloud31")],
+      [
+        daemon({
+          registrationId: "reg_1",
+          serverId: "srv_tucfpevzZM9i",
+          label: "pbx.cloud31",
+          status: "online",
+        }),
+      ],
+    );
+    expect(orchestrationServerId(rows[0]!)).toBe("srv_tucfpevzZM9i");
+  });
+
+  it("is null for an unregistered app host", () => {
+    const rows = buildSyncRows([ui("srv_app_side", "pbx.cloud31")], []);
+    expect(orchestrationServerId(rows[0]!)).toBeNull();
+  });
+
+  it("is null for an offline, disabled or id-less registration", () => {
+    const offline = buildSyncRows(
+      [ui("srv_app_side", "pbx.cloud31")],
+      [daemon({ registrationId: "reg_1", label: "pbx.cloud31", status: "offline" })],
+    );
+    expect(orchestrationServerId(offline[0]!)).toBeNull();
+
+    const disabled = buildSyncRows(
+      [ui("srv_app_side", "pbx.cloud31")],
+      [
+        daemon({
+          registrationId: "reg_1",
+          serverId: "srv_x",
+          label: "pbx.cloud31",
+          enabled: false,
+        }),
+      ],
+    );
+    expect(orchestrationServerId(disabled[0]!)).toBeNull();
+
+    const noId = buildSyncRows(
+      [ui("srv_app_side", "pbx.cloud31")],
+      [
+        daemon({
+          registrationId: "reg_1",
+          serverId: null,
+          sourceKey: "app-side",
+          status: "online",
+        }),
+      ],
+    );
+    expect(orchestrationServerId(noId[0]!)).toBeNull();
+  });
+
+  it("accepts an online registry-only row that carries an id", () => {
+    const rows = buildSyncRows(
+      [],
+      [daemon({ registrationId: "reg_1", serverId: "srv_remote", status: "online" })],
+    );
+    expect(orchestrationServerId(rows[0]!)).toBe("srv_remote");
   });
 });
 

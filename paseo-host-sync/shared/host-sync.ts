@@ -289,6 +289,21 @@ export function stateBadge(row: SyncRow): string {
 }
 
 /**
+ * The serverId an agent must pass to `paseo_*` tools for this row, or null
+ * when the host cannot receive orchestrated tasks.
+ *
+ * Only the daemon-reported serverId works for connected-host routing: it is
+ * what `paseo_list_hosts` returns. The app-side id is not usable while the
+ * daemon has not reached the host, an unregistered (`missing`) host has no
+ * daemon route at all, and an offline/disabled registration cannot answer.
+ */
+export function orchestrationServerId(row: SyncRow): string | null {
+  const daemon = row.daemonHost;
+  if (daemon === null || !daemon.enabled || daemon.status !== "online") return null;
+  return daemon.serverId;
+}
+
+/**
  * Whether the removal action applies: a registration that has no UI
  * counterpart (`orphan`), or a matched registration whose daemon route is
  * broken — removing it turns the row back into `missing`, so the host can be

@@ -29,6 +29,7 @@ import {
   canRemove,
   describeRow,
   identityKey,
+  orchestrationServerId,
   registrationBroken,
   stateBadge,
   suggestConnection,
@@ -558,6 +559,9 @@ export function HostSyncPanel({
     const isArmed = registration !== null && pendingRemove === registration.registrationId;
     const isFocused =
       row.serverId !== null && row.serverId === params.host;
+    // Only the daemon-reported serverId is valid for paseo_* routing; copy and
+    // insertion stay disabled while no online registration provides one.
+    const targetServerId = orchestrationServerId(row);
 
     return (
       <View
@@ -575,46 +579,48 @@ export function HostSyncPanel({
         </View>
         <Text style={styles.detail}>{describeRow(row)}</Text>
 
-        {row.serverId !== null ? (
+        {row.serverId !== null || targetServerId !== null ? (
           <View style={styles.idRow}>
-            <Text style={styles.idText}>{row.serverId}</Text>
-            {action("Copy id", "neutral", () => copyHostId(row.serverId as string))}
-            {action("Insert server target", "neutral", () => {
-              const serverId = row.serverId;
-              if (serverId === null) return;
-              insertPromptBlock(
-                formatPaseoRemoteServerPrompt({
-                  serverId,
-                  serverLabel: row.label,
-                  registrationId: registration?.registrationId ?? null,
-                }),
-                "server target",
-              );
-            })}
-            {action("Insert new-agent target", "neutral", () => {
-              const serverId = row.serverId;
-              if (serverId === null) return;
-              insertPromptBlock(
-                formatPaseoRemoteServerNewAgentPrompt({
-                  serverId,
-                  serverLabel: row.label,
-                  registrationId: registration?.registrationId ?? null,
-                }),
-                "new-agent server target",
-              );
-            })}
-            {action("Copy new-agent target", "neutral", () => {
-              const serverId = row.serverId;
-              if (serverId === null) return;
-              copyTarget(
-                formatPaseoRemoteServerNewAgentPrompt({
-                  serverId,
-                  serverLabel: row.label,
-                  registrationId: registration?.registrationId ?? null,
-                }),
-                `Copied Paseo new-agent server target ${serverId}`,
-              );
-            })}
+            <Text style={styles.idText}>{targetServerId ?? row.serverId}</Text>
+            {targetServerId !== null
+              ? action("Copy id", "neutral", () => copyHostId(targetServerId))
+              : null}
+            {targetServerId !== null
+              ? action("Insert server target", "neutral", () => {
+                  insertPromptBlock(
+                    formatPaseoRemoteServerPrompt({
+                      serverId: targetServerId,
+                      serverLabel: row.label,
+                      registrationId: registration?.registrationId ?? null,
+                    }),
+                    "server target",
+                  );
+                })
+              : null}
+            {targetServerId !== null
+              ? action("Insert new-agent target", "neutral", () => {
+                  insertPromptBlock(
+                    formatPaseoRemoteServerNewAgentPrompt({
+                      serverId: targetServerId,
+                      serverLabel: row.label,
+                      registrationId: registration?.registrationId ?? null,
+                    }),
+                    "new-agent server target",
+                  );
+                })
+              : null}
+            {targetServerId !== null
+              ? action("Copy new-agent target", "neutral", () => {
+                  copyTarget(
+                    formatPaseoRemoteServerNewAgentPrompt({
+                      serverId: targetServerId,
+                      serverLabel: row.label,
+                      registrationId: registration?.registrationId ?? null,
+                    }),
+                    `Copied Paseo new-agent server target ${targetServerId}`,
+                  );
+                })
+              : null}
             {row.serverId !== params.host
               ? action("Open in its own tab", "neutral", () => openHostTab(row))
               : null}
@@ -622,6 +628,12 @@ export function HostSyncPanel({
         ) : (
           <Text style={styles.detail}>No server id yet — the daemon has not reached this host</Text>
         )}
+        {row.serverId !== null && targetServerId === null ? (
+          <Text style={styles.detail}>
+            Copy and insertion are disabled until an online daemon registration provides the
+            serverId that paseo_list_hosts reports.
+          </Text>
+        ) : null}
 
         {registration !== null && registration.serverId === null ? (
           <Text style={styles.detail}>
@@ -662,12 +674,6 @@ export function HostSyncPanel({
               const expanded = expandedServers.has(serverId);
               const count = agents.length;
               const serverLabel = row.label;
-              const agentTargetInput = (agent: RemoteAgentSummary) => ({
-                serverId,
-                serverLabel,
-                agentId: agent.id,
-                agentTitle: agent.title,
-              });
               return (
                 <>
                   <Pressable
@@ -700,17 +706,31 @@ export function HostSyncPanel({
                   {expanded && count === 0 && !query?.isFetching && !query?.error ? (
                     <Text style={styles.detail}>No available remote agents on this server.</Text>
                   ) : null}
-                  {expanded && count > 1 ? (
+                  {expanded && count > 1 && targetServerId !== null ? (
                     <View style={styles.actions}>
                       {action("Insert all", "neutral", () =>
                         insertPromptBlock(
-                          formatPaseoRemoteAgentsPrompt(agents.map(agentTargetInput)),
+                          formatPaseoRemoteAgentsPrompt(
+                            agents.map((agent) => ({
+                              serverId: targetServerId,
+                              serverLabel,
+                              agentId: agent.id,
+                              agentTitle: agent.title,
+                            })),
+                          ),
                           `fan-out to ${count} agents on ${serverLabel}`,
                         ),
                       )}
                       {action("Copy all", "neutral", () =>
                         copyTarget(
-                          formatPaseoRemoteAgentsPrompt(agents.map(agentTargetInput)),
+                          formatPaseoRemoteAgentsPrompt(
+                            agents.map((agent) => ({
+                              serverId: targetServerId,
+                              serverLabel,
+                              agentId: agent.id,
+                              agentTitle: agent.title,
+                            })),
+                          ),
                           `Copied Paseo fan-out to ${count} agents on ${serverLabel}`,
                         ),
                       )}
@@ -731,20 +751,36 @@ export function HostSyncPanel({
                             {agent.workspaceId ? ` · wks ${agent.workspaceId}` : ""}
                             {agent.cwd ? ` · ${agent.cwd}` : ""}
                           </Text>
-                          <View style={styles.actions}>
-                            {action("Insert", "neutral", () =>
-                              insertPromptBlock(
-                                formatPaseoRemoteAgentPrompt(agentTargetInput(agent)),
-                                `agent target ${agent.id}`,
-                              ),
-                            )}
-                            {action("Copy", "neutral", () =>
-                              copyTarget(
-                                formatPaseoRemoteAgentPrompt(agentTargetInput(agent)),
-                                `Copied Paseo remote agent target ${agent.id}`,
-                              ),
-                            )}
-                          </View>
+                          {targetServerId !== null ? (
+                            <View style={styles.actions}>
+                              {action("Insert", "neutral", () =>
+                                insertPromptBlock(
+                                  formatPaseoRemoteAgentPrompt({
+                                    serverId: targetServerId,
+                                    serverLabel,
+                                    agentId: agent.id,
+                                    agentTitle: agent.title,
+                                  }),
+                                  `agent target ${agent.id}`,
+                                ),
+                              )}
+                              {action("Copy", "neutral", () =>
+                                copyTarget(
+                                  formatPaseoRemoteAgentPrompt({
+                                    serverId: targetServerId,
+                                    serverLabel,
+                                    agentId: agent.id,
+                                    agentTitle: agent.title,
+                                  }),
+                                  `Copied Paseo remote agent target ${agent.id}`,
+                                ),
+                              )}
+                            </View>
+                          ) : (
+                            <Text style={styles.detail}>
+                              Target copying and insertion need an online daemon registration.
+                            </Text>
+                          )}
                         </View>
                       ))
                     : null}

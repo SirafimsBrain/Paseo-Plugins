@@ -786,3 +786,36 @@ removal, healthy registration not flagged). Not verified live: the panel was not
 running Paseo window. The existing broken `pbx.cloud31` registration is user data and was
 not changed by this pass; it must be removed (panel **Remove** or `paseo host rm`) and
 re-added with `ssh://pbx.cloud31`.
+
+## 24. Plugin 0.6.5 — copy/insert only the daemon-reported serverId (2026-12-16)
+
+### 24.1 Code review finding
+
+Target copying and insertion used `row.serverId`, the **app-side** server id, for
+`Copy id`, `Insert server target`, `Insert new-agent target`, `Copy new-agent target`, and the
+per-agent / fan-out blocks. That value is only usable when the daemon registration has reached
+the host and reports the same id. For a row paired by label whose registration is offline,
+disabled, or has no serverId, the copied/inserted id is not what `paseo_list_hosts` returns, so
+the orchestrating agent immediately fails with `host_unknown`. Unregistered (`missing`) hosts
+also showed target buttons even though no daemon route exists for them.
+
+### 24.2 The fix
+
+- New `orchestrationServerId(row)` (`shared/host-sync.ts`): returns the registration's
+  daemon-reported `serverId` only when the registration is enabled and `online`; returns `null`
+  for missing hosts, offline/connecting/error/disabled registrations, and online registrations
+  with no id.
+- The panel uses that id everywhere a target value is shown, copied or inserted (`Copy id`,
+  server target, new-agent target, per-agent Insert/Copy, Insert all/Copy all). When it is
+  `null`, those buttons are hidden and the row explains that copying/insertion is disabled until
+  an online daemon registration provides the id. The agent dropdown can still list agents via
+  the app connection, but per-agent insertion stays hidden with a short note.
+- Row id text shows the daemon-reported id when available, otherwise the app id.
+
+Verification: `npm run typecheck` exit 0; `npm test` — **3 files / 43 tests** (new
+`orchestrationServerId` cases: daemon id over app id, missing host, offline, disabled, no id,
+registry-only online). Live check: installed plugin revision 0.6.4 panel matched `online`;
+`paseo.hosts.client("srv_tucfpevzZM9i").agents.list()` returned
+`c0b5f172-452c-431c-8b35-e116683d8d9f`, and `agents.ref(id).run("Ответь ровно одним словом
+без пояснений: HOST_SYNC_OK")` returned `lastMessage: "HOST_SYNC_OK"` — orchestration through
+the daemon route delivers tasks to the remote agent.
