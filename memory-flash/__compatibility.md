@@ -1,7 +1,27 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.20.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
-verified against **Paseo 0.21.2 (2026-12-13)** — compatible.
+Current: plugin **0.20.4**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
+verified against **Paseo 0.22.2 (2026-12-21)** — compatible, lock-step with
+`memory-flash-client` 0.20.4.
+
+## Plugin 0.20.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.20.3 → 0.20.4): SDK pin, `PLUGIN_VERSION` in `shared/version.ts` and documentation, lock-step with
+`memory-flash-client` 0.20.4. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions only (`addSidebarFooterIcon`,
+  `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`, ACP options); nullable workspace
+  project fields were checked and this plugin does not read them; the `@deprecated` set stays at
+  twenty-three marks, none used.
+- **0.22.0 breaking change** (`notifyOnFinish` removed from Paseo's MCP `create_agent`/
+  `send_agent_prompt`) is Paseo's agent-tool surface, not the plugin's own `memory_*` MCP tools,
+  so nothing here changed.
+- **0.22.1** fixed `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0; `npm test` — **27 files / 308 tests** pass (bundle rebuilt).
+  Not verified live: no 0.22.x window was opened.
 
 ## Plugin 0.20.3 — note compaction (2026-12-14)
 

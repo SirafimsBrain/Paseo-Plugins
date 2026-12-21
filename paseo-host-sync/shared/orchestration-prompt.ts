@@ -103,7 +103,7 @@ export function formatPaseoRemoteServerPrompt(input: PaseoRemoteServerPromptInpu
 
   return [
     `Paseo host ${label} (serverId=${serverId}): send the task below to an existing agent on it.`,
-    `paseo_list_agents(serverId) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}); serverId in every call, no new agent. ${SELF_HOST_RULE} ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
+    `paseo_list_agents(serverId) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->}) → paseo_subscribe_agent({serverId, agentId}); serverId in every call, no new agent. ${SELF_HOST_RULE} ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
@@ -123,7 +123,7 @@ export function formatPaseoRemoteServerNewAgentPrompt(
 
   return [
     `Paseo host ${label} (serverId=${serverId}): create a NEW agent there and run the task below on it, not locally.`,
-    `paseo_list_workspaces(serverId) → paseo_list_profiles(serverId), take the profile that fits the task (if none fits, any provider configured on that host — say which) → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<task title>", initialPrompt:<text after --->, notifyOnFinish:true}) → report the new agentId. serverId in every call; if the target is your own host, create the agent locally. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
+    `paseo_list_workspaces(serverId) → paseo_list_profiles(serverId), take the profile that fits the task (if none fits, any provider configured on that host — say which) → paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<task title>", initialPrompt:<text after --->, subscribe:true}) → report the new agentId. serverId in every call; if the target is your own host, create the agent locally. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
@@ -138,7 +138,7 @@ export function formatPaseoRemoteAgentPrompt(input: PaseoRemoteAgentPromptInput)
 
   return [
     `Paseo host ${label} (serverId=${serverId}): send the task below to the EXISTING agent${title ? ` ${title}` : ""} agentId=${agentId}.`,
-    `paseo_get_agent_status({serverId, agentId}) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}); keep that exact pair in every call, never create or swap the agent. If you are agent ${agentId}, just do the task. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
+    `paseo_get_agent_status({serverId, agentId}) → paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->}) → paseo_subscribe_agent({serverId, agentId}); keep that exact pair in every call, never create or swap the agent. If you are agent ${agentId}, just do the task. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");
@@ -163,7 +163,7 @@ export function formatPaseoRemoteAgentsPrompt(
   return [
     "Paseo fan-out — send the task below to EACH existing agent listed:",
     ...lines,
-    `paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true}) per pair, that exact pair in every call, no new agents. If you are one of them, do the task yourself. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
+    `paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->}) → paseo_subscribe_agent({serverId, agentId}) per pair, that exact pair in every call, no new agents. If you are one of them, do the task yourself. ${PAYLOAD_RULE} ${FALLBACK_RULE}`,
     BLOCK_DIVIDER,
     "Task:",
   ].join("\n");

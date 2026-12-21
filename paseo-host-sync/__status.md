@@ -1,7 +1,7 @@
 # Status — paseo-host-sync
 
-Current: plugin **0.6.5**, `requirements.paseo >=0.19.0`, `requirements.app >=0.19.0`,
-`@getpaseo/plugin ^0.21.2`, verified against **Paseo 0.21.2 (2026-12-13)**.
+Current: plugin **0.6.6**, `requirements.paseo >=0.22.0`, `requirements.app >=0.19.0`,
+`@getpaseo/plugin ^0.22.2`, verified against **Paseo 0.22.2 (2026-12-21)**.
 
 This file carries the status notes that the *Status* column of the root `README.md` only
 summarises. Compatibility evidence lives in [`__compatibility.md`](./__compatibility.md),
@@ -9,10 +9,11 @@ technical detail in [`__doc.md`](./__doc.md).
 
 ## Verdict
 
-Compatible with Paseo 0.21.1. `npm run typecheck` and `npm test` (**36 tests**) pass.
+Compatible with Paseo 0.22.2. `npm run typecheck` and `npm test` (**43 tests**) pass. The floor is now `>=0.22.0` because the inserted orchestration prompts call `paseo_subscribe_agent` and pass `subscribe:true` to `paseo_create_agent`, both introduced in 0.22.0.
 
 ## Release notes
 
+- **0.6.6** — Paseo **0.22.0–0.22.2** compatibility (third digit +1: prompt fix). Paseo 0.22.0 removed `notifyOnFinish` from the MCP tools `create_agent` and `send_agent_prompt` and replaced it with durable agent subscriptions (`subscribe_agent` / `unsubscribe_agent` / `list_agent_subscriptions`) plus `detached`/`subscribe` options on `create_agent`. All four orchestration prompt builders now emit the new calls: `send_agent_prompt(...)` followed by `paseo_subscribe_agent({serverId, agentId})` for existing-agent, server and fan-out targets, and `subscribe:true` inside `paseo_create_agent(...)` for new-agent targets. The SDK pin moves to `@getpaseo/plugin ^0.22.2` (the 0.22.1 zod-aot type fix), `requirements.paseo` rises to `>=0.22.0`, and the tests assert the new payload shapes and the absence of `notifyOnFinish`. Evidence: typecheck exit 0, **3 files / 43 tests** pass. Not verified live: no 0.22.x window was opened.
 - **0.6.5** — copy/insert only the daemon-reported serverId (third digit +1: bugfix). Code review found that target copying and insertion used the app-side `row.serverId` for `Copy id`, server targets, new-agent targets, and per-agent/fan-out blocks, and offered them even for unregistered or offline/disabled registrations — values that `paseo_list_hosts` does not report, causing `host_unknown`. New `orchestrationServerId(row)` returns the daemon-reported id only for an enabled, online registration; the panel uses it everywhere and hides copy/insert buttons when it is `null`. Evidence: typecheck exit 0; **3 files / 43 tests**. Live: `paseo host ls` shows `pbx.cloud31` online (`srv_tucfpevzZM9i`, `ssh://pbx.cloud31`); `hosts.client("srv_tucfpevzZM9i")` listed the remote agent and `run(...)` delivered the prompt, reply `HOST_SYNC_OK`. Panel buttons not click-verified live.
 - **0.6.4** — broken daemon registration made visible and fixable (third digit +1: bugfix of the registration flow and row display). Live failure: the `pbx.cloud31` registration had been created with the guessed target `ssh://tucfpevzzm9i`, derived from the opaque app server id `srv_tucfpevzZM9i`; the daemon route stayed `offline` with `serverId=null` while the row showed a green **Registered** badge, and inserted orchestration blocks failed with `host_unknown`/`host_offline`. `suggestConnection` now prefills from the host label (`ssh://pbx.cloud31`, dots kept), `registrationBroken(row)` / `stateBadge` / `describeRow` expose a disabled or non-online matched registration (`Registered · offline`, daemon-route state, target, and that agents cannot route tasks), and **Remove** is offered for such a broken registration so the host can be re-registered correctly. Evidence: typecheck exit 0, **3 files / 39 tests**. Not verified live: the panel was not opened in a running window for this pass; the real registry was inspected read-only with `paseo host ls --json`.
 - **0.6.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin follows. Evidence: typecheck exit 0, **3 files / 36 tests** pass. Not verified live: this machine runs daemon 0.20.3.

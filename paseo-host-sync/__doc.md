@@ -295,7 +295,9 @@ Runtime-neutral formatters in `shared/orchestration-prompt.ts` generate English.
 - `PASEO_REMOTE_AGENT_TARGET_JSON`;
 - explicit no-create/no-substitute/no-SSH/no-local-fallback/no-omitted-serverId contract;
 - `paseo_list_hosts`, `paseo_get_agent_status`, `paseo_list_agents` preflight;
-- `paseo_send_agent_prompt` payload `{serverId, agentId, prompt, notifyOnFinish}`;
+- `paseo_send_agent_prompt` payload `{serverId, agentId, prompt}` followed by
+  `paseo_subscribe_agent({serverId, agentId})` for lifecycle notifications
+  (`notifyOnFinish` was removed in Paseo 0.22.0);
 - monitoring `paseo_get_agent_status`, `paseo_get_agent_activity` on the same target;
 - `activeTurnBehavior` guidance when relevant; verification before relying on inserted
   provider/model/workspace/status; permission routing only through Paseo tools whose
@@ -405,8 +407,9 @@ unambiguous conclusions:
 - carry exact `serverId` (and `agentId` for agent targets) and require both ids on every
   remote call, noting that omission routes to local `self`;
 - prescribe `paseo_list_hosts` → `paseo_get_agent_status` preflight and the
-  `paseo_send_agent_prompt({serverId, agentId, prompt, notifyOnFinish:true})` send, plus
-  status/activity monitoring; agent blocks forbid creating or substituting an agent;
+  `paseo_send_agent_prompt({serverId, agentId, prompt})` send plus its
+  `paseo_subscribe_agent({serverId, agentId})` subscription, and status/activity
+  monitoring; agent blocks forbid creating or substituting an agent;
 - end with `Task:` and forbid SSH/local fallback, demanding the actual Paseo error output.
 
 Remote-controlled display values (labels, titles, cwd, provider, model) pass through
@@ -563,7 +566,7 @@ spells the creation contract as an ordered, closed list of steps.
      explicit fallback ("if none fits, pick any provider configured on that
      host and say which you chose") → `paseo_create_agent({serverId,
      workspaceId, provider:"<profile provider/model>", title, initialPrompt,
-     notifyOnFinish:true, settings:<profile modeId/thinking/features>})` →
+     subscribe:true, settings:<profile modeId/thinking/features>})` →
      report the new agentId in the first reply, then monitor the pair;
   3. the same hard stop rule;
   4. `Task:`.

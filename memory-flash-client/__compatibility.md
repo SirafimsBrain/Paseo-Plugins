@@ -1,7 +1,21 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.20.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
-verified against **Paseo 0.21.2 (2026-12-13)** — compatible.
+Current: plugin **0.20.4**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
+verified against **Paseo 0.22.2 (2026-12-21)** — compatible, lock-step with `memory-flash` 0.20.4.
+
+## Plugin 0.20.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.20.3 → 0.20.4): SDK pin, `PLUGIN_VERSION` in `shared/version.ts` and documentation, lock-step with
+`memory-flash` 0.20.4. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: additive only; no deprecated API in use, and the
+  0.22.0 MCP `notifyOnFinish` removal does not reach this client's remote HTTP MCP injection.
+- **0.22.1** fixed the `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0; `npm test` — **12 files / 124 tests** pass. Not verified live:
+  no 0.22.x window was opened.
 
 ## Plugin 0.20.3 — lock-step with memory-flash 0.20.3 (2026-12-14)
 

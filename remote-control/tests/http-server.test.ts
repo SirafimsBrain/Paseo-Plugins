@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import * as http from "node:http";
+import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -82,5 +83,62 @@ describe("console http server", () => {
     expect(withCookie.status).toBe(401);
     const page = await fetch(`${base}/?token=nope`, { redirect: "manual" });
     expect(page.status).not.toBe(302);
+  });
+
+  it("answers 400 to a malformed request line and stays alive", async () => {
+    const raw = await new Promise<string>((resolve) => {
+      const socket = net.connect(server.boundTcpPort, "127.0.0.1", () => {
+        socket.write("GET http://[ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+      });
+      let data = "";
+      socket.setTimeout(2000, () => socket.destroy());
+      socket.on("data", (chunk) => {
+        data += chunk.toString();
+      });
+      socket.on("close", () => resolve(data));
+      socket.on("error", () => resolve(data));
+    });
+    expect(raw).toContain("400");
+    const health = await fetch(`${base}/health`);
+    expect(health.status).toBe(200);
+  });
+
+  it("answers 400 to a malformed percent-encoded path instead of throwing", async () => {
+    const res = await fetch(`${base}/api/sessions/%E0%A4%A/kill`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    expect(res.status).toBe(400);
+    const health = await fetch(`${base}/health`);
+    expect(health.status).toBe(200);
+  });
+
+  it("rejects a JSON body over 4 MiB with 413", async () => {
+    const settings = {
+      consolePort: 0,
+      autoLockMinutes: 0,
+      storeDir: "",
+      rdpBinary: "",
+      vncBinary: "",
+    };
+    const limited = new ConsoleHttpServer({
+      token: TOKEN,
+      port: 0,
+      settings: { load: () => settings, save: () => ({ settings, restart: false }) },
+    });
+    await limited.start();
+    try {
+      const body = JSON.stringify({ padding: "x".repeat(4 * 1024 * 1024 + 16) });
+      const res = await fetch(`${limited.origin}/api/settings`, {
+        method: "PATCH",
+        headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+        body,
+      });
+      expect(res.status).toBe(413);
+      const health = await fetch(`${limited.origin}/health`);
+      expect(health.status).toBe(200);
+    } finally {
+      await limited.stop();
+    }
   });
 });

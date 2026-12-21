@@ -1,8 +1,34 @@
 # Compatibility — command-center
 
-Current: plugin **0.17.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
-`@getpaseo/client ^0.21.2`. Verified against **Paseo 0.21.2 (2026-12-13)** — compatible,
+Current: plugin **0.17.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
+`@getpaseo/client ^0.22.2`. Verified against **Paseo 0.22.2 (2026-12-21)** — compatible,
 **no deprecated API in use**, with one defect fixed.
+
+## Plugin 0.17.2 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.17.1 → 0.17.2): SDK pins, documentation and one bugfix. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **Bugfix — scheduler bridge URL on a wildcard listen.** `server/daemon-connection.ts` built the
+  bridge URL straight from `daemon.listen`; a wildcard bind (`0.0.0.0:6767`, `*`, `[::]:6767`)
+  produced `ws://0.0.0.0:6767/ws`, which is not dialable on every platform. The bridge now dials
+  loopback with the same address family (`127.0.0.1` or `::1`).
+- **`@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions (`addSidebarFooterIcon`, the
+  `workspace.archive.before` check hook, `PluginUsageSource.locatorEnvKeys`), nullable workspace
+  project fields (`PluginWorkspaceSnapshot.project*`, `PluginHookWorkspace.projectId`) — this
+  plugin normalizes those fields defensively and still compiles unchanged — and the same 23
+  `@deprecated` marks, none used.
+- **`@getpaseo/client` `0.21.2 → 0.22.2`**: additive (`inspectWorkspaceArchive`, `unarchiveAgent`,
+  `archiveProviderSubagents`, `removeProject` options, `ProjectRemoveBlockedError`);
+  `localCredential` on `DaemonClient` options is replaced by `legacyLocalCredential`, and the
+  scheduler bridge passes neither. The `schedule*` surface it calls is unchanged.
+- **0.22.0 breaking change** (`notifyOnFinish` removed from MCP `create_agent`/`send_agent_prompt`)
+  does not reach this plugin: it uses SDK `waitForFinish`, which is unchanged.
+- **0.22.1** fixed the `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0 (both packages at 0.22.2); `npm test` — **24 files / 222
+  tests** pass (new `tests/daemon-connection.test.ts` covers the fix). Not verified live: no 0.22.x window was opened.
 
 ## Plugin 0.17.1 — Paseo 0.21.2 pass (2026-12-13)
 

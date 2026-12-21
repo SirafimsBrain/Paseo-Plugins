@@ -1,8 +1,27 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.3**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.2`.
-Verified against **Paseo 0.21.2 (2026-12-13)** — compatible, **no deprecated API in use**
+Current: plugin **0.10.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.22.2`.
+Verified against **Paseo 0.22.2 (2026-12-21)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.10.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.10.3 → 0.10.4): SDK pin and documentation; no source file changed. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: new opt-in surface (`addSidebarFooterIcon` with
+  `SidebarFooterIcon`, the `workspace.archive.before` check hook, `PluginUsageSource.locatorEnvKeys`,
+  ACP session-tree options) and nullable workspace project fields
+  (`PluginWorkspaceSnapshot.project`/`projectId`/`projectDisplayName`/`projectRootPath`/`projectKind`,
+  `PluginHookWorkspace.projectId`). The plugin reads none of those project fields; the deprecated
+  set stays at twenty-three marks, none referenced here.
+- **0.22.0 breaking change** (`notifyOnFinish` replaced by durable agent subscriptions in MCP
+  `create_agent`/`send_agent_prompt`) does not reach this plugin.
+- **0.22.1** fixed the `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0; `npm test` — **18 files / 135 tests** pass. Not verified live:
+  no 0.22.x window was opened.
 
 ## Plugin 0.10.3 — Paseo 0.21.2 pass (2026-12-13)
 

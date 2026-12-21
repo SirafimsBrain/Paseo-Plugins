@@ -1,8 +1,8 @@
 # Status — bunny-search
 
-Current: plugin **0.11.3**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.21.2`,
-verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**.
+Current: plugin **0.11.4**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.22.2`,
+verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -17,6 +17,7 @@ deprecates (`openPanel`) was never called here — the plugin opens its screen w
 
 ## Release notes
 
+- **0.11.4** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin and documentation only; no source file changed). The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff is additive (opt-in `addSidebarFooterIcon`, `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`; nullable workspace project fields the plugin does not read; same twenty-three `@deprecated` marks, none used). The 0.22.0 MCP breaking change (`notifyOnFinish` removed from Paseo's `create_agent`/`send_agent_prompt`) does not reach the plugin's own `web_search` surface. Evidence: typecheck exit 0, **15 files passed / 1 skipped, 205 tests passed / 2 skipped**. Not verified live: no 0.22.x window was opened.
 - **0.11.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin follows. The status stream already returns its cleanup from the 0.21.1 pass. Evidence: `npm run bundle` and typecheck exit 0, **15 files / 205 tests** (2 skipped live-search tests). Not verified live: this machine runs daemon 0.20.3.
 - **0.11.2** — the three 0.21.1 proposals, implemented (third digit +1: internal fixes, no new capability). Typography now comes from `theme.fontSize`, so `client/web.ts` and the `localStorage` read are gone and a size change reaches an open surface; `agent.open.before` takes `request.capabilities.mcpServers` instead of a per-open `agents.ref(id).refresh()`; the status-stream handler returns its cleanup, which 0.21.1 needs — an async handler that resolves to `undefined` closes the subscription. `requirements.paseo` rises to `>=0.21.1` for `request.capabilities`. UI text now inherits the host's own interface font, and monospace plugin text uses its own `"monospace"` stack. Evidence: typecheck exit 0, **15 files / 205 tests** (2 live-search tests skipped).
 - **0.11.1** — Paseo **0.21.1** compatibility pass (third digit +1: no new capability; one security fix, one test fix, pins). The 0.20.0 → 0.21.1 declarations are additive for every symbol this plugin uses and add **no new `@deprecated` mark**: a sidebar-view controller, `addChatFooterItem`, `ProjectIcon`, `PluginTheme.fontSize`, a `waiting` workspace indicator, notifications from agent tools and a `suppressed` notification result are opt-in and unused. Two fields now arrive on objects the plugin already handles — `PluginSessionOpenRequest.capabilities` (echoed back unchanged, which the 0.21.1 host accepts) and the required `AgentToolContext.notifications` (supplied by the test fake). Security: the mirrored `settings.json` that carries the provider API key is written and re-moded `0600`. Evidence: bundle exit 0, typecheck exit 0, **16 files / 205 tests**.

@@ -2,6 +2,24 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.5 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.32.4 → 0.32.5): SDK pin, `SCRIPT_VERSION` in `obsidian-bridge-install.sh` and documentation only. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions only (`addSidebarFooterIcon`,
+  `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`, ACP session-tree options);
+  nullable workspace project fields were checked and this plugin does not read them; the
+  `@deprecated` set stays at twenty-three marks, none used.
+- **0.22.0 breaking change** (`notifyOnFinish` removed from Paseo's MCP `create_agent`/
+  `send_agent_prompt`) is Paseo's agent-tool surface, not this plugin's own MCP server, so nothing
+  here changed.
+- **0.22.1** fixed `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0; `npm test` — **61 files / 520 tests** pass (MCP bundle
+  rebuilt). Not verified live: no 0.22.x window was opened.
+
 ## Plugin 0.32.4 — Paseo 0.21.2 pass (2026-12-13)
 
 Patch release (0.32.3 → 0.32.4): SDK pin and documentation only. Release checked:

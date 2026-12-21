@@ -48,6 +48,16 @@ function externalSessionRow(session: ExternalSessionInfo): Record<string, unknow
 
 export const DEFAULT_CONSOLE_HOST = "127.0.0.1";
 
+/** Caps a JSON request body so one client cannot grow the daemon's memory without bound. */
+const MAX_JSON_BODY_BYTES = 4 * 1024 * 1024;
+
+/** Rejection used to answer 413 instead of the generic 400. */
+class RequestBodyTooLargeError extends Error {
+  constructor() {
+    super("request body too large");
+  }
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -240,7 +250,15 @@ export class ConsoleHttpServer {
   }
 
   private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
-    const url = new URL(req.url ?? "/", "http://localhost");
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://localhost");
+    } catch {
+      // `new URL` throws on some malformed absolute-form request lines; an
+      // exception here would escape the server callback and stop the daemon.
+      this.sendJson(res, 400, { error: "bad request" });
+      return;
+    }
     for (const [name, value] of Object.entries(CONSOLE_SECURITY_HEADERS)) {
       res.setHeader(name, value);
     }
@@ -320,7 +338,7 @@ export class ConsoleHttpServer {
             const result = this.options.settings!.save(body);
             this.sendJson(res, 200, { ok: true, ...result });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -344,7 +362,7 @@ export class ConsoleHttpServer {
         try {
           this.sendJson(res, 200, { config: sshConfigView(loadSshConfigTree(this.sshConfigPath)) });
         } catch (cause) {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         }
         return;
       }
@@ -363,7 +381,7 @@ export class ConsoleHttpServer {
           const result = syncConnectionToSshConfig(connection, { configPath: this.sshConfigPath });
           this.sendJson(res, 200, { ok: true, ...result });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -436,7 +454,8 @@ export class ConsoleHttpServer {
       const sessionKillMatch = /^\/api\/sessions\/(.+)\/kill$/.exec(url.pathname);
       if (sessionKillMatch) {
         if (req.method !== "POST") { this.sendJson(res, 405, { error: "method not allowed" }); return; }
-        const sessionId = decodeURIComponent(sessionKillMatch[1]);
+        const sessionId = this.decodePathSegment(sessionKillMatch[1]);
+        if (sessionId === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         if (this.sessions?.get(sessionId)) {
           const ok = this.sessions.kill(sessionId);
           this.sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: "not found" });
@@ -446,7 +465,7 @@ export class ConsoleHttpServer {
         void this.terminals.kill(sessionId).then((ok) => {
           this.sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: "not found" });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -457,7 +476,7 @@ export class ConsoleHttpServer {
         void discoverVncClients().then((clients) => {
           this.sendJson(res, 200, { clients });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -470,7 +489,7 @@ export class ConsoleHttpServer {
           void this.terminals.list(workspaceId).then((terminals) => {
             this.sendJson(res, 200, { terminals });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -485,7 +504,7 @@ export class ConsoleHttpServer {
             });
             this.sendJson(res, 201, { terminal });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -498,14 +517,15 @@ export class ConsoleHttpServer {
       const terminalCaptureMatch = /^\/api\/terminals\/(.+)\/capture$/.exec(url.pathname);
       if (terminalCaptureMatch && this.terminals) {
         if (req.method !== "GET") { this.sendJson(res, 405, { error: "method not allowed" }); return; }
-        const captureId = decodeURIComponent(terminalCaptureMatch[1]);
+        const captureId = this.decodePathSegment(terminalCaptureMatch[1]);
+        if (captureId === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         const linesParam = Number(url.searchParams.get("lines") ?? "");
         void this.terminals.capture(captureId, {
           ...(Number.isFinite(linesParam) && linesParam > 0 ? { lines: linesParam } : {}),
         }).then((result) => {
           this.sendJson(res, 200, { ok: true, ...result });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -515,11 +535,12 @@ export class ConsoleHttpServer {
           this.sendJson(res, 405, { error: "method not allowed" });
           return;
         }
-        const terminalId = decodeURIComponent(terminalKillMatch[1]);
+        const terminalId = this.decodePathSegment(terminalKillMatch[1]);
+        if (terminalId === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         void this.terminals.kill(terminalId).then((ok) => {
           this.sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: "not found" });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -543,7 +564,7 @@ export class ConsoleHttpServer {
             const group = this.store!.createGroup({ id, parentId, name, color });
             this.sendJson(res, 201, { group });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -552,7 +573,8 @@ export class ConsoleHttpServer {
       }
       const groupMatch = /^\/api\/groups\/(.+)$/.exec(url.pathname);
       if (groupMatch && this.store) {
-        const id = decodeURIComponent(groupMatch[1]);
+        const id = this.decodePathSegment(groupMatch[1]);
+        if (id === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         if (req.method === "PATCH") {
           void this.readJsonBody(req).then((body) => {
             const patch: { name?: string; parentId?: string | null; color?: string | null } = {};
@@ -567,7 +589,7 @@ export class ConsoleHttpServer {
             if (!group) { this.sendJson(res, 404, { error: "not found" }); return; }
             this.sendJson(res, 200, { group });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -698,7 +720,7 @@ export class ConsoleHttpServer {
             });
             this.sendJson(res, 201, { connection: conn });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -711,7 +733,8 @@ export class ConsoleHttpServer {
       const connectionTestMatch = /^\/api\/connections\/(.+)\/test$/.exec(url.pathname);
       if (connectionTestMatch && this.store) {
         if (req.method !== "POST") { this.sendJson(res, 405, { error: "method not allowed" }); return; }
-        const testId = decodeURIComponent(connectionTestMatch[1]);
+        const testId = this.decodePathSegment(connectionTestMatch[1]);
+        if (testId === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         const testConn = this.store.getConnection(testId);
         if (!testConn) { this.sendJson(res, 404, { error: "not found" }); return; }
         if (testConn.protocol !== "ssh") {
@@ -732,7 +755,7 @@ export class ConsoleHttpServer {
             connection,
           });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -743,7 +766,8 @@ export class ConsoleHttpServer {
       const connectionCopyKeyMatch = /^\/api\/connections\/(.+)\/copy-key$/.exec(url.pathname);
       if (connectionCopyKeyMatch && this.store) {
         if (req.method !== "POST") { this.sendJson(res, 405, { error: "method not allowed" }); return; }
-        const copyKeyId = decodeURIComponent(connectionCopyKeyMatch[1]);
+        const copyKeyId = this.decodePathSegment(connectionCopyKeyMatch[1]);
+        if (copyKeyId === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         const copyKeyConnection = this.store.getConnection(copyKeyId);
         if (!copyKeyConnection) { this.sendJson(res, 404, { error: "not found" }); return; }
         void copyPublicKey(copyKeyConnection, {
@@ -752,13 +776,14 @@ export class ConsoleHttpServer {
         }).then((result) => {
           this.sendJson(res, 200, result);
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
       const connectionMatch = /^\/api\/connections\/(.+)$/.exec(url.pathname);
       if (connectionMatch && this.store) {
-        const id = decodeURIComponent(connectionMatch[1]);
+        const id = this.decodePathSegment(connectionMatch[1]);
+        if (id === null) { this.sendJson(res, 400, { error: "malformed path" }); return; }
         if (req.method === "GET") {
           const conn = this.store.getConnection(id);
           if (!conn) { this.sendJson(res, 404, { error: "not found" }); return; }
@@ -862,7 +887,7 @@ export class ConsoleHttpServer {
             if (!conn) { this.sendJson(res, 404, { error: "not found" }); return; }
             this.sendJson(res, 200, { connection: conn });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -893,7 +918,7 @@ export class ConsoleHttpServer {
           });
           res.end(result.content);
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -911,7 +936,7 @@ export class ConsoleHttpServer {
           const report = await importBundle(this.store!, this.vault, bundle, { mode });
           this.sendJson(res, 200, { ok: true, ...report });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -938,7 +963,7 @@ export class ConsoleHttpServer {
           });
           this.sendJson(res, 200, { ok: true, ...report });
         }).catch((cause) => {
-          this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+          this.sendRouteError(res, cause);
         });
         return;
       }
@@ -956,7 +981,7 @@ export class ConsoleHttpServer {
             applyGhosttySettings(settings as never);
             this.sendJson(res, 200, { ok: true, settings: loadGhosttySettings() });
           }).catch((cause) => {
-            this.sendJson(res, 400, { error: cause instanceof Error ? cause.message : String(cause) });
+            this.sendRouteError(res, cause);
           });
           return;
         }
@@ -1036,8 +1061,27 @@ export class ConsoleHttpServer {
   private readJsonBody(req: http.IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
-      req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      let size = 0;
+      let done = false;
+      const fail = (cause: unknown): void => {
+        if (done) return;
+        done = true;
+        reject(cause instanceof Error ? cause : new Error(String(cause)));
+      };
+      req.on("data", (chunk) => {
+        if (done) return;
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_JSON_BODY_BYTES) {
+          fail(new RequestBodyTooLargeError());
+          req.resume();
+          return;
+        }
+        chunks.push(buffer);
+      });
       req.on("end", () => {
+        if (done) return;
+        done = true;
         const text = Buffer.concat(chunks).toString("utf8").trim();
         if (text.length === 0) {
           resolve({});
@@ -1049,8 +1093,23 @@ export class ConsoleHttpServer {
           reject(cause instanceof Error ? cause : new Error(String(cause)));
         }
       });
-      req.on("error", reject);
+      req.on("error", fail);
     });
+  }
+
+  /** Decodes one URL path segment; malformed percent escapes answer 400 instead of throwing. */
+  private decodePathSegment(value: string): string | null {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Answers a route failure, mapping an oversized body to 413. */
+  private sendRouteError(res: http.ServerResponse, cause: unknown): void {
+    const status = cause instanceof RequestBodyTooLargeError ? 413 : 400;
+    this.sendJson(res, status, { error: cause instanceof Error ? cause.message : String(cause) });
   }
 
   /** The cookie the tokenized page request installs (see `handleRequest`). */

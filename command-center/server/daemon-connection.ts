@@ -32,8 +32,16 @@ export function daemonWsUrl(): string {
   const match = listen.match(/^\[([^\]]+)\]:(\d{1,5})$/) ?? listen.match(/^(.+?):(\d{1,5})$/);
   const host = match?.[1] ?? "127.0.0.1";
   const port = match?.[2] ?? "6767";
-  const ipv6 = host.includes(":");
-  return `ws://${ipv6 ? `[${host}]` : host}:${port}/ws`;
+  // A wildcard listen address is not dialable on every platform, so connect
+  // through loopback with the same address family.
+  const dialHost =
+    host === "0.0.0.0" || host === "*" || host === ""
+      ? "127.0.0.1"
+      : host === "::"
+        ? "::1"
+        : host;
+  const ipv6 = dialHost.includes(":");
+  return `ws://${ipv6 ? `[${dialHost}]` : dialHost}:${port}/ws`;
 }
 
 let cached: DaemonClient | null = null;

@@ -1,8 +1,26 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.3**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.21.2`. Verified against **Paseo 0.21.2 (2026-12-13)** — compatible,
+Current: plugin **0.11.4**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
+`@getpaseo/plugin ^0.22.2`. Verified against **Paseo 0.22.2 (2026-12-21)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.11.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.11.3 → 0.11.4): SDK pin and documentation; no source file changed. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions only (`addSidebarFooterIcon`,
+  `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`, ACP options); nullable workspace
+  project fields were checked and this plugin does not read them; the `@deprecated` set stays at
+  twenty-three marks, none used.
+- **0.22.0 breaking change** (`notifyOnFinish` removed from Paseo's MCP `create_agent`/
+  `send_agent_prompt`) does not reach this plugin: it registers its own `web_search` MCP tool and
+  its own agent tool, none of which used `notifyOnFinish`.
+- **0.22.1** fixed `zod-aot` type errors of plugins built against 0.22.0; the 0.22.2 pin resolves it.
+- Verified: `npm run typecheck` exit 0; `npm test` — **15 files passed / 1 skipped, 205 tests passed /
+  2 skipped** (bundle rebuilt). Not verified live: no 0.22.x window was opened.
 
 ## Plugin 0.11.3 — Paseo 0.21.2 pass (2026-12-13)
 

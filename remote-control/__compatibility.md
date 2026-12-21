@@ -1,9 +1,35 @@
 # Compatibility — remote-control
 
-Current: plugin **1.6.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.2).
-Verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**, no deprecated API in use,
-with two defects fixed.
+Current: plugin **1.6.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.22.2).
+Verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**, no deprecated API in use,
+with three HTTP server defects fixed.
+
+## Plugin 1.6.3 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (1.6.2 → 1.6.3): SDK pin, documentation and three hardening fixes in the console HTTP
+server. No RPC, route, setting, store or vault shape changed. Releases checked:
+[0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **Malformed request line crash.** `handleRequest` called `new URL(req.url, "http://localhost")`
+  without a guard; an absolute-form request line that `new URL` rejects
+  (for example `GET http://[ HTTP/1.1`) threw out of the server callback and could stop the
+  daemon. It now answers `400 bad request`.
+- **Malformed percent-encoding crash.** Seven `/api/...` routes called `decodeURIComponent` on a
+  path capture without a guard (`/api/sessions/%E0%A4%A/kill` and the matching group, connection,
+  terminal and key routes). A `try`-guarded `decodePathSegment` now answers `400 malformed path`.
+- **Unbounded JSON body.** `readJsonBody` accumulated chunks with no limit; it now caps the body
+  at **4 MiB** and answers `413 request body too large` through `sendRouteError`.
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions only
+  (`addSidebarFooterIcon`/`SidebarFooterIcon`, the `workspace.archive.before` check hook,
+  `PluginUsageSource.locatorEnvKeys`, ACP session-tree options); the workspace project fields
+  became nullable and this plugin already renders them with `?? "(none)"`; the `@deprecated`
+  set stays at twenty-three marks, none used. The 0.22.0 MCP `notifyOnFinish` removal does not
+  reach this plugin.
+- Evidence: `npm run typecheck` exit 0 (plugin and console projects); `npm test` — **24 files /
+  252 tests** pass. Not verified live: no 0.22.x window was opened.
 
 ## Plugin 1.6.2 — console security headers (2026-12-13)
 

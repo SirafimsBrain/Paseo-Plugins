@@ -35,8 +35,10 @@ describe("formatPaseoRemoteServerPrompt", () => {
     // Routing: exact tool chain, serverId in every call, no agent creation.
     expect(prompt).toContain("paseo_list_agents(serverId)");
     expect(prompt).toContain(
-      "paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true})",
+      "paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->})",
     );
+    expect(prompt).toContain("paseo_subscribe_agent({serverId, agentId})");
+    expect(prompt).not.toContain("notifyOnFinish");
     expect(prompt).toContain("serverId in every call");
     expect(prompt).toContain("no new agent");
     // Self-host guard.
@@ -80,8 +82,9 @@ describe("formatPaseoRemoteServerNewAgentPrompt", () => {
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(prompt).toContain(
-      'paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<task title>", initialPrompt:<text after --->, notifyOnFinish:true})',
+      'paseo_create_agent({serverId, workspaceId, provider:"<profile provider/model>", title:"<task title>", initialPrompt:<text after --->, subscribe:true})',
     );
+    expect(prompt).not.toContain("notifyOnFinish");
     expect(prompt).toContain("report the new agentId");
     expect(prompt).toContain("any provider configured on that host");
     expect(prompt).toContain("if the target is your own host, create the agent locally");
@@ -170,8 +173,10 @@ describe("formatPaseoRemoteAgentsPrompt (multi-agent fan-out)", () => {
     );
     expect(lines[3]).toContain("per pair");
     expect(lines[3]).toContain(
-      "paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->, notifyOnFinish:true})",
+      "paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->})",
     );
+    expect(lines[3]).toContain("paseo_subscribe_agent({serverId, agentId})");
+    expect(lines[3]).not.toContain("notifyOnFinish");
     expect(lines[3]).toContain("no new agents");
     expect(lines[3]).toContain("If you are one of them, do the task yourself.");
     expect(lines[3]).toContain('Send only the text after "---", verbatim');

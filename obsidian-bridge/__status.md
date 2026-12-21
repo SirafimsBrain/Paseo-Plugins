@@ -1,7 +1,7 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.32.4**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.2`,
-verified against **Paseo 0.21.2 (2026-12-13)** — **compatible**.
+Current: plugin **0.32.5**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
+verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -32,6 +32,7 @@ and are listed as proposals instead of being adopted unasked.
 
 ## Release notes
 
+- **0.32.5** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin, `SCRIPT_VERSION` in `obsidian-bridge-install.sh` and documentation). The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff is additive (opt-in `addSidebarFooterIcon`, `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`, ACP options; nullable workspace project fields the plugin does not read; same twenty-three `@deprecated` marks, none used). The 0.22.0 MCP breaking change (`notifyOnFinish` removed from Paseo's `create_agent`/`send_agent_prompt`) does not reach this plugin's own MCP server. Evidence: typecheck exit 0, **61 files / 520 tests** pass (MCP bundle rebuilt). Not verified live: no 0.22.x window was opened.
 - **0.32.4** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin and `package-lock.json` follow. The coalesced status stream from 0.32.3 already returns its cleanup. Evidence: typecheck exit 0, **61 files / 520 tests** pass. Not verified live: this machine runs daemon 0.20.3.
 - **0.32.3** — **Code text marker, coalesced status stream, release lock fix** (third digit +1: no new capability). (1) The role map, the semantic line, the Obsidian line, a hit's path and the note preview are marked with the host's `data-pmono` flag through `client/mono-text.ts` (`dataSet` on web only, where the host's stylesheet reads it), so Paseo's interface-font rule stops painting them; the always-empty `monoFontFamily` plumbing is gone from `shared/host-fonts.ts` and `client/use-host-typography.ts`. Paseo 0.21.1 gives plugins no code font, so those spans now keep the host's default font. (2) `status-stream` coalesces a burst of indexer notifications into one push per 400 ms window and still ends on the last state, so indexing a large vault no longer sends one RPC event per changed note. (3) The tag `obsidian-bridge@0.32.2` failed its release workflow in the **Install** step: the runner's npm 10 refused the lock file that npm 12 wrote, because it left out nested `@esbuild/*` platform entries (`Missing: @esbuild/win32-x64@0.28.2 from lock file`). `package-lock.json` is regenerated with npm 10, and `npm ci --ignore-scripts` now passes under both npm 10 and npm 12. Evidence: typecheck exit 0, tests **61 files / 520 tests**.
 - **0.32.2** — **Paseo 0.21.1 compatibility pass** (third digit +1: internal changes, no new capability). Typography now

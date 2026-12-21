@@ -4,6 +4,7 @@
 
 | Paseo | Date | SDK | Result |
 | ----- | ---- | --- | ------ |
+| 0.22.2 | 2026-12-21 | `@getpaseo/plugin ^0.22.2` | Compatible — 0.22.0 breaking-change migration (0.6.6): orchestration prompts use `paseo_subscribe_agent` and `subscribe:true` instead of the removed `notifyOnFinish`; `requirements.paseo >=0.22.0`; typecheck and 43 tests pass |
 | 0.21.2 | 2026-12-13 | `@getpaseo/plugin ^0.21.2` | Compatible — pin-only release (0.6.3): typecheck and 36 tests pass; SDK diff is `package.json` only (zod peer 4.6.7) |
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |
 | 0.20.0 | 2026-12-07 | `@getpaseo/plugin ^0.20.0` | Compatible — typecheck and 13 tests pass; pin-only release (0.1.1) |
@@ -18,6 +19,33 @@
 | 0.20.0 | 2026-12-08 | `@getpaseo/plugin ^0.20.0` | Compatible — compact 4-line blocks + agent rules button (0.6.0): typecheck and 36 tests pass |
 | 0.21.1 | 2026-12-11 | `@getpaseo/plugin ^0.21.1` | Compatible — pin-only release (0.6.1): typecheck and 36 tests pass |
 | 0.21.1 | 2026-12-11 | `@getpaseo/plugin ^0.21.1` | Compatible — typography from `theme.fontSize` (0.6.2): typecheck and 36 tests pass |
+
+## Plugin 0.6.6 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
+
+Patch release (0.6.5 → 0.6.6): prompt-text compatibility fix, SDK pin and `requirements.paseo`.
+Releases checked: [0.22.0](https://github.com/getpaseo/paseo/releases/tag/v0.22.0),
+[0.22.1](https://github.com/getpaseo/paseo/releases/tag/v0.22.1),
+[0.22.2](https://github.com/getpaseo/paseo/releases/tag/v0.22.2).
+
+- **The breaking change that reached this plugin.** 0.22.0 replaced `notifyOnFinish` on Paseo's MCP
+  tools `create_agent` and `send_agent_prompt` with durable agent subscriptions — `subscribe_agent`,
+  `unsubscribe_agent`, `list_agent_subscriptions` — and explicit `detached` and `subscribe`
+  options on `create_agent`. Because this plugin inserts agent instructions that name those tools,
+  every inserted/copied block would have told the orchestrating agent to pass a removed option.
+  All four builders in `shared/orchestration-prompt.ts` now emit the 0.22.0 surface:
+  `paseo_send_agent_prompt({serverId, agentId, prompt:<text after --->}) →
+  paseo_subscribe_agent({serverId, agentId})` for the server, existing-agent and fan-out blocks, and
+  `paseo_create_agent({..., initialPrompt:<text after --->, subscribe:true})` for the new-agent block.
+  `requirements.paseo` rises from `>=0.19.0` to `>=0.22.0`; `requirements.app` stays `>=0.19.0`.
+- **SDK `@getpaseo/plugin` `0.21.2 → 0.22.2`**: opt-in additions only (`addSidebarFooterIcon`,
+  the `workspace.archive.before` check hook, `PluginUsageSource.locatorEnvKeys`, ACP options) and
+  nullable workspace project fields the plugin does not read; same twenty-three `@deprecated`
+  marks, none used. 0.22.1 fixed `zod-aot` type errors of plugins built against 0.22.0.
+- **Block sizes stay within the existing limits** (server < 700, new-agent < 900, fan-out rule
+  line one line). Tests assert the new payload shapes and that no block contains `notifyOnFinish`.
+- Evidence: `npm run typecheck` exit 0; `npm test` — **3 files / 43 tests** pass. Not verified live:
+  no 0.22.x window was opened, so the inserted blocks were reviewed as text and tests, not run
+  against a live remote host.
 
 ## Plugin 0.6.2 — typography from `theme.fontSize` (2026-12-11)
 
