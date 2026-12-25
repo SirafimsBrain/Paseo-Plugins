@@ -2,7 +2,7 @@
 // windows this plugin spawned and can kill them.
 
 import { describe, expect, it } from "vitest";
-import { ExternalSessionRegistry } from "../server/sessions";
+import { archiveWarningsForWorkspace, ExternalSessionRegistry } from "../server/sessions";
 
 const connection = { id: "conn_1", name: "desktop", host: "10.0.0.7", port: 3389 };
 
@@ -115,6 +115,29 @@ describe("ExternalSessionRegistry", () => {
     expect(cleaned).toEqual(["/run/z"]);
     expect(signals).toEqual([]);
     expect(registry.list()).toEqual([]);
+  });
+});
+
+// Paseo 0.22.2 `workspace.archive.before`: warn about live sessions in a workspace.
+describe("archive warnings", () => {
+  it("warns only about running sessions of the archived workspace", () => {
+    const registry = new ExternalSessionRegistry({ isAlive: () => true });
+    registry.register({ connection, protocol: "rdp", pid: 41, binary: "xfreerdp3", workspaceId: "ws-1" });
+    registry.register({ connection, protocol: "vnc", pid: 42, binary: "vncviewer", workspaceId: "ws-2" });
+    const finished = registry.register({
+      connection,
+      protocol: "rdp",
+      pid: 43,
+      binary: "xfreerdp3",
+      workspaceId: "ws-1",
+    });
+    registry.markExited(finished.id, { code: 0 });
+
+    const warnings = archiveWarningsForWorkspace(registry.list(), "ws-1");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({ code: "remote-control-running-sessions" });
+    expect(warnings[0].message).toContain("desktop");
+    expect(archiveWarningsForWorkspace(registry.list(), "ws-none")).toEqual([]);
   });
 });
 

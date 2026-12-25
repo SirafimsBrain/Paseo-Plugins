@@ -56,7 +56,7 @@ Each record:
 | ----- | ------- |
 | `id` | `conn_<base36>`; supplied id wins (used by the UI to update) |
 | `label` | human name, e.g. `office-memory` |
-| `url` | MCP endpoint, normalized: scheme defaulted to `http://`, empty path set to `/mcp` |
+| `url` | MCP endpoint, normalized: scheme defaulted to `http://`, empty path set to `/mcp`; since 0.20.0 only `http://` and `https://` are accepted (other explicit schemes are rejected at save and before any probe request) |
 | `secret` | the API key (`mf_live_…`) — written here, never returned to the UI |
 | `keyPrefix` | first 12 characters, the only key material the UI ever sees |
 | `enabled` | whether the connection is injected into agents |
@@ -206,9 +206,13 @@ Current suite: **9 files / 97 tests** (`npm test`).
 
 ## 12. Compatibility
 
-Current: **Paseo 0.17.1** (2026-11-21), `requirements.paseo >=0.17.0`, SDK
-`@getpaseo/plugin ^0.17.1`; `npm run typecheck` and `npm test` (**9 files / 97
-tests**) pass on 2026-12-01 against the 0.16.1 plugin. The 0.14.0–0.17.1 passes
+Current: **Paseo 0.22.4** (2026-12-25), `requirements.paseo >=0.22.2`, SDK
+`@getpaseo/plugin ^0.22.4`; `npm run typecheck` and `npm test` (**12 files / 127
+tests**) pass against plugin 0.20.0 (lock-step with memory-flash 0.20.0).
+Plugin 0.20.0 adds the `memory-flash-client-footer` sidebar footer icon and
+restricts connection URLs to `http://` / `https://` (rejected at save and before
+any probe request; invalid records dropped at load). The earlier 0.17.1 baseline
+had 9 files / 97 tests on 2026-12-01 against the 0.16.1 plugin. The 0.14.0–0.17.1 passes
 are recorded in §17–§21; the latest behaviour changes are in §22. No deprecated
 plugin API remains: the hooks use `server.addHook` (§20.2).
 
@@ -228,7 +232,7 @@ Earlier, built against Paseo `0.10.3` with `@getpaseo/plugin@0.10.1`:
 ## 13. Limitations and roadmap
 
 - **One key per connection, no rotation helper.** Rotating means generating a new key on the memory host, editing the connection, then revoking the old key. A "rotate" action that walks both sides would be nicer.
-- **No TLS.** The endpoint is plain HTTP by design; a VPN or an SSH tunnel is the intended front. A future `https` URL is already accepted by the URL normalizer.
+- **No TLS.** The endpoint is plain HTTP by design; a VPN or an SSH tunnel is the intended front. An explicit `https://` URL is accepted by the URL normalizer, while any other scheme is rejected.
 - **No fan-out.** Each agent gets the tools of every enabled connection, which means the same tool names (`memory_search`, …) can appear more than once when several hosts are enabled. A future release could namespace tools per connection.
 - **The generated UUID is per-process until pinned.** Restarting the daemon yields a new generated identity unless the user pins one; the memory host therefore sees a new client id after each restart. Pinning is one click in the settings screen.
 - **Version is tied to memory-flash.** Since 0.16.1 both plugins are released under one number (memory-flash 0.16.1 ↔ memory-flash-client 0.16.1), so the release workflow can state which interface pair is supported. A change that only touches the client still bumps the shared number; `tests/version.test.ts` keeps `PLUGIN_VERSION` equal to `package.json`.
@@ -962,8 +966,9 @@ unknown provider capabilities, a shared OpenCode service, a probe timeout shared
 One observation is recorded rather than changed:
 
 1. `normalizeUrl()` keeps a scheme other than `http(s)` as typed (`htps://…`), so it fails at probe
-   time with a network error instead of being rejected when saved. A save-time scheme check would be
-   a behaviour change, so it stays a recommendation.
+   time with a network error instead of being rejected when saved. **Closed in 0.20.0:** an explicit
+   non-`http(s)` scheme now throws a clear error; `saveConnection()` refuses the save, `load()` drops
+   invalid records, and `probeConnection()` fails before any fetch.
 
 A second observation is closed: 0.19.2 gave all three probe requests `redirect: "error"`. Node did
 strip `Authorization` on a cross-origin redirect, but the check still answered for a host the user

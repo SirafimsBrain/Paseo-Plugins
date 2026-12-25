@@ -1,7 +1,17 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)**.
+Current: plugin **0.20.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)**.
+
+## Plugin 0.20.0 — lock-step release and the 0.22.3 / 0.22.4 check (2026-12-25)
+
+Minor release (0.19.2 → 0.20.0), in lock-step with `memory-flash-client` 0.20.0: the new
+functionality is in the client (footer icon, http/https-only URLs). No MCP tool, RPC name,
+settings key, HTTP endpoint or database schema changed; the SDK pin moves to `^0.22.4` and
+`requirements.paseo` stays `>=0.21.1`. Paseo 0.22.3 and 0.22.4 change no plugin API.
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.22.4; `npm test` — **26 files / 293 tests**.
+Not verified live: no 0.22.4 window was opened.
 
 ## Plugin 0.19.2 — code text marker (2026-12-12)
 

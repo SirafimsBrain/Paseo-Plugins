@@ -72,12 +72,12 @@ MIT. See [LICENSE](./LICENSE).
 
 | Plugin | Ver. | Verified Paseo | Requirement | SDK | Status | Details |
 | ------ | ---- | -------------- | ----------- | --- | ------ | ------- |
-| [session-manager](./session-manager/README.md) | 0.10.2 | 0.21.1 (2026-12-11) | `>=0.19.0` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./session-manager/__status.md) | [__compatibility.md](./session-manager/__compatibility.md) |
+| [session-manager](./session-manager/README.md) | 0.11.0 | 0.22.4 (2026-12-25) | `>=0.22.2` | `@getpaseo/plugin ^0.22.4` | Compatible — [__status.md](./session-manager/__status.md) | [__compatibility.md](./session-manager/__compatibility.md) |
 | [command-center](./command-center/README.md) | 0.17.0 | 0.21.1 (2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` + `@getpaseo/client ^0.21.1` | Compatible — [__status.md](./command-center/__status.md) | [__compatibility.md](./command-center/__compatibility.md) |
-| [memory-flash](./memory-flash/README.md) | 0.19.2 | 0.21.1 (2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
-| [bunny-search](./bunny-search/README.md) | 0.11.2 | 0.21.1 (2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./bunny-search/__status.md) | [__compatibility.md](./bunny-search/__compatibility.md) |
-| [memory-flash-client](./memory-flash-client/README.md) | 0.19.2 | 0.21.1 (2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./memory-flash-client/__status.md) | [__compatibility.md](./memory-flash-client/__compatibility.md) |
-| [remote-control](./remote-control/README.md) | 1.6.0 | 0.21.1 (2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` | Compatible as-is — [__status.md](./remote-control/__status.md) | [__compatibility.md](./remote-control/__compatibility.md) |
+| [memory-flash](./memory-flash/README.md) | 0.20.0 | 0.22.4 (2026-12-25) | `>=0.21.1` | `@getpaseo/plugin ^0.22.4` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
+| [bunny-search](./bunny-search/README.md) | 0.12.0 | 0.22.4 (2026-12-25) | `>=0.22.2` | `@getpaseo/plugin ^0.22.4` | Compatible — [__status.md](./bunny-search/__status.md) | [__compatibility.md](./bunny-search/__compatibility.md) |
+| [memory-flash-client](./memory-flash-client/README.md) | 0.20.0 | 0.22.4 (2026-12-25) | `>=0.22.2` | `@getpaseo/plugin ^0.22.4` | Compatible — [__status.md](./memory-flash-client/__status.md) | [__compatibility.md](./memory-flash-client/__compatibility.md) |
+| [remote-control](./remote-control/README.md) | 1.7.0 | 0.22.4 (2026-12-25) | `>=0.22.2` | `@getpaseo/plugin ^0.22.4` | Compatible — [__status.md](./remote-control/__status.md) | [__compatibility.md](./remote-control/__compatibility.md) |
 | [paseo-host-sync](./paseo-host-sync/README.md) | 0.6.2 | 0.21.1 (2026-12-11) | `>=0.19.0` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./paseo-host-sync/__status.md) | [__compatibility.md](./paseo-host-sync/__compatibility.md) |
 | [obsidian-bridge](./obsidian-bridge/README.md) | 0.32.3 | 0.21.1 (SDK 0.21.1, 2026-12-11) | `>=0.21.1` | `@getpaseo/plugin ^0.21.1` | Compatible — [__status.md](./obsidian-bridge/__status.md) | [__compatibility.md](./obsidian-bridge/__compatibility.md) |
 

@@ -1,7 +1,7 @@
 # Status — session-manager
 
-Current: plugin **0.10.2**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use and
+Current: plugin **0.11.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, no deprecated API in use and
 nothing new deprecated by the release.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -18,6 +18,7 @@ its own scrolling.
 
 ## Release notes
 
+- **0.11.0** — Paseo 0.22.2 surface adopted (second digit +1: new functionality). `addSidebarFooterIcon` adds a compact footer icon (`session-manager-footer`) with a session-count badge and the same summary popover; `workspace.archive.before` returns a warning for a workspace the trust ledger marks untrusted, so Paseo asks before archiving it. `requirements.paseo` and `requirements.app` rise to `>=0.22.2`; the SDK pin moves to `^0.22.4`. Paseo 0.22.3 and 0.22.4 change no plugin API (catalog, provider and app fixes). Evidence: typecheck exit 0, **18 files / 136 tests**. Not verified live: neither the footer icon nor the archive warning was observed in a 0.22.4 window.
 - **0.10.2** — typography from `theme.fontSize` (third digit +1: internal change). `shared/host-fonts.ts` builds the scale from the sizes Paseo already scaled instead of reading `@paseo:app-settings` out of web `localStorage`; both panels pass the `theme` they already receive, and the hook passes it through. `client/web.ts` is deleted, so no `client/` module touches a DOM global. UI text inherits the host's own interface font; monospace text uses its own `"monospace"` stack; a host older than 0.21.1 gets the default sizes, so the floor stays `>=0.19.0`. Evidence: typecheck exit 0, **18 files / 135 tests**. Not verified live: the panels were not opened in a 0.21.1 window.
 
 - **0.10.1** — Paseo **0.21.1** compatibility pass (third digit +1: no new capability; one security fix and the pin). The 0.20.0 → 0.21.1 declarations add **no new `@deprecated` mark** and leave every symbol this plugin uses unchanged; the new surface (sidebar-view controller, chat footer items, `ProjectIcon`, `PluginTheme.fontSize`, a `waiting` indicator, notifications from agent tools, `suppressed` notification results) is opt-in and unused, and this plugin registers neither an agent tool nor an `agent.open.before` hook, so the two new request fields never arrive. Security: "export before delete" now creates its directory `0700` and re-modes every written transcript `0600` — they were world-readable on a default umask. Evidence: typecheck exit 0, **18 files / 135 tests**.

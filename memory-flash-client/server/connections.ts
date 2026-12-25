@@ -58,7 +58,8 @@ function load(): ConnectionsFile {
       const connections = ((parsed as ConnectionsFile).connections as unknown[])
         .map((entry) => connectionSchema.safeParse(entry))
         .filter((result) => result.success)
-        .map((result) => (result as { success: true; data: Connection }).data);
+        .map((result) => (result as { success: true; data: Connection }).data)
+        .filter((connection) => validateConnectionUrl(connection.url) === null);
       return { version: 1, connections };
     }
   } catch {
@@ -81,20 +82,63 @@ function save(file: ConnectionsFile): void {
   fs.renameSync(temp, target);
 }
 
-/** Normalizes a pasted endpoint: adds `http://` and the `/mcp` path. */
+const HTTP_PROTOCOLS = new Set(["http:", "https:"]);
+
+/** True when the input carries a real URL scheme instead of a host port. */
+function hasExplicitScheme(value: string): boolean {
+  const match = /^([a-z][a-z0-9+.-]*):/i.exec(value);
+  if (match === null) return false;
+  if (value.startsWith(`${match[1]}://`)) return true;
+  // `host:1234` is a host and a port, not a scheme.
+  return !/^\d+(\/|$)/.test(value.slice(match[1].length + 1));
+}
+
+/**
+ * Normalizes a pasted endpoint: adds `http://` and the `/mcp` path.
+ *
+ * Only `http` and `https` are accepted. An explicit other scheme throws an
+ * actionable error here instead of failing later inside `fetch` (which used to
+ * report a generic network failure).
+ */
 export function normalizeUrl(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return trimmed;
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
-    ? trimmed
-    : `http://${trimmed}`;
+  const withScheme = hasExplicitScheme(trimmed) ? trimmed : `http://${trimmed}`;
+  let url: URL;
   try {
-    const url = new URL(withScheme);
-    if (!url.pathname || url.pathname === "/") url.pathname = "/mcp";
-    return url.toString();
+    url = new URL(withScheme);
   } catch {
     // Not parseable — hand the trimmed value back; the probe reports why.
     return trimmed;
+  }
+  if (!HTTP_PROTOCOLS.has(url.protocol)) {
+    throw new Error(`Unsupported URL scheme "${url.protocol}". Use http:// or https://.`);
+  }
+  if (!url.pathname || url.pathname === "/") url.pathname = "/mcp";
+  return url.toString();
+}
+
+/** Empty when the endpoint is usable, otherwise a user-facing reason. */
+export function validateConnectionUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return "The memory host URL is empty.";
+  let normalized: string;
+  try {
+    normalized = normalizeUrl(trimmed);
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+  try {
+    const url = new URL(normalized);
+    if (!HTTP_PROTOCOLS.has(url.protocol)) {
+      return `Unsupported URL scheme "${url.protocol}". Use http:// or https://.`;
+    }
+    if (url.hostname.length === 0) {
+      return "Enter a valid URL (http:// or https://).";
+    }
+    return null;
+  } catch {
+    return "Enter a valid URL (http:// or https://).";
   }
 }
 
@@ -120,6 +164,10 @@ export function saveConnection(
     input.id && input.id.trim().length > 0
       ? input.id
       : `conn_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const urlError = validateConnectionUrl(input.url);
+  if (urlError !== null) {
+    return { ok: false, id: input.id?.trim() ?? "", error: urlError };
+  }
   const existing = file.connections.find((entry) => entry.id === id);
   const record: Connection = {
     ...input,

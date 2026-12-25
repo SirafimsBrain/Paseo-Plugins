@@ -1,8 +1,22 @@
 # Compatibility — remote-control
 
-Current: plugin **1.6.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.21.1).
-Verified against **Paseo 0.21.1 (2026-12-11)** — **compatible**, no deprecated API in use.
+Current: plugin **1.7.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.22.4).
+Verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.7.0 — archive warning, 0.22.3 / 0.22.4 check, `terminateProcessWith` status (2026-12-25)
+
+Minor release (1.6.0 → 1.7.0, second digit +1: new functionality).
+
+| Item | What changed |
+| --- | --- |
+| `workspace.archive.before` (0.22.2) | **adopted**: returns a warning when the archived workspace still has running Remote Control sessions — RDP/VNC windows registered for that workspace (code `remote-control-running-sessions`) and live SSH terminals (code `remote-control-running-ssh`). Paseo blocks a non-forced archive until the user confirms |
+| `requirements.paseo` | `>=0.21.1` → `>=0.22.2` |
+| Suggestion 4: `terminateProcessWith` | **still blocked**: declared in `@getpaseo/plugin@0.22.4` `dist/server/process.d.ts` but not exported from `@getpaseo/plugin/server` (only `spawnProcess`, `execCommand`, `terminateProcess`), and package exports has no `./server/process` path. The POSIX group signal (`kill -pid`) and Windows `terminateProcess` stay |
+| Paseo 0.22.3 / 0.22.4 | release notes checked: no plugin API change; the SDK diff `0.21.1 → 0.22.4` is additive for this plugin |
+
+Evidence: `npm run typecheck` exit 0 (plugin and console project) against SDK 0.22.4; `npm test` — **24 files / 248 tests**.
+Not verified live: the archive warning was not observed in a 0.22.4 window; no real viewer was launched.
 
 ## Plugin 1.6.0 — the accepted 0.21.1 proposals (2026-12-11)
 

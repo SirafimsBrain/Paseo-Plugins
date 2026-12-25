@@ -1,8 +1,22 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.2**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.21.1`.
-Verified against **Paseo 0.21.1 (2026-12-11)** — compatible, **no deprecated API in use**
+Current: plugin **0.11.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`.
+Verified against **Paseo 0.22.4 (2026-12-25)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.11.0 — 0.22.2 surface and the 0.22.3 / 0.22.4 check (2026-12-25)
+
+Minor release (0.10.2 → 0.11.0, second digit +1: new functionality).
+
+| Item | What changed |
+| --- | --- |
+| `client.addSidebarFooterIcon` + `SidebarFooterIcon` (0.22.2) | **adopted**: `session-manager-footer` renders the count badge (`total`, warning tone when sessions are due) and opens the existing summary popover |
+| `workspace.archive.before` (0.22.2) | **adopted**: returns a warning when the workspace is untrusted (`event.workspace.untrusted` or the trust ledger), so Paseo blocks a non-forced archive until the user confirms |
+| `requirements.paseo` / `requirements.app` | `>=0.19.0` → `>=0.22.2` for the two adopted APIs |
+| Paseo 0.22.3 / 0.22.4 | release notes checked: no plugin API change (Claude catalog, Mistral Vibe OIDC, notifications previews, Docker image and app fixes); the SDK diff `0.21.1 → 0.22.4` is additive for this plugin |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.22.4; `npm test` — **18 files / 136 tests**.
+Not verified live: neither the footer icon nor the archive warning was opened in a 0.22.4 window.
 
 ## Plugin 0.10.2 — typography from `theme.fontSize` (2026-12-11)
 

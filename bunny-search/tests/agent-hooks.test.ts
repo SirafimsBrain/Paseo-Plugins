@@ -516,6 +516,53 @@ describe("agent.create.before hook (injection gate it can evaluate)", () => {
 
 // ---------------------------------------------------------------------------
 
+describe("workspace.archive.before hook (0.12.0)", () => {
+  const workspace = (untrusted: boolean) => ({
+    workspace: {
+      id: "ws",
+      projectId: null,
+      cwd: "/tmp/x",
+      name: null,
+      archivedAt: null,
+      untrusted,
+      metadata: {},
+    },
+  });
+
+  it("warns for an untrusted workspace while the search gate is on", async () => {
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+    const hook = server.hooks.get("workspace.archive.before");
+    expect(hook).toBeDefined();
+    const result = (await hook!(workspace(true) as never, fakeContext() as never)) as {
+      warnings: Array<{ code?: string }>;
+    };
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatchObject({ code: "bunny-search-untrusted-workspace" });
+    cleanup();
+  });
+
+  it("stays quiet for a trusted workspace or when the gate is off", async () => {
+    const server = createFakeServer(defaults());
+    const cleanup = contribute(server);
+    const hook = server.hooks.get("workspace.archive.before");
+    const trusted = (await hook!(workspace(false) as never, fakeContext() as never)) as {
+      warnings: unknown[];
+    };
+    expect(trusted.warnings).toEqual([]);
+    cleanup();
+
+    const off = createFakeServer({ ...defaults(), skipUntrustedWorkspaces: false });
+    const offCleanup = contribute(off);
+    const offHook = off.hooks.get("workspace.archive.before");
+    const result = (await offHook!(workspace(true) as never, fakeContext() as never)) as {
+      warnings: unknown[];
+    };
+    expect(result.warnings).toEqual([]);
+    offCleanup();
+  });
+});
+
 describe("agent.open.before hook (contribution wiring)", () => {
   it("contributes the launch-only server when the agent has none saved", async () => {
     writeAgentRecord(AGENT, { provider: "opencode" });

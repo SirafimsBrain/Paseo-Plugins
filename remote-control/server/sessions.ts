@@ -144,6 +144,29 @@ function terminateSessionProcess(
   signalGroup(pid, signal);
 }
 
+/**
+ * Archive warnings for a workspace (Paseo 0.22.2 `workspace.archive.before`):
+ * running RDP/VNC windows opened from that workspace end when it is archived.
+ */
+export function archiveWarningsForWorkspace(
+  sessions: ExternalSessionInfo[],
+  workspaceId: string,
+): Array<{ message: string; code?: string }> {
+  const running = sessions.filter(
+    (session) => session.state === "running" && session.workspaceId === workspaceId,
+  );
+  if (running.length === 0) return [];
+  const names = running.map((session) => session.name).join(", ");
+  return [
+    {
+      code: "remote-control-running-sessions",
+      message:
+        `Remote Control has ${running.length} running remote session(s) in this workspace ` +
+        `(${names}). Archiving ends them.`,
+    },
+  ];
+}
+
 function removeRunDir(runDir: string): void {
   try {
     fs.rmSync(runDir, { recursive: true, force: true });

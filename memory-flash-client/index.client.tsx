@@ -6,6 +6,7 @@ import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { ConnectionsSurface } from "./client/connections-surface";
 import { MemoryHostsPanel } from "./client/hosts-panel";
 import { ConnectionsSettingsScreen } from "./client/settings-screen";
+import { MemoryHostsFooterIcon } from "./client/sidebar-item";
 import { agentReload } from "./shared/contracts";
 import {
   HOSTS_PANEL_ID,
@@ -62,6 +63,14 @@ export default function contribute(client: PluginClientContext) {
     id: SCREEN_ID,
     title: "Memory Hosts",
     Component: MemoryHostsSidebarItem,
+  });
+
+  // Compact footer icon (0.20.0, Paseo 0.22.2 `addSidebarFooterIcon`): remote
+  // host count with a warning badge for unverified or failed connections.
+  client.addSidebarFooterIcon({
+    id: "memory-flash-client-footer",
+    title: "Memory Hosts",
+    Component: MemoryHostsFooterIcon,
   });
 
   client.addCommandCenterItem({

@@ -1,7 +1,21 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.19.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.21.1`,
-verified against **Paseo 0.21.1 (2026-12-11)**.
+Current: plugin **0.20.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)**.
+
+## Plugin 0.20.0 — 0.22.2 surface and http/https-only URLs (2026-12-25)
+
+Minor release (0.19.2 → 0.20.0, second digit +1), in lock-step with `memory-flash` 0.20.0.
+
+| Item | What changed |
+| --- | --- |
+| `client.addSidebarFooterIcon` + `SidebarFooterIcon` (0.22.2) | **adopted**: `memory-flash-client-footer` reads `clientStatus` and shows the total host count, warning tone when an enabled host is not ok |
+| `requirements.paseo` | `>=0.21.1` → `>=0.22.2` |
+| `normalizeUrl` | accepts only `http://` and `https://`: an explicit other scheme throws a clear error; `load()` drops invalid records; `saveConnection()` refuses the save; `probeConnection()` fails before any fetch |
+| Paseo 0.22.3 / 0.22.4 | release notes checked: no plugin API change; the SDK diff `0.21.1 → 0.22.4` is additive for this plugin |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.22.4; `npm test` — **12 files / 127 tests**.
+Not verified live: the footer icon was not opened in a 0.22.4 window.
 
 ## Plugin 0.19.2 — code text marker and a redirect-refusing probe (2026-12-12)
 

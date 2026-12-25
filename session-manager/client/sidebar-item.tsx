@@ -1,6 +1,6 @@
 import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { SidebarFooterIcon, SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { AgentSession, ProviderStatus } from "../shared/session-manager";
@@ -218,6 +218,53 @@ function SessionSummaryPopover({
         Open the Agent sessions panel in a workspace to delete or export a session.
       </Text>
     </View>
+  );
+}
+
+export function SessionManagerFooterIcon({ openPopover }: PluginSidebarItemProps) {
+  const listRpc = useRpc(listSessions);
+  const settings = useSettings(sessionManagerSettings);
+  const cleanupDays =
+    settings.status === "ready" ? settings.values.cleanupDays : DEFAULT_SETTINGS.cleanupDays;
+  const [summary, setSummary] = useState<SessionSummary | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listRpc({})
+      .then((result) => {
+        if (!cancelled) {
+          setSummary(summarizeSessions(result.sessions, result.providers, cleanupDays));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [listRpc, cleanupDays]);
+
+  const openSummary = useCallback(() => {
+    openPopover((props) => <SessionSummaryPopover {...props} onSummary={setSummary} />);
+  }, [openPopover]);
+
+  const badge =
+    summary && summary.total > 0
+      ? {
+          text: String(summary.total),
+          tone: summary.due > 0 ? ("warning" as const) : ("default" as const),
+          accessibilityLabel:
+            summary.due > 0
+              ? `${summary.total} agent sessions, ${summary.due} due for cleanup`
+              : `${summary.total} agent sessions`,
+        }
+      : undefined;
+
+  return (
+    <SidebarFooterIcon
+      icon="Database"
+      label="Agent sessions"
+      badge={badge}
+      onPress={openSummary}
+    />
   );
 }
 

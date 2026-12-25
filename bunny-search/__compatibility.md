@@ -1,8 +1,22 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.2**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.21.1`. Verified against **Paseo 0.21.1 (2026-12-11)** — compatible,
+Current: plugin **0.12.0**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
+`@getpaseo/plugin ^0.22.4`. Verified against **Paseo 0.22.4 (2026-12-25)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.12.0 — 0.22.2 surface and the 0.22.3 / 0.22.4 check (2026-12-25)
+
+Minor release (0.11.2 → 0.12.0, second digit +1: new functionality).
+
+| Item | What changed |
+| --- | --- |
+| `client.addSidebarFooterIcon` + `SidebarFooterIcon` (0.22.2) | **adopted**: `bunny-search-footer` shares the `statusStream` / `connectionStatus` state with the header row, opens the screen, and shows a danger `!` badge on a failed test |
+| `workspace.archive.before` (0.22.2) | **adopted**: warns when the workspace is untrusted and `skipUntrustedWorkspaces` is on |
+| `requirements.paseo` / `requirements.app` | `>=0.21.1` / `>=0.20.0` → `>=0.22.2` for the adopted client and server APIs |
+| Paseo 0.22.3 / 0.22.4 | no plugin API change; the SDK diff `0.21.1 → 0.22.4` is additive for this plugin |
+
+Evidence: `npm run typecheck` exit 0 against SDK 0.22.4; `npm test` — **15 files / 207 passed, 2 skipped (209 total)**.
+Not verified live: no 0.22.4 window was opened for this pass.
 
 ## Plugin 0.11.2 — the accepted 0.21.1 proposals (2026-12-11)
 

@@ -26,7 +26,7 @@ import {
 import { buildExportBundle } from "./server/transfer";
 import { resolvePluginVersion } from "./server/paths";
 import { launchExternalWindow } from "./server/protocols/external";
-import { ExternalSessionRegistry } from "./server/sessions";
+import { archiveWarningsForWorkspace, ExternalSessionRegistry } from "./server/sessions";
 import { Store } from "./server/store";
 import { TerminalService } from "./server/terminals";
 import { VaultService } from "./server/vault";
@@ -388,9 +388,31 @@ export default function contribute(server: PluginServerContext): () => void {
     );
   }
 
+  // Paseo 0.22.2 `workspace.archive.before`: warn before archiving a workspace
+  // that still has live Remote Control sessions (SSH terminals from this plugin
+  // or RDP/VNC windows opened from it). Paseo blocks the archive until the user
+  // forces it.
+  const removeArchiveBeforeHook = server.addHook("workspace.archive.before", async (event) => {
+    const warnings: Array<{ message: string; code?: string }> = archiveWarningsForWorkspace(
+      sessions.list(),
+      event.workspace.id,
+    );
+    const ssh = terminals.liveSsh(event.workspace.id);
+    if (ssh.length > 0) {
+      warnings.push({
+        code: "remote-control-running-ssh",
+        message:
+          `Remote Control has ${ssh.length} running SSH terminal(s) in this workspace. ` +
+          "Archiving ends them.",
+      });
+    }
+    return { warnings };
+  });
+
   console.log(`[remote-control] plugin ready (version ${resolvePluginVersion()})`);
 
   return async () => {
+    removeArchiveBeforeHook();
     removeTunnelProvider?.();
     setActivityProvider(null);
     clearActivity();

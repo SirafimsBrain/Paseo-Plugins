@@ -609,6 +609,34 @@ export default function contribute(server: PluginServerContext) {
     },
   );
 
+  // Paseo 0.22.2 `workspace.archive.before`: warn before an archive removes a
+  // workspace marked untrusted while the search gate withholds web search from
+  // its agents. Paseo blocks the archive until the user forces it.
+  const removeWorkspaceArchiveBeforeHook = server.addHook(
+    "workspace.archive.before",
+    async (event) => {
+      const untrusted =
+        event.workspace.untrusted ||
+        isUntrusted({ workspaceId: event.workspace.id, cwd: event.workspace.cwd });
+      if (!untrusted) return { warnings: [] };
+      const state = await settings.read().catch(() => null);
+      const skipUntrusted =
+        state?.status === "ready" ? state.values.skipUntrustedWorkspaces !== false : true;
+      if (!skipUntrusted) return { warnings: [] };
+      return {
+        warnings: [
+          {
+            code: "bunny-search-untrusted-workspace",
+            message:
+              "This workspace is marked untrusted (from a fork change request). " +
+              "Bunny Search withheld web search from its agents; archiving removes the " +
+              "unreviewed workspace data.",
+          },
+        ],
+      };
+    },
+  );
+
   const removeWorkspaceArchivedHook = server.addHook(
     "workspace.archive.after",
     async (event) => {
@@ -630,6 +658,7 @@ export default function contribute(server: PluginServerContext) {
     removeCreateHook();
     removeSessionOpenHook();
     removeWorkspaceCreatedHook();
+    removeWorkspaceArchiveBeforeHook();
     removeWorkspaceArchivedHook();
     removeWorktreeCreatedHook();
   };

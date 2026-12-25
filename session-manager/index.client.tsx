@@ -4,7 +4,7 @@ import { SessionManagerPanel } from "./client/session-manager-panel";
 import { parseSessionArgs } from "./client/session-slash";
 import { SessionManagerSettingsScreen } from "./client/settings-screen";
 import { setSessionManagerIntent } from "./client/intent";
-import { SessionManagerSidebarItem } from "./client/sidebar-item";
+import { SessionManagerFooterIcon, SessionManagerSidebarItem } from "./client/sidebar-item";
 import { refreshSession } from "./shared/session-manager";
 import {
   SESSIONS_PANEL_ID,
@@ -84,6 +84,13 @@ export default function contribute(client: PluginClientContext) {
     id: "session-manager-status",
     title: "Agent sessions",
     Component: SessionManagerSidebarItem,
+  });
+  // 0.11.0 (Paseo 0.22.2): the same status as a compact icon button with a count
+  // badge in the sidebar footer, so the count is visible without an open row.
+  client.addSidebarFooterIcon({
+    id: "session-manager-footer",
+    title: "Agent sessions",
+    Component: SessionManagerFooterIcon,
   });
   client.addCommandCenterItem({
     id: "open-session-manager",
