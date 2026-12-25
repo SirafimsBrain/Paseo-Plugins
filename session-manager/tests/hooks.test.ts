@@ -172,6 +172,48 @@ describe("archive hooks (0.3.5)", () => {
     expect(server.hooks.has("workspace.archive.after")).toBe(false);
   });
 
+  it("warns before archiving an untrusted workspace (0.11.0)", async () => {
+    const server = createFakeServer();
+    const cleanup = contribute(server);
+    const hook = server.hooks.get("workspace.archive.before");
+    expect(hook).toBeDefined();
+
+    const untrusted = (await hook!(
+      {
+        workspace: {
+          id: "ws",
+          projectId: null,
+          cwd: "/tmp/x",
+          name: null,
+          archivedAt: null,
+          untrusted: true,
+          metadata: {},
+        },
+      } as never,
+      fakeContext() as never,
+    )) as { warnings: Array<{ code?: string; message: string }> };
+    expect(untrusted.warnings).toHaveLength(1);
+    expect(untrusted.warnings[0]).toMatchObject({ code: "session-manager-untrusted-workspace" });
+
+    const trusted = (await hook!(
+      {
+        workspace: {
+          id: "ws2",
+          projectId: null,
+          cwd: "/tmp/y",
+          name: null,
+          archivedAt: null,
+          untrusted: false,
+          metadata: {},
+        },
+      } as never,
+      fakeContext() as never,
+    )) as { warnings: unknown[] };
+    expect(trusted.warnings).toEqual([]);
+    cleanup();
+    expect(server.hooks.has("workspace.archive.before")).toBe(false);
+  });
+
   it("drops the listing cache when an agent is archived", async () => {
     const server = createFakeServer();
     const cleanup = contribute(server);

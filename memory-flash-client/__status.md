@@ -1,8 +1,8 @@
 # Status — memory-flash-client
 
-Current: plugin **0.20.4**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
-verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**, lock-step with
-`memory-flash` 0.20.4.
+Current: plugin **0.21.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, lock-step with
+`memory-flash` 0.21.0.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -15,6 +15,7 @@ Compatible.
 
 ## Release notes
 
+- **0.21.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality), lock-step with `memory-flash` 0.21.0. Adds the `memory-flash-client-footer` sidebar footer icon (`addSidebarFooterIcon`) and restricts connection URLs to `http://` / `https://`: other explicit schemes are rejected when saving, before any probe request, and dropped when loading saved records. Evidence: typecheck exit 0, **12 files / 127 tests** pass against SDK 0.22.4; `memory-flash` rebuilt `dist/mcp-server.js` at 0.21.0 (27 files / 308 tests). Not verified live: no 0.22.4 window was opened.
 - **0.20.4** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin, `PLUGIN_VERSION` in `shared/version.ts` and documentation), lock-step with `memory-flash` 0.20.4. The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff is additive for this client (same twenty-three `@deprecated` marks, none used; nullable workspace project fields it does not read). The 0.22.0 MCP breaking change (`notifyOnFinish` removed from Paseo's `create_agent`/`send_agent_prompt`) does not reach it. Evidence: typecheck exit 0, **12 files / 124 tests** pass. Not verified live: no 0.22.x window was opened.
 - **0.20.3** — Version-only lock-step release with `memory-flash` 0.20.3 (note compaction). The release workflow refuses a tag whose version differs from the host's, so the client moves even though nothing on this side changed: no RPC name, settings key, `connections.json` field, hook payload or screen moved, and `requirements.paseo` stays `>=0.21.1`. The new host tools (`memory_clusters`, `memory_compact`, `memory_uncompact`) are reached through the remote MCP server the client already injects, and the extra fields `memory_search`/`memory_get` return are additive, so an agent on this client can compact a topic on the host without a client change. Evidence: typecheck exit 0, **12 files / 124 tests** pass. Not verified live: this machine runs daemon 0.20.3 and the plugin stays `disabled` here.
 - **0.19.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation), lock-step with `memory-flash` 0.19.3. The SDK diff `0.21.1 → 0.21.2` is `package.json` only; the exact zod peer moves to 4.6.7, so the dev pin follows. Evidence: typecheck exit 0, **12 files / 124 tests** pass. Not verified live: this machine runs daemon 0.20.3.

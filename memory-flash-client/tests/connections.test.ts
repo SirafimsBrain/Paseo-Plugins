@@ -205,4 +205,28 @@ describe("normalizeUrl", () => {
     // the probe can produce its own error message for it.
     expect(normalizeUrl("  not a url  ")).toBe("not a url");
   });
+
+  it("rejects schemes other than http and https", async () => {
+    const { normalizeUrl, validateConnectionUrl } = await loadModule();
+    for (const bad of ["ftp://host:1234", "file:///etc/passwd", "javascript:alert(1)"]) {
+      expect(() => normalizeUrl(bad), bad).toThrow(/Unsupported URL scheme/);
+      expect(validateConnectionUrl(bad), bad).toMatch(/Unsupported URL scheme/);
+    }
+    expect(validateConnectionUrl("host:1234")).toBeNull();
+    expect(validateConnectionUrl("not a url")).toContain("Enter a valid URL");
+  });
+
+  it("refuses to save a connection with a non-http scheme", async () => {
+    const { saveConnection, listConnections } = await loadModule();
+    const result = saveConnection({
+      id: "",
+      label: "bad",
+      url: "ftp://host:1234",
+      secret: "mf_live_bad",
+      enabled: true,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Unsupported URL scheme");
+    expect(listConnections()).toEqual([]);
+  });
 });

@@ -1,6 +1,6 @@
 {
   "id": "memory-flash-client",
   "requirements": {
-    "paseo": ">=0.21.1"
+    "paseo": ">=0.22.2"
   }
 }

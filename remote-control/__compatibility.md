@@ -1,9 +1,18 @@
 # Compatibility — remote-control
 
-Current: plugin **1.6.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.22.2).
-Verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**, no deprecated API in use,
-with three HTTP server defects fixed.
+Current: plugin **1.7.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.22.4).
+Verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, no deprecated API in use,
+with an archive warning for live remote sessions.
+
+## Plugin 1.7.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
+
+Minor release (1.6.3 → 1.7.0): adopts `workspace.archive.before` and raises the Paseo floor.
+
+- **`workspace.archive.before`** — `archiveWarningsForWorkspace` (`server/sessions.ts`) returns a warning for running RDP/VNC sessions and live SSH terminals.
+- **Blocked:** `terminateProcessWith` is declared in SDK 0.22.4 (`dist/server/process.d.ts`) but not exported from `@getpaseo/plugin/server`; the console keeps the POSIX group signal plus `terminateProcess`.
+- **0.22.3 and 0.22.4** add no plugin API change; all new surface comes from 0.22.2.
+- Verified: `npm run typecheck` exit 0; `npm test` — **24 files / 253 tests** against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 
 ## Plugin 1.6.3 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 

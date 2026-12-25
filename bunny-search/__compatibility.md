@@ -1,8 +1,18 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.11.4**, `requirements.paseo >=0.21.1`, `requirements.app >=0.20.0`,
-`@getpaseo/plugin ^0.22.2`. Verified against **Paseo 0.22.2 (2026-12-21)** — compatible,
+Current: plugin **0.12.0**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
+`@getpaseo/plugin ^0.22.4`. Verified against **Paseo 0.22.4 (2026-12-25)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.12.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
+
+Minor release (0.11.4 → 0.12.0): adopts two 0.22.2 plugin surfaces and raises the floor.
+
+- **`addSidebarFooterIcon`** — `bunny-search-footer` footer icon added beside the existing footer row.
+- **`workspace.archive.before`** — check hook returns a warning when the workspace looks untrusted and `skipUntrustedWorkspaces !== false`, so the host can confirm before archiving.
+- **Blocked:** `terminateProcessWith` is declared in SDK 0.22.4 but is not exported from `@getpaseo/plugin/server`; the process helper stays unchanged.
+- **0.22.3 and 0.22.4** add no plugin API change; all new surface comes from 0.22.2.
+- Verified: `npm run typecheck` exit 0; `npm test` — **15 passed + 1 skipped files, 207 passed + 2 skipped tests** against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 
 ## Plugin 0.11.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 

@@ -48,6 +48,7 @@ function fakeClient() {
   const screens: Array<{ id: string }> = [];
   const settings: Array<{ id: string }> = [];
   const sidebar: Array<{ id: string }> = [];
+  const footerIcons: Array<{ id: string }> = [];
   const noop = () => {};
 
   const client = {
@@ -63,6 +64,10 @@ function fakeClient() {
       sidebar.push(contribution);
       return noop;
     },
+    addSidebarFooterIcon(contribution: { id: string }) {
+      footerIcons.push(contribution);
+      return noop;
+    },
     addSettingsScreen(contribution: { id: string }) {
       settings.push(contribution);
       return noop;
@@ -73,7 +78,7 @@ function fakeClient() {
     },
   };
 
-  return { client, panels, commands, screens, settings, sidebar };
+  return { client, panels, commands, screens, settings, sidebar, footerIcons };
 }
 
 describe("client entry", () => {
@@ -108,6 +113,7 @@ describe("client entry", () => {
     expect(fake.sidebar.map((entry) => entry.id)).toEqual(
       fake.screens.map((entry) => entry.id),
     );
+    expect(fake.footerIcons.map((entry) => entry.id)).toEqual(["memory-flash-client-footer"]);
     expect(fake.settings).toHaveLength(1);
   });
 

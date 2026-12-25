@@ -1,8 +1,12 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.20.4**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
-verified against **Paseo 0.22.2 (2026-12-21)** — compatible, lock-step with
-`memory-flash-client` 0.20.4.
+Current: plugin **0.21.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)** — compatible, lock-step with
+`memory-flash-client` 0.21.0.
+
+## Plugin 0.21.0 — lock-step with memory-flash-client 0.21.0 (2026-12-25)
+
+Minor release (0.20.4 → 0.21.0): version-only move on the host side, `dist/mcp-server.js` rebuilt for `PLUGIN_VERSION`, SDK pin `^0.22.4`. Paseo floor unchanged at `>=0.21.1`. Verified: `npm run typecheck` exit 0; `npm test` — **27 files / 308 tests**. Not verified live.
 
 ## Plugin 0.20.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 

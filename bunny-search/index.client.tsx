@@ -5,7 +5,7 @@ import { BunnySearchAgentPanel } from "./client/agent-panel";
 import { BunnySearchComposerItem } from "./client/composer-item";
 import { SCREEN_ID } from "./client/screen-id";
 import { BunnySearchSettingsScreen } from "./client/settings-screen";
-import { BunnySearchSidebarItem } from "./client/sidebar-item";
+import { BunnySearchFooterIcon, BunnySearchSidebarItem } from "./client/sidebar-item";
 import { BunnySearchSurface } from "./client/surface";
 
 /** Longest slash-command argument sent as a query; providers truncate far below this. */
@@ -36,6 +36,14 @@ export default function contribute(client: PluginClientContext) {
     id: SCREEN_ID,
     title: "Bunny Search",
     Component: BunnySearchSidebarItem,
+  });
+
+  // Compact footer icon (0.12.0, Paseo 0.22.2 `addSidebarFooterIcon`): the same
+  // live status as an icon button with a danger badge when the last test failed.
+  client.addSidebarFooterIcon({
+    id: "bunny-search-footer",
+    title: "Bunny Search",
+    Component: BunnySearchFooterIcon,
   });
 
   // Sidebar screen: connection status indicator + quick search.

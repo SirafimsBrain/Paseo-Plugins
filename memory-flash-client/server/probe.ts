@@ -1,6 +1,6 @@
 import type { ConnectionCheck } from "../shared/contracts";
 import type { RequestIdentity } from "./identity";
-import { normalizeUrl } from "./connections";
+import { normalizeUrl, validateConnectionUrl } from "./connections";
 import { PLUGIN_VERSION } from "../shared/version";
 
 /**
@@ -96,7 +96,6 @@ export async function probeConnection(
   /** Time left in the whole-probe budget; never zero, so a fetch can abort. */
   const remaining = (): number => Math.max(1, deadline - Date.now());
   const checkedAt = new Date().toISOString();
-  const mcpUrl = normalizeUrl(url);
   const fail = (error: string, latencyMs: number | null = Date.now() - startedAt): ConnectionCheck => ({
     ok: false,
     status: "error",
@@ -106,6 +105,14 @@ export async function probeConnection(
     toolCount: null,
     checkedAt,
   });
+  const urlError = validateConnectionUrl(url);
+  if (urlError !== null) return fail(urlError, null);
+  let mcpUrl: string;
+  try {
+    mcpUrl = normalizeUrl(url);
+  } catch (cause) {
+    return fail(cause instanceof Error ? cause.message : String(cause), null);
+  }
 
   // --- 1. liveness ----------------------------------------------------------
   const health = withTimeout(remaining());

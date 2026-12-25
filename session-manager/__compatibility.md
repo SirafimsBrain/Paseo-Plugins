@@ -1,8 +1,18 @@
 # Compatibility — session-manager
 
-Current: plugin **0.10.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.22.2`.
-Verified against **Paseo 0.22.2 (2026-12-21)** — compatible, **no deprecated API in use**
+Current: plugin **0.11.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`.
+Verified against **Paseo 0.22.4 (2026-12-25)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.11.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
+
+Minor release (0.10.4 → 0.11.0): adopts two 0.22.2 plugin surfaces and raises the floor.
+
+- **`addSidebarFooterIcon`** — `session-manager-footer` footer icon added beside the existing footer row.
+- **`workspace.archive.before`** — check hook returns a warning for a workspace marked untrusted, so the host can confirm before archiving.
+- **Blocked:** `terminateProcessWith` is declared in SDK 0.22.4 (`dist/server/process.d.ts`) but is not exported from `@getpaseo/plugin/server` (no `./server/process` export path). The process helper keeps the POSIX group signal and Windows `terminateProcess`.
+- **0.22.3 and 0.22.4** add no plugin API change; all new surface comes from 0.22.2.
+- Verified: `npm run typecheck` exit 0; `npm test` — **18 files / 136 tests** pass against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 
 ## Plugin 0.10.4 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 

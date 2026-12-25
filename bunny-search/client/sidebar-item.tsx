@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
-import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { SidebarFooterIcon, SidebarRow } from "@getpaseo/plugin/client/ui";
 import { View } from "react-native";
 import {
   connectionStatus,
@@ -28,11 +28,8 @@ interface StatusEvent {
   status: ConnectionStatus | null;
 }
 
-export function BunnySearchSidebarItem({
-  currentScreen,
-  openScreen,
-  theme,
-}: PluginSidebarItemProps) {
+/** Shared status state for the sidebar row and the compact footer icon. */
+function useBunnySearchStatus(): ConnectionStatus | null {
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const statusRpc = useRpc(connectionStatus);
 
@@ -46,6 +43,16 @@ export function BunnySearchSidebarItem({
       .then((result) => setStatus(result))
       .catch(() => undefined);
   }, [statusRpc]);
+
+  return status;
+}
+
+export function BunnySearchSidebarItem({
+  currentScreen,
+  openScreen,
+  theme,
+}: PluginSidebarItemProps) {
+  const status = useBunnySearchStatus();
 
   const lastCheck = status?.lastCheck ?? null;
   const color = lastCheck
@@ -71,6 +78,43 @@ export function BunnySearchSidebarItem({
           style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }}
         />
       }
+    />
+  );
+}
+
+/**
+ * Compact footer icon (0.12.0, Paseo 0.22.2 `addSidebarFooterIcon`): the same
+ * connection status as a small icon button. A failed last test adds a danger
+ * `!` badge; a passed or missing test leaves the icon unbadged.
+ */
+export function BunnySearchFooterIcon({
+  currentScreen,
+  openScreen,
+}: PluginSidebarItemProps) {
+  const status = useBunnySearchStatus();
+  const lastCheck = status?.lastCheck ?? null;
+  const failed = lastCheck !== null && !lastCheck.ok;
+  const label = lastCheck
+    ? lastCheck.ok
+      ? "Bunny Search: web search connected"
+      : "Bunny Search: web search connection failed"
+    : "Bunny Search: web search not checked yet";
+
+  return (
+    <SidebarFooterIcon
+      icon="Globe"
+      label={label}
+      active={currentScreen?.screenId === SCREEN_ID}
+      badge={
+        failed
+          ? {
+              text: "!",
+              tone: "danger" as const,
+              accessibilityLabel: "Web search connection failed",
+            }
+          : undefined
+      }
+      onPress={() => openScreen({ screenId: SCREEN_ID })}
     />
   );
 }

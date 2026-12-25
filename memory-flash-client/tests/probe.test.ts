@@ -235,4 +235,13 @@ describe("probeConnection", () => {
     const result = await probeConnection(pasted, SECRET, identity);
     expect(result.ok).toBe(true);
   });
+
+  it("rejects a non-http scheme before any network call", async () => {
+    const { probeConnection } = await import("../server/probe");
+    const result = await probeConnection("ftp://127.0.0.1/mcp", SECRET, identity);
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("Unsupported URL scheme");
+    expect(stub!.requests).toEqual([]);
+  });
 });

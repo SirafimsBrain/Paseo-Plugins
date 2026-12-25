@@ -1,7 +1,7 @@
 # Status — session-manager
 
-Current: plugin **0.10.4**, `requirements.paseo >=0.19.0`, `@getpaseo/plugin ^0.22.2`,
-verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**, no deprecated API in use and
+Current: plugin **0.11.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
+verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, no deprecated API in use and
 nothing new deprecated by 0.22.0–0.22.2.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -18,6 +18,7 @@ its own scrolling.
 
 ## Release notes
 
+- **0.11.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality). The sidebar footer row now also registers `addSidebarFooterIcon` (`session-manager-footer`), and the plugin registers the `workspace.archive.before` check hook: archiving a workspace marked untrusted returns a warning so the host can ask the user first. `terminateProcessWith` is declared in the 0.22.4 SDK but is not exported from `@getpaseo/plugin/server`, so the suggestion to replace raw group signals is blocked and the code stays on the POSIX group signal plus `terminateProcess`. Evidence: typecheck exit 0, **18 files / 136 tests** pass against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 - **0.10.4** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin and documentation only; no source file changed). The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff adds opt-in surface (`addSidebarFooterIcon`/`SidebarFooterIcon`, the `workspace.archive.before` check hook, `PluginUsageSource.locatorEnvKeys`) and makes the workspace project fields (`PluginWorkspaceSnapshot.project`, `projectId`, `projectDisplayName`, `projectRootPath`, `projectKind`) and `PluginHookWorkspace.projectId` nullable; this plugin reads none of them, so no code changed. The `@deprecated` set stays at twenty-three marks, none used. The 0.22.0 MCP breaking change (`notifyOnFinish` removed from `create_agent`/`send_agent_prompt`) does not reach this plugin: it registers no agent tool and emits no `paseo_*` tool instructions. 0.22.1 only fixed the 0.22.0 zod-aot type errors, which the 0.22.2 pin resolves. Evidence: typecheck exit 0, **18 files / 135 tests** pass. Not verified live: no 0.22.x window was opened.
 - **0.10.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only; no source file changed). The `@getpaseo/plugin` `0.21.1 → 0.21.2` diff is `package.json` only: every `dist/*.d.ts` file is byte-identical and the deprecated set stays at twenty-three marks, none used here. The one change that reaches an install is the exact **zod peer `4.4.3 → 4.6.7`**, so the dev pin moves with it; the old pin made `npm install @getpaseo/plugin@^0.21.2` fail with `ERESOLVE`. Evidence: typecheck exit 0, **18 files / 135 tests** pass. Not verified live: this machine runs daemon 0.20.3.
 - **0.10.2** — typography from `theme.fontSize` (third digit +1: internal change). `shared/host-fonts.ts` builds the scale from the sizes Paseo already scaled instead of reading `@paseo:app-settings` out of web `localStorage`; both panels pass the `theme` they already receive, and the hook passes it through. `client/web.ts` is deleted, so no `client/` module touches a DOM global. UI text inherits the host's own interface font; monospace text uses its own `"monospace"` stack; a host older than 0.21.1 gets the default sizes, so the floor stays `>=0.19.0`. Evidence: typecheck exit 0, **18 files / 135 tests**. Not verified live: the panels were not opened in a 0.21.1 window.
