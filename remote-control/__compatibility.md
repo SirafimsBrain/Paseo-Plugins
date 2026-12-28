@@ -1,9 +1,18 @@
 # Compatibility — remote-control
 
-Current: plugin **1.7.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`
-(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.22.4).
-Verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, no deprecated API in use,
-with an archive warning for live remote sessions.
+Current: plugin **1.7.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`
+(which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.23.0).
+Verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.7.1 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (1.7.0 → 1.7.1): SDK pin, lockfile and documentation; no source file changed. Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` `0.22.4 → 0.23.0` is additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The Remote Control RPCs and `activityStream` subscription declare no `permissions`, so the default applies and the owner keeps access. The loopback console is a separate HTTP server with its own token and is unaffected.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare `daemon.read` on read-only RPCs (`state`, `connectionsList`, `exportStatus`) so a protected host can serve them to an account that may read but not manage the daemon; use `server.dataDir` for plugin state instead of a path under `$PASEO_HOME`; `theme.appearance` can replace remaining colour-mode assumptions in the panels.
+- Verified: `npm run typecheck` exit 0; `npm test` — **24 files / 253 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 
 ## Plugin 1.7.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
 

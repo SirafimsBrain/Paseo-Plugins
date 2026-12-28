@@ -1,8 +1,19 @@
 # Compatibility — command-center
 
-Current: plugin **0.17.2**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
-`@getpaseo/client ^0.22.2`. Verified against **Paseo 0.22.2 (2026-12-21)** — compatible,
-**no deprecated API in use**, with one defect fixed.
+Current: plugin **0.17.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+`@getpaseo/client ^0.23.0`. Verified against **Paseo 0.23.0 (2026-12-28)** — compatible,
+**no deprecated API in use**.
+
+## Plugin 0.17.3 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (0.17.2 → 0.17.3): SDK pins, lockfile and documentation; no source file changed.
+Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` and `@getpaseo/client` `0.22.2 → 0.23.0` are additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The `command-center.*` RPCs and the `eventsStream` subscription declare no `permissions`, so the default applies and the owner keeps access; `runCommand`, `runBatch`, `createSchedule` and `agentReload` now act as the calling account.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare `automation.manage` on scheduler RPCs and `daemon.read` (or `workspace.read`) on read-only library/history RPCs so collaborators with narrower permissions can use the library on a protected host; use `server.dataDir` for plugin data instead of a path under `$PASEO_HOME`.
+- Verified: `npm run typecheck` exit 0 (both packages at 0.23.0); `npm test` — **24 files / 222 tests** pass. Not verified live: no 0.23.0 window was opened.
 
 ## Plugin 0.17.2 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 

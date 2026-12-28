@@ -101,8 +101,8 @@ step and no registry access requirement. Updates: `paseo plugin update paseo-hos
   host registry API (`paseo.hosts.list/add/remove`), connected-host transport, remote
   `paseo.hosts.client(serverId).agents.list()`, `useComposers`, and `PluginComposer.insertText`.
 - `requirements.app >=0.19.0` for the panel, host picker, and composer insertion behaviour.
-- Verified in development against Paseo **0.20.0**, SDK `@getpaseo/plugin ^0.20.0`;
-  `npm run typecheck` and `npm test` (**36 tests**) pass. Paseo remote `agents.list()`
+- Verified against Paseo **0.23.0**, SDK `@getpaseo/plugin ^0.23.0`;
+  `npm run typecheck` and `npm test` (**43 tests**) pass. Paseo remote `agents.list()`
   was also checked read-only against an online connected host.
 
 ## Version 0.6.5 — copy/insert only the daemon-reported serverId (2026-12-16)
@@ -229,8 +229,8 @@ remote discovery. Linux is the development target; macOS and Windows are planned
 
 ## Compatibility
 
-Paseo **0.22.2 (2026-12-21)** verified, requirement `>=0.19.0` for the panel itself and `>=0.22.0` for the inserted orchestration prompts (they call `paseo_subscribe_agent` and pass `subscribe:true` to `paseo_create_agent`, introduced in Paseo 0.22.0 after `notifyOnFinish` was removed), SDK `@getpaseo/plugin ^0.22.2` — compatible. **0.6.6 is the 0.22.0 breaking-change migration**. Earlier, Paseo **0.21.1 (2026-12-11)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.21.1` — compatible. **0.6.1 is the 0.21.1 pass**: the declarations add only opt-in surface (a sidebar-view controller, chat footer items, `ProjectIcon`, host font sizes, a `waiting` indicator and the server-side additions this plugin cannot reach, since it has no server entry), and nothing it uses moved. Earlier, at 0.20.0 (2026-12-07), `@getpaseo/plugin ^0.20.0` was compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
-Current plugin version: **0.6.5**.
+Paseo **0.23.0 (2026-12-28)** verified, requirement `>=0.19.0` for the panel itself and `>=0.22.0` for the inserted orchestration prompts (they call `paseo_subscribe_agent` and pass `subscribe:true` to `paseo_create_agent`, introduced in Paseo 0.22.0 after `notifyOnFinish` was removed), SDK `@getpaseo/plugin ^0.23.0` — compatible. **0.6.7 is the 0.23.0 pass** (pin and documentation only; no server entry and no RPC, so the 0.23.0 plugin-RPC permission change cannot reach it; the `@deprecated` set is unchanged and none is used). Earlier, Paseo **0.22.2 (2026-12-21)** verified, requirement `>=0.19.0` for the panel itself and `>=0.22.0` for the inserted orchestration prompts, SDK `@getpaseo/plugin ^0.22.2` — compatible. **0.6.6 is the 0.22.0 breaking-change migration**. Earlier, Paseo **0.21.1 (2026-12-11)** verified, requirement `>=0.19.0`, SDK `@getpaseo/plugin ^0.21.1` — compatible. **0.6.1 is the 0.21.1 pass**: the declarations add only opt-in surface (a sidebar-view controller, chat footer items, `ProjectIcon`, host font sizes, a `waiting` indicator and the server-side additions this plugin cannot reach, since it has no server entry), and nothing it uses moved. Earlier, at 0.20.0 (2026-12-07), `@getpaseo/plugin ^0.20.0` was compatible. 0.20.0 adds no `@deprecated` mark and removes nothing this panel uses (`addWorkspacePanel` with `locations`, `useHosts`, `usePaseo().hosts.list/add/remove`), so **0.1.1 is a pin-and-documentation release**: `npm run typecheck` and the 13 unit tests pass unchanged. What 0.20.0 does offer the panel is opt-in and not adopted yet — `minWidth` for the Explorer location, a `params` schema with `identity` so a specific host can be opened as its own tab, `tab.setTitle` to name it after that host, and `openScreen` in the panel props.
+Current plugin version: **0.6.7**.
 
 Status notes: [`__status.md`](./__status.md). Extended evidence:
 [`__compatibility.md`](./__compatibility.md).

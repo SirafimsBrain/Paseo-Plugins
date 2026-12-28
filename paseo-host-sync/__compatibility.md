@@ -4,6 +4,7 @@
 
 | Paseo | Date | SDK | Result |
 | ----- | ---- | --- | ------ |
+| 0.23.0 | 2026-12-28 | `@getpaseo/plugin ^0.23.0` | Compatible — pin-only pass (0.6.7): no server entry and no RPC, so the 0.23.0 RPC-permission change cannot reach it; SDK diff additive, no deprecated API in use; typecheck and 43 tests pass |
 | 0.22.2 | 2026-12-21 | `@getpaseo/plugin ^0.22.2` | Compatible — 0.22.0 breaking-change migration (0.6.6): orchestration prompts use `paseo_subscribe_agent` and `subscribe:true` instead of the removed `notifyOnFinish`; `requirements.paseo >=0.22.0`; typecheck and 43 tests pass |
 | 0.21.2 | 2026-12-13 | `@getpaseo/plugin ^0.21.2` | Compatible — pin-only release (0.6.3): typecheck and 36 tests pass; SDK diff is `package.json` only (zod peer 4.6.7) |
 | 0.19.0 | 2026-12-03 | `@getpaseo/plugin ^0.19.0` | Compatible — typecheck and unit tests pass |

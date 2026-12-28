@@ -1,8 +1,19 @@
 # Compatibility — session-manager
 
-Current: plugin **0.11.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`.
-Verified against **Paseo 0.22.4 (2026-12-25)** — compatible, **no deprecated API in use**
+Current: plugin **0.11.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`.
+Verified against **Paseo 0.23.0 (2026-12-28)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.11.1 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (0.11.0 → 0.11.1): SDK pin, lockfile and documentation; no source file changed.
+Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` `0.22.4 → 0.23.0` is additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The six RPCs here declare no `permissions`, so the default applies and the owner keeps access; `refreshSession` now calls `agents.ref(id).reload()` as the calling account.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare explicit `permissions` on read-only RPCs (`listSessions`, `exportSession`) so a collaborator with `workspace.read` or `daemon.read` can use them on a protected host; move the export directory under `server.dataDir`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **18 files / 136 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 
 ## Plugin 0.11.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
 

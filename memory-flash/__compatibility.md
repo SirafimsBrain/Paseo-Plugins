@@ -1,8 +1,18 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.21.0**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.4`,
-verified against **Paseo 0.22.4 (2026-12-25)** — compatible, lock-step with
-`memory-flash-client` 0.21.0.
+Current: plugin **0.21.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — compatible, lock-step with
+`memory-flash-client` 0.21.1.
+
+## Plugin 0.21.1 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (0.21.0 → 0.21.1), lock-step with `memory-flash-client` 0.21.1: SDK pin, lockfile, `PLUGIN_VERSION`, rebuilt `dist/mcp-server.js` and documentation; no RPC name, MCP tool, settings key or schema changed. Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` `0.22.4 → 0.23.0` is additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The `memory-flash.*` RPCs and `memoryChanges` subscription declare no `permissions`, so the default applies and the owner keeps access; `delegateTask` now creates its hidden background agent with the calling account's permissions. The plugin's own HTTP MCP server keeps its independent API-key authentication and is not a plugin RPC.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare `workspace.read` (or `daemon.read`) on read-only RPCs (`listMemories`, `searchMemories`, `memoryStats`, `listTags`) so collaborators can search memory on a protected host; consider exposing the memory database directory through `server.dataDir`; use `theme.appearance` for any future light/dark-specific rendering.
+- Verified: `npm run typecheck` exit 0; `npm test` — **27 files / 308 tests** pass against SDK 0.23.0; `dist/mcp-server.js` rebuilt at 0.21.1. Not verified live: no 0.23.0 window was opened.
 
 ## Plugin 0.21.0 — lock-step with memory-flash-client 0.21.0 (2026-12-25)
 

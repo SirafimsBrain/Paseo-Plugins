@@ -1,7 +1,7 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.32.5**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.22.2`,
-verified against **Paseo 0.22.2 (2026-12-21)** — **compatible**.
+Current: plugin **0.32.6**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -11,6 +11,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 ## Verdict
 
 Compatible.
+
+**Paseo 0.23.0 pass (0.32.6):** no deprecated plugin API is in use and the 0.22.2 → 0.23.0 declarations add no new `@deprecated` mark; the diff is additive for the hooks, screens, panels, attachments and RPCs this plugin registers. Plugin RPCs, subscriptions and the attachment source now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; no `permissions` are declared, so the default applies and the owner keeps access. `SCRIPT_VERSION` in `obsidian-bridge-install.sh` moves with the plugin. Suggested, not implemented: explicit `workspace.read`/`daemon.read` on read-only RPCs so collaborators can search the vault. Evidence: typecheck exit 0; `npm test` — 61 files / 520 tests pass against SDK 0.23.0; `npm run bundle` exit 0. Not verified live: no 0.23.0 window was opened.
 
 **Evidence (0.32.3):** `npm run typecheck` exit 0; `npm test` — 61 files, 520 tests passed (Node 24.20.0, Linux);
 `npm ci --ignore-scripts` passes with npm 10.9 (the release runner's npm) and with npm 12 (this machine) against the

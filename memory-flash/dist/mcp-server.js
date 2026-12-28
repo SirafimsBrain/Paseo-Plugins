@@ -19729,19 +19729,49 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// node_modules/@getpaseo/protocol/dist/daemon-permissions.js
+var DAEMON_PERMISSIONS = [
+  "daemon.read",
+  "daemon.manage",
+  "tunnel.manage",
+  "access.manage",
+  "workspace.read",
+  "workspace.write",
+  "workspace.manage",
+  "automation.manage",
+  "hub.execute"
+];
+var DaemonPermissionSchema = external_exports.enum(DAEMON_PERMISSIONS);
+
 // node_modules/@getpaseo/plugin/dist/rpc.js
 var RPC_NAME = /^[a-z][a-z0-9._-]*$/;
+function validatePermissions(kind, name, permissions) {
+  if (permissions === void 0)
+    return void 0;
+  const list = Array.isArray(permissions) ? permissions : [permissions];
+  if (list.length === 0) {
+    throw new Error(`Invalid plugin ${kind} permissions for ${name}: expected at least one permission`);
+  }
+  for (const permission of list) {
+    if (!DaemonPermissionSchema.safeParse(permission).success) {
+      throw new Error(`Invalid plugin ${kind} permission for ${name}: ${String(permission)}`);
+    }
+  }
+  return Array.isArray(permissions) ? [...new Set(list)] : permissions;
+}
 function defineRpc(definition) {
   const name = definition.name.trim();
   if (!RPC_NAME.test(name))
     throw new Error(`Invalid plugin RPC method: ${definition.name}`);
-  return { ...definition, name };
+  const permissions = validatePermissions("RPC method", name, definition.permissions);
+  return { ...definition, name, ...permissions !== void 0 ? { permissions } : {} };
 }
 function defineSubscription(definition) {
   const name = definition.name.trim();
   if (!RPC_NAME.test(name))
     throw new Error(`Invalid plugin subscription: ${definition.name}`);
-  return { ...definition, name };
+  const permissions = validatePermissions("subscription", name, definition.permissions);
+  return { ...definition, name, ...permissions !== void 0 ? { permissions } : {} };
 }
 
 // node_modules/@getpaseo/plugin/dist/settings.js
@@ -19771,6 +19801,370 @@ var PluginAttachmentSearchPayloadSchema = external_exports.object({
 
 // node_modules/@getpaseo/plugin/dist/icons.js
 var PLUGIN_SVG_ICON_MAX_BYTES = 64 * 1024;
+
+// node_modules/@getpaseo/protocol/dist/provider-manifest.js
+var CLAUDE_MODES = [
+  {
+    id: "plan",
+    label: "Plan Mode",
+    description: "Analyze the codebase without executing tools or edits",
+    icon: "ShieldEllipsis",
+    colorTier: "planning",
+    permissionTier: "planning"
+  },
+  {
+    id: "default",
+    label: "Always Ask",
+    description: "Prompts for permission the first time a tool is used",
+    icon: "Shield",
+    colorTier: "safe",
+    permissionTier: "safe"
+  },
+  {
+    id: "acceptEdits",
+    label: "Accept File Edits",
+    description: "Automatically approves edit-focused tools without prompting",
+    icon: "ShieldPlus",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "auto",
+    label: "Auto mode",
+    description: "Uses a model classifier to review permission prompts automatically",
+    icon: "ShieldCheck",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "bypassPermissions",
+    label: "Bypass",
+    description: "Skip all permission prompts (use with caution)",
+    icon: "ShieldOff",
+    colorTier: "dangerous",
+    permissionTier: "dangerous",
+    isUnattended: true
+  }
+];
+var CODEX_MODES = [
+  {
+    id: "auto",
+    label: "Default Permissions",
+    description: "Edit files and run commands with Codex's default approval flow.",
+    icon: "Shield",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "auto-review",
+    label: "Auto-review",
+    description: "Same workspace-write permissions as Default, but eligible `on-request` approvals are routed through the auto-reviewer subagent.",
+    icon: "ShieldCheck",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "full-access",
+    label: "Full Access",
+    description: "Edit files, run commands, and access the network without additional prompts.",
+    icon: "ShieldOff",
+    colorTier: "dangerous",
+    permissionTier: "dangerous",
+    isUnattended: true
+  }
+];
+var COPILOT_MODES = [
+  {
+    id: "https://agentclientprotocol.com/protocol/session-modes#agent",
+    label: "Agent",
+    description: "Default agent mode for conversational interactions",
+    icon: "Shield",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "https://agentclientprotocol.com/protocol/session-modes#plan",
+    label: "Plan",
+    description: "Plan mode for creating and executing multi-step plans",
+    icon: "ShieldEllipsis",
+    colorTier: "planning",
+    permissionTier: "planning"
+  },
+  {
+    id: "allow-all",
+    label: "Allow All",
+    description: "Automatically approves all Copilot tool, path, and URL requests.",
+    icon: "ShieldOff",
+    colorTier: "dangerous",
+    permissionTier: "dangerous",
+    isUnattended: true
+  }
+];
+var OPENCODE_MODES = [
+  {
+    id: "build",
+    label: "Build",
+    description: "Allows edits and tool execution for implementation work",
+    icon: "Shield",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "plan",
+    label: "Plan",
+    description: "Read-only planning mode that avoids file edits",
+    icon: "ShieldEllipsis",
+    colorTier: "planning",
+    permissionTier: "planning"
+  }
+];
+var OMP_MODES = [
+  {
+    id: "full",
+    label: "Full Access",
+    description: "Launches OMP with yolo approval mode so tools run without prompts.",
+    icon: "ShieldOff",
+    colorTier: "dangerous",
+    permissionTier: "dangerous",
+    isUnattended: true
+  },
+  {
+    id: "write",
+    label: "Write Approval",
+    description: "Launches OMP with write approval mode \u2014 reads are free, writes require approval.",
+    icon: "ShieldAlert",
+    colorTier: "moderate",
+    permissionTier: "moderate"
+  },
+  {
+    id: "ask",
+    label: "Always Ask",
+    description: "Launches OMP with always-ask approval mode for write and exec tools.",
+    icon: "ShieldCheck",
+    colorTier: "safe",
+    permissionTier: "safe"
+  }
+];
+var AGENT_PROVIDER_DEFINITIONS = [
+  {
+    id: "claude",
+    label: "Claude",
+    description: "Anthropic's multi-tool assistant with MCP support, streaming, and deep reasoning",
+    docsUrl: "https://paseo.sh/docs/supported-providers/claude-code",
+    defaultModeId: "auto",
+    modes: CLAUDE_MODES,
+    voice: {
+      enabled: true,
+      defaultModeId: "default",
+      defaultModel: "haiku"
+    }
+  },
+  {
+    id: "codex",
+    label: "Codex",
+    description: "OpenAI's Codex workspace agent with sandbox controls and optional network access",
+    docsUrl: "https://paseo.sh/docs/supported-providers/codex",
+    defaultModeId: "auto-review",
+    modes: CODEX_MODES,
+    voice: {
+      enabled: true,
+      defaultModeId: "auto",
+      defaultModel: "gpt-5.4-mini"
+    }
+  },
+  {
+    id: "copilot",
+    label: "Copilot",
+    description: "GitHub Copilot via Agent Client Protocol with dynamic modes and session support",
+    docsUrl: "https://paseo.sh/docs/supported-providers/github-copilot",
+    catalogRefresh: "on_demand",
+    defaultModeId: "https://agentclientprotocol.com/protocol/session-modes#agent",
+    modes: COPILOT_MODES
+  },
+  {
+    id: "opencode",
+    label: "OpenCode",
+    description: "Open-source coding assistant with multi-provider model support",
+    docsUrl: "https://paseo.sh/docs/supported-providers/opencode",
+    // No static default: OpenCode users can rename or delete any agent,
+    // including "build". Leaving this unset means the daemon and OpenCode
+    // itself decide (see normalizeOpenCodeModeId in opencode-agent.ts).
+    defaultModeId: null,
+    modes: OPENCODE_MODES,
+    voice: {
+      enabled: true,
+      defaultModeId: "build"
+    }
+  },
+  {
+    id: "pi",
+    label: "Pi",
+    description: "Minimal terminal-based coding agent with multi-provider LLM support",
+    docsUrl: "https://paseo.sh/docs/supported-providers/pi",
+    defaultModeId: null,
+    modes: []
+  },
+  {
+    id: "omp",
+    label: "Oh My Pi",
+    description: "Multi-provider coding agent with native approvals, host tools, and subagents",
+    docsUrl: "https://paseo.sh/docs/supported-providers/omp",
+    enabledByDefault: false,
+    defaultModeId: "full",
+    modes: OMP_MODES
+  }
+];
+var BUILTIN_PROVIDER_IDS = AGENT_PROVIDER_DEFINITIONS.map((d) => d.id);
+var AgentProviderSchema = external_exports.string();
+
+// node_modules/@getpaseo/protocol/dist/provider-config.js
+var JsonWireValueSchema = external_exports.unknown();
+var ProviderCommandDefaultSchema = external_exports.object({
+  mode: external_exports.literal("default")
+});
+var ProviderCommandAppendSchema = external_exports.object({
+  mode: external_exports.literal("append"),
+  args: external_exports.array(external_exports.string()).optional()
+});
+var ProviderCommandReplaceSchema = external_exports.object({
+  mode: external_exports.literal("replace"),
+  argv: external_exports.array(external_exports.string().min(1)).min(1)
+});
+var ProviderCommandSchema = external_exports.discriminatedUnion("mode", [
+  ProviderCommandDefaultSchema,
+  ProviderCommandAppendSchema,
+  ProviderCommandReplaceSchema
+]);
+var ProviderRuntimeSettingsSchema = external_exports.object({
+  command: ProviderCommandSchema.optional(),
+  env: external_exports.record(external_exports.string(), external_exports.string()).optional(),
+  /** Removed from the inherited environment before `env` applies, so `env` can set them again. */
+  unsetEnv: external_exports.array(external_exports.string()).optional(),
+  disallowedTools: external_exports.array(external_exports.string()).optional()
+});
+var ProviderPaseoToolsPolicySchema = external_exports.object({
+  enabled: external_exports.boolean().optional(),
+  disabledTools: external_exports.array(external_exports.string()).optional()
+});
+var ProviderProfileThinkingOptionSchema = external_exports.object({
+  id: external_exports.string(),
+  label: external_exports.string(),
+  description: external_exports.string().optional(),
+  isDefault: external_exports.boolean().optional()
+});
+var ProviderProfileModelSchema = external_exports.object({
+  id: external_exports.string().min(1),
+  label: external_exports.string().min(1),
+  description: external_exports.string().optional(),
+  isDefault: external_exports.boolean().optional(),
+  thinkingOptions: external_exports.array(ProviderProfileThinkingOptionSchema).optional()
+});
+var DirectoryFieldValueSchema = external_exports.discriminatedUnion("mode", [
+  external_exports.object({ mode: external_exports.literal("managed") }),
+  external_exports.object({ mode: external_exports.literal("custom"), path: external_exports.string().trim().min(1) })
+]);
+var ProviderConfigFieldVisibilitySchema = external_exports.object({
+  key: external_exports.string(),
+  equals: JsonWireValueSchema
+});
+var ProviderConfigFieldBase = {
+  key: external_exports.string().min(1),
+  label: external_exports.string(),
+  description: external_exports.string().optional(),
+  visibleWhen: ProviderConfigFieldVisibilitySchema.optional()
+};
+var ProviderConfigFieldSchema = external_exports.discriminatedUnion("type", [
+  external_exports.object({
+    ...ProviderConfigFieldBase,
+    type: external_exports.literal("directory"),
+    required: external_exports.boolean().optional()
+  }),
+  external_exports.object({
+    ...ProviderConfigFieldBase,
+    type: external_exports.enum(["text", "secret"]),
+    placeholder: external_exports.string().optional(),
+    required: external_exports.boolean().optional()
+  }),
+  external_exports.object({
+    ...ProviderConfigFieldBase,
+    type: external_exports.literal("toggle"),
+    default: external_exports.boolean().optional()
+  }),
+  external_exports.object({
+    ...ProviderConfigFieldBase,
+    type: external_exports.literal("select"),
+    default: external_exports.string().optional(),
+    options: external_exports.array(external_exports.object({ value: external_exports.string(), label: external_exports.string(), description: external_exports.string().optional() }))
+  })
+]);
+var ProviderInstanceSettingsSnapshotSchema = external_exports.object({
+  fields: external_exports.array(ProviderConfigFieldSchema),
+  managedDirPath: external_exports.string().optional(),
+  /** Current non-secret values, keyed by field. */
+  values: external_exports.record(external_exports.string(), JsonWireValueSchema),
+  /** Whether each `secret` field has a stored value. */
+  secretStatus: external_exports.record(external_exports.string(), external_exports.boolean())
+});
+var ProviderOverrideSchema = external_exports.object({
+  extends: external_exports.string().optional(),
+  label: external_exports.string().optional(),
+  description: external_exports.string().optional(),
+  command: external_exports.array(external_exports.string().min(1)).min(1).optional(),
+  env: external_exports.record(external_exports.string(), external_exports.string()).optional(),
+  options: external_exports.record(external_exports.string(), external_exports.unknown()).optional(),
+  // COMPAT(providerParams): added in v0.10.0, remove after 2027-03-30 once configs use options.
+  params: external_exports.record(external_exports.string(), external_exports.unknown()).optional(),
+  models: external_exports.array(ProviderProfileModelSchema).optional(),
+  additionalModels: external_exports.array(ProviderProfileModelSchema).optional(),
+  shownModels: external_exports.array(external_exports.string()).optional(),
+  disallowedTools: external_exports.array(external_exports.string()).optional(),
+  paseoTools: ProviderPaseoToolsPolicySchema.optional(),
+  enabled: external_exports.boolean().optional(),
+  order: external_exports.number().optional(),
+  /** Non-secret values for the fields the base provider declares. Secrets never live here. */
+  instanceSettings: external_exports.record(external_exports.string(), JsonWireValueSchema).optional()
+});
+var BUILTIN_PROVIDER_IDS2 = ["claude", "codex", "copilot", "opencode", "pi", "omp"];
+var PROVIDER_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
+var ProviderOverridesSchema = external_exports.record(external_exports.string(), ProviderOverrideSchema).superRefine((providers, ctx) => {
+  const builtinProviderIdSet = new Set(BUILTIN_PROVIDER_IDS2);
+  for (const [providerId, provider] of Object.entries(providers)) {
+    if (!PROVIDER_ID_PATTERN.test(providerId)) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: [providerId],
+        message: `Provider ID "${providerId}" must match ${PROVIDER_ID_PATTERN}.`
+      });
+    }
+    const isBuiltinProvider = builtinProviderIdSet.has(providerId);
+    if (!isBuiltinProvider && provider.extends && !provider.label?.trim()) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: [providerId, "label"],
+        message: `Custom provider "${providerId}" must declare label.`
+      });
+    }
+    if (provider.extends === "acp" && !provider.command) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: [providerId, "command"],
+        message: `Provider "${providerId}" extending "acp" must declare command.`
+      });
+    }
+  }
+});
+var AgentProviderRuntimeSettingsMapSchema = external_exports.record(external_exports.string(), ProviderRuntimeSettingsSchema).superRefine((providers, ctx) => {
+  for (const providerId of Object.keys(providers)) {
+    const parsedProviderId = AgentProviderSchema.safeParse(providerId);
+    if (!parsedProviderId.success) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: [providerId],
+        message: `Invalid agent provider "${providerId}".`
+      });
+    }
+  }
+});
 
 // shared/memories.ts
 var memoryKindSchema = external_exports.enum([
@@ -22308,7 +22702,7 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.21.0";
+var PLUGIN_VERSION = "0.21.1";
 
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2025-06-18";

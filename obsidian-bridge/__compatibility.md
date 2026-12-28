@@ -2,6 +2,16 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.32.6 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (0.32.5 → 0.32.6): SDK pin, lockfile, `SCRIPT_VERSION` in `obsidian-bridge-install.sh`, rebuilt bundles and documentation; no source file changed. Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` `0.22.2 → 0.23.0` is additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The `obsidian-bridge.*` RPCs, `statusStream` subscription and `searchNotesForAttachment` attachment source declare no `permissions`, so the default applies and the owner keeps access. The vault indexer and Local REST API calls are in-process work and unchanged.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare `workspace.read` or `daemon.read` on read-only RPCs (`searchVaultRpc`, `readNote`, `vaultStatus`, `searchNotesForAttachment`) so collaborators can search the vault on a protected host, while write/configuration RPCs keep `daemon.manage`; `addCodeBlockRenderer` for `obsidian` or `md` code blocks is not relevant to a note bridge, but `Markdown.workspace` could resolve relative note links in plugin previews; use `theme.appearance` in future vault status colours.
+- Verified: `npm run typecheck` exit 0; `npm test` — **61 files / 520 tests** pass against SDK 0.23.0; `npm run bundle` exit 0. Not verified live: no 0.23.0 window was opened.
+
 ## Plugin 0.32.5 — Paseo 0.22.0–0.22.2 pass (2026-12-21)
 
 Patch release (0.32.4 → 0.32.5): SDK pin, `SCRIPT_VERSION` in `obsidian-bridge-install.sh` and documentation only. Releases checked:

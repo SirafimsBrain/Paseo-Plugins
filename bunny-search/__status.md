@@ -1,8 +1,8 @@
 # Status — bunny-search
 
-Current: plugin **0.12.0**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
-`@getpaseo/plugin ^0.22.4`,
-verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**.
+Current: plugin **0.12.1**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
+`@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -17,6 +17,7 @@ deprecates (`openPanel`) was never called here — the plugin opens its screen w
 
 ## Release notes
 
+- **0.12.1** — Paseo **0.23.0** pass (third digit +1: pin, lockfile, rebuilt `dist/mcp-server.js` and documentation only; no source file changed). The 0.22.4 → 0.23.0 SDK diff is additive for every surface this plugin uses, the `@deprecated` set is unchanged and none is used. Plugin RPCs and subscriptions now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; the `bunny-search.*` RPCs and `statusStream` declare no `permissions`, so the default applies and the owner keeps access. New 0.23.0 surface (`addCodeBlockRenderer`, `addMarkdownMatcher`, `theme.appearance`, `server.dataDir`/`server.paseo`, `access.*` hooks) is opt-in and unused. Suggestions recorded: explicit `workspace.read`/`daemon.read` on read-only RPCs, `server.dataDir` for plugin data. Evidence: bundle exit 0, typecheck exit 0, **15 passed + 1 skipped files / 207 passed + 2 skipped tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 - **0.12.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality). The sidebar footer row now also registers `addSidebarFooterIcon` (`bunny-search-footer`), and the plugin registers the `workspace.archive.before` check hook: archiving a workspace that looks untrusted while `skipUntrustedWorkspaces !== false` returns a warning so the host can ask the user first. `terminateProcessWith` is not exported from `@getpaseo/plugin/server` in SDK 0.22.4, so the process helper stays unchanged. Evidence: typecheck exit 0, **15 passed + 1 skipped files / 207 passed + 2 skipped tests** pass against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 - **0.11.4** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin and documentation only; no source file changed). The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff is additive (opt-in `addSidebarFooterIcon`, `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`; nullable workspace project fields the plugin does not read; same twenty-three `@deprecated` marks, none used). The 0.22.0 MCP breaking change (`notifyOnFinish` removed from Paseo's `create_agent`/`send_agent_prompt`) does not reach the plugin's own `web_search` surface. Evidence: typecheck exit 0, **15 files passed / 1 skipped, 205 tests passed / 2 skipped**. Not verified live: no 0.22.x window was opened.
 - **0.11.3** — Paseo **0.21.2** pass (third digit +1: pin and documentation only). The SDK diff `0.21.1 → 0.21.2` is `package.json` only (declarations byte-identical, same twenty-three `@deprecated` marks, none used); the exact zod peer moves to 4.6.7, so the dev pin follows. The status stream already returns its cleanup from the 0.21.1 pass. Evidence: `npm run bundle` and typecheck exit 0, **15 files / 205 tests** (2 skipped live-search tests). Not verified live: this machine runs daemon 0.20.3.

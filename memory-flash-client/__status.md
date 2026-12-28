@@ -1,8 +1,8 @@
 # Status — memory-flash-client
 
-Current: plugin **0.21.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
-verified against **Paseo 0.22.4 (2026-12-25)** — **compatible**, lock-step with
-`memory-flash` 0.21.0.
+Current: plugin **0.21.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, lock-step with
+`memory-flash` 0.21.1.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -15,6 +15,7 @@ Compatible.
 
 ## Release notes
 
+- **0.21.1** — Paseo **0.23.0** pass (third digit +1: pin, lockfile, `PLUGIN_VERSION` and documentation), lock-step with `memory-flash` 0.21.1. The 0.22.4 → 0.23.0 SDK diff is additive for every surface this client uses, the `@deprecated` set is unchanged and none is used. Plugin RPCs now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; the client RPCs declare no `permissions`, so the default applies and the owner keeps access. New 0.23.0 surface (`addCodeBlockRenderer`, `addMarkdownMatcher`, `theme.appearance`, `server.dataDir`/`server.paseo`, `access.*` hooks) is opt-in and unused. Suggestions recorded: explicit `workspace.read`/`daemon.read` on read-only RPCs, `theme.appearance` for status colours. Evidence: typecheck exit 0, **12 files / 127 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 - **0.21.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality), lock-step with `memory-flash` 0.21.0. Adds the `memory-flash-client-footer` sidebar footer icon (`addSidebarFooterIcon`) and restricts connection URLs to `http://` / `https://`: other explicit schemes are rejected when saving, before any probe request, and dropped when loading saved records. Evidence: typecheck exit 0, **12 files / 127 tests** pass against SDK 0.22.4; `memory-flash` rebuilt `dist/mcp-server.js` at 0.21.0 (27 files / 308 tests). Not verified live: no 0.22.4 window was opened.
 - **0.20.4** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin, `PLUGIN_VERSION` in `shared/version.ts` and documentation), lock-step with `memory-flash` 0.20.4. The `@getpaseo/plugin` `0.21.2 → 0.22.2` diff is additive for this client (same twenty-three `@deprecated` marks, none used; nullable workspace project fields it does not read). The 0.22.0 MCP breaking change (`notifyOnFinish` removed from Paseo's `create_agent`/`send_agent_prompt`) does not reach it. Evidence: typecheck exit 0, **12 files / 124 tests** pass. Not verified live: no 0.22.x window was opened.
 - **0.20.3** — Version-only lock-step release with `memory-flash` 0.20.3 (note compaction). The release workflow refuses a tag whose version differs from the host's, so the client moves even though nothing on this side changed: no RPC name, settings key, `connections.json` field, hook payload or screen moved, and `requirements.paseo` stays `>=0.21.1`. The new host tools (`memory_clusters`, `memory_compact`, `memory_uncompact`) are reached through the remote MCP server the client already injects, and the extra fields `memory_search`/`memory_get` return are additive, so an agent on this client can compact a topic on the host without a client change. Evidence: typecheck exit 0, **12 files / 124 tests** pass. Not verified live: this machine runs daemon 0.20.3 and the plugin stays `disabled` here.

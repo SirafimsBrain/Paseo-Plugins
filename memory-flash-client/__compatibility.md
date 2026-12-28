@@ -1,7 +1,17 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.21.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`,
-verified against **Paseo 0.22.4 (2026-12-25)** — compatible, lock-step with `memory-flash` 0.21.0.
+Current: plugin **0.21.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — compatible, lock-step with `memory-flash` 0.21.1.
+
+## Plugin 0.21.1 — Paseo 0.23.0 pass (2026-12-28)
+
+Patch release (0.21.0 → 0.21.1), lock-step with `memory-flash` 0.21.1: SDK pin, lockfile, `PLUGIN_VERSION` and documentation; no RPC name, settings key, `connections.json` field or screen changed. Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).
+
+- **SDK `@getpaseo/plugin` `0.22.4 → 0.23.0` is additive for every surface this plugin uses.** The `@deprecated` set is unchanged and none of it is referenced here.
+- **RPC permissions:** 0.23.0 requires `daemon.manage` by default for plugin RPCs and subscriptions on protected hosts and makes the handler's `paseo` caller-scoped. The `memory-flash-client.*` RPCs declare no `permissions`, so the default applies and the owner keeps access; `agentReload` now acts as the calling account. The probes to remote memory hosts are outbound HTTP from the daemon and unchanged.
+- **New in 0.23.0, not adopted:** `addCodeBlockRenderer`, `addMarkdownMatcher`, `PluginSurfaceProps` on button/popover/sidebar/chat-footer props, `theme.appearance`, `Markdown.workspace`, agent `lastUsage`/`sessionMetrics`/`pendingPermissions`, `PluginServerContext.host`/`dataDir`/`paseo`, access authenticators and `access.*` hooks, `agent.message.before`, provider `signInCommand`/`steerPendingPrompt`. The breaking host changes (OpenAI speech models, `@xterm/headless` fallback) do not reach this plugin.
+- **Suggestions recorded, not implemented:** declare `workspace.read` or `daemon.read` on read-only RPCs (`listConnections`, `clientStatus`) so collaborators can view connections on a protected host; use `theme.appearance` for any future status colors.
+- Verified: `npm run typecheck` exit 0; `npm test` — **12 files / 127 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 
 ## Plugin 0.21.0 — Paseo 0.22.2–0.22.4 feature release (2026-12-25)
 

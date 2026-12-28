@@ -1,9 +1,9 @@
 # Status — remote-control
 
-Current: plugin **1.7.0**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.22.4`
+Current: plugin **1.7.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
-`@getpaseo/relay` at the same version), verified against **Paseo 0.22.4 (2026-12-25)**
-— **compatible**, archive warning for live remote sessions.
+`@getpaseo/relay` at the same version), verified against **Paseo 0.23.0 (2026-12-28)**
+— **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -18,6 +18,7 @@ every RPC and the console's HTTP/SSE endpoint answer unchanged. The API 0.19.0 d
 
 ## Release notes
 
+- **1.7.1** — Paseo **0.23.0** pass (third digit +1: pin, lockfile and documentation only; no source file changed). The 0.22.4 → 0.23.0 SDK diff is additive for every surface this plugin uses, the `@deprecated` set is unchanged and none is used. Plugin RPCs and subscriptions now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; the Remote Control RPCs and `activityStream` declare no `permissions`, so the default applies and the owner keeps access, while the loopback console keeps its own token. New 0.23.0 surface (`addCodeBlockRenderer`, `addMarkdownMatcher`, `theme.appearance`, `server.dataDir`/`server.paseo`, `access.*` hooks) is opt-in and unused. Suggestions recorded: explicit `daemon.read` on read-only RPCs, `server.dataDir` for plugin state, `theme.appearance` in panels. Evidence: typecheck exit 0, **24 files / 253 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 - **1.7.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality). The plugin registers `workspace.archive.before` and returns a warning when the workspace has running RDP/VNC sessions or live SSH terminals, so the host can confirm before archiving. `terminateProcessWith` is declared in SDK 0.22.4 but is not exported from `@getpaseo/plugin/server`, so the suggestion to replace `kill -pid` is blocked; the code keeps the POSIX group signal plus `terminateProcess`. The app floor stays `>=0.19.0`; the Paseo floor is `>=0.22.2`. Evidence: typecheck exit 0, **24 files / 253 tests** pass against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.
 - **1.6.3** — Paseo **0.22.0–0.22.2** pass (third digit +1: pin, documentation and three HTTP server fixes). (1) A malformed absolute-form request line made `new URL(req.url)` throw inside the request callback and could stop the daemon; it now answers `400 bad request`. (2) Malformed percent-encoding in `/api/...` path segments (for example `/api/sessions/%E0%A4%A/kill`) made `decodeURIComponent` throw; a shared decoder now answers `400 malformed path`. (3) `readJsonBody` had no size limit; bodies over **4 MiB** now answer `413 request body too large`. The SDK `0.21.2 → 0.22.2` diff adds opt-in surface only (`addSidebarFooterIcon`, `workspace.archive.before`, `PluginUsageSource.locatorEnvKeys`, nullable workspace project fields which this plugin already null-guards); same twenty-three `@deprecated` marks, none used. Evidence: typecheck exit 0 (plugin and console), **24 files / 252 tests** pass. Not verified live: no 0.22.x window was opened.
 - **1.6.2** — console hardening (third digit +1). (1) Every console response carries a **Content-Security-Policy** (`script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `connect-src 'self'`, `frame-ancestors 'none'`, …), plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` — a second layer under the `escapeHtml` fix, so a missed interpolation cannot run an inline script. (2) `GET /health` stays public but **no longer names the version**. Evidence: typecheck exit 0 (plugin and `console/`), **24 files / 249 tests** pass (two new tests). Not verified live: no browser opened the console for this pass.
