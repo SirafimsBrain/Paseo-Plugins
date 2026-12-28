@@ -61,11 +61,19 @@ Each plugin is versioned with a `MAJOR.MINOR.PATCH` number in its own `package.j
 - `MINOR` (second digit) — new functionality,
 - `MAJOR` (first digit) — a release requested with the word "release" (the other two digits reset to zero).
 
-Every version bump is marked with an annotated Git tag `<plugin-name>@<version>` on the commit that carries that version, and the tag is pushed to `origin` — for example, `memory-flash@0.16.1`. Pushing the tag runs `.github/workflows/release-<plugin>.yml`, which checks the tag against `package.json`, builds and tests the plugin, and publishes a GitHub Release (`memory-flash` also attaches a prebuilt MCP-server archive and `SHA256SUMS`). `memory-flash`, `memory-flash-client` and `obsidian-bridge` have such a workflow; the other plugins are released from their tag alone until one is added.
+Every version bump is marked with an annotated Git tag `<plugin-name>@<version>` on the commit that carries that version, and the tag is pushed to `origin` — for example, `memory-flash@0.16.1`. Pushing the tag runs `.github/workflows/release-<plugin>.yml`, which checks the tag against `package.json`, builds and tests the plugin, and publishes a GitHub Release (`memory-flash` also attaches a prebuilt MCP-server archive and `SHA256SUMS`). `memory-flash`, `memory-flash-client` and `obsidian-bridge` have such a workflow; the other plugins are released from their tag alone until one is added. Every release workflow first calls the reusable [security scan](./.github/workflows/security-scan.yml) (see [Code review status](#code-review-status)) and publishes only when it passes — a future plugin's release workflow must include the same `security-scan` job and `needs` it before publishing.
 
 ## License
 
 MIT. See [LICENSE](./LICENSE).
+
+## Code review status
+
+[![Security scan](https://github.com/SirafimsBrain/Paseo-Plugins/actions/workflows/security-scan.yml/badge.svg)](https://github.com/SirafimsBrain/Paseo-Plugins/actions/workflows/security-scan.yml)
+
+Every plugin release tag runs [`.github/workflows/security-scan.yml`](./.github/workflows/security-scan.yml) before anything is published: GitHub CodeQL analysis (JavaScript/TypeScript and Actions workflows, results in the [Security tab](https://github.com/SirafimsBrain/Paseo-Plugins/security/code-scanning)) and a read-only [Muse CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/automate-with-actions) review of the released commit, looking for backdoors, hidden triggers, obfuscated or remotely fetched payloads, credential/data exfiltration unrelated to a plugin's declared purpose, and persistence mechanisms. The review report, the checked commit and the verification date are recorded in the [workflow run summary](https://github.com/SirafimsBrain/Paseo-Plugins/actions/workflows/security-scan.yml). A future plugin's release workflow must call the same reusable workflow, so no plugin is released without this check.
+
+This is not a deep security audit, and a green badge does not prove the absence of backdoors: it means only that the automated checks above completed for that commit and reported no findings. No scan — the author's own or one invited from a third party — can offer such a guarantee. The purpose of the badge is narrower: to show that the code is submitted to an independent check on every release, to the extent that is currently possible, so that trust does not have to rest on the author's word alone.
 
 ## Compatibility
 

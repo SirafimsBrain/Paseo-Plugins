@@ -10,13 +10,22 @@ on:
 
 permissions:
   contents: write
+  copilot-requests: write
+  security-events: write
 
 concurrency:
   group: release-memory-flash-client
   cancel-in-progress: false
 
 jobs:
+  # Gate: nothing is published until the third-party scan of this commit
+  # passes (see security-scan.yml). Every future release workflow must do
+  # the same.
+  security-scan:
+    uses: ./.github/workflows/security-scan.yml
+
   release:
+    needs: security-scan
     runs-on: ubuntu-latest
     defaults:
       run:
