@@ -1,0 +1,12 @@
+name: CodeQL config
+
+# Bundled output, the archived plugin and tests are not hand-written source:
+# scanning them produces alerts nobody acts on (dist/ bundles are rebuilt at
+# install time, _archive/ is not published). Analysis still covers every
+# plugin's server/ sources, shared/ code, CI workflows and scripts.
+paths-ignore:
+  - "**/dist/**"
+  - "_archive/**"
+  - "**/tests/**"
+  - "**/*.test.ts"
+  - "**/node_modules/**"

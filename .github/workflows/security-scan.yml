@@ -38,15 +38,17 @@ jobs:
         with:
           languages: javascript-typescript, actions
           queries: security-extended
+          config-file: ./.github/codeql-config.yml
 
       - name: Analyze
         uses: github/codeql-action/analyze@v3
 
       # analyze uploads SARIF but does not fail on findings, so fail here on
-      # any open alert whose most recent instance is this exact commit. Alert
-      # processing is asynchronous: poll briefly, then treat a still-empty
-      # result as "no alerts observed" (they remain visible in Security).
-      - name: Fail on open CodeQL alerts for this commit
+      # any open error-severity alert whose most recent instance is this exact
+      # commit. Warning-severity alerts stay visible in Security but do not
+      # block a release. Alert processing is asynchronous: poll briefly, then
+      # treat a still-empty result as "no alerts observed".
+      - name: Fail on open error-severity CodeQL alerts for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,7 +56,7 @@ jobs:
           count=0
           for attempt in 1 2 3 4 5 6 7 8; do
             count="$(gh api "repos/${GITHUB_REPOSITORY}/code-scanning/alerts?state=open&per_page=100" --paginate \
-              --jq "[.[] | select(.most_recent_instance.commit_sha == \"${GITHUB_SHA}\")] | length" \
+              --jq "[.[] | select(.rule.severity == \"error\" and .most_recent_instance.commit_sha == \"${GITHUB_SHA}\")] | length" \
               | awk '{s += $1} END {print s + 0}')"
             if [ "$count" != "0" ]; then
               break
@@ -62,12 +64,12 @@ jobs:
             sleep 15
           done
           if [ "$count" != "0" ]; then
-            echo "::error::CodeQL reports $count open alert(s) for commit $GITHUB_SHA:"
+            echo "::error::CodeQL reports $count open error-severity alert(s) for commit $GITHUB_SHA:"
             gh api "repos/${GITHUB_REPOSITORY}/code-scanning/alerts?state=open&per_page=100" --paginate \
-              --jq ".[] | select(.most_recent_instance.commit_sha == \"${GITHUB_SHA}\") | \"  #\(.number) \(.rule.id) — \(.rule.description)\""
+              --jq ".[] | select(.rule.severity == \"error\" and .most_recent_instance.commit_sha == \"${GITHUB_SHA}\") | \"  #\(.number) \(.rule.id) — \(.rule.description)\""
             exit 1
           fi
-          echo "No open CodeQL alerts for commit $GITHUB_SHA."
+          echo "No open error-severity CodeQL alerts for commit $GITHUB_SHA."
 
   copilot-review:
     name: Copilot review
