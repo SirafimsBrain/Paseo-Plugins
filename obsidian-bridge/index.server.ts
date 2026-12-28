@@ -34,6 +34,7 @@ import { VaultIndexer } from "./server/indexer";
 import { createObsidianApi, ObsidianApi } from "./server/obsidian-api";
 import { INJECTED_SERVER_NAME, mcpServerCommand, resolveInstalledMcpEntry } from "./server/mcp-launch";
 import { ensureStableEntry, healStaleSavedEntries } from "./server/mcp-stable";
+import { configureDataDir } from "./server/paths";
 import {
   INJECTION_METADATA_KEY,
   injectionMarker,
@@ -84,6 +85,7 @@ const STATUS_PUSH_INTERVAL_MS = 400;
  */
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   const settings = server.registerSettings(obsidianBridgeSettings);
 
   /**
@@ -214,7 +216,8 @@ export default function contribute(server: PluginServerContext) {
 
   const agentTools = createObsidianTools(readRuntimeSettings);
 
-  const removeOpenHook = server.addHook("agent.open.before", async ({ request }, { paseo }) => {
+  const removeOpenHook = server.addHook("agent.open.before", async ({ request }, context) => {
+    const paseo = server.paseo ?? context.paseo;
     const values = await readRuntimeSettings().catch(() => null);
     // The host store is read a second time for the two UI-only values the
     // mirrored runtime settings do not carry: the injection switch and the

@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import type { PaseoApi } from "@getpaseo/client";
+import { configureDataDir, defaultPassStoreDir, pluginDataDir } from "./server/data-dir";
 import { ConsoleEndpoint } from "./server/http-lifecycle";
 import {
   consoleUrl,
@@ -35,13 +35,13 @@ import { loadSettings, saveSettings, validateSettingsPatch } from "./server/sett
 import { cloudflaredTunnelProvider } from "./server/tunnel";
 
 export default function contribute(server: PluginServerContext): () => void {
-  const paseoHome = process.env.PASEO_HOME ?? path.join(process.env.HOME ?? "", ".paseo");
-  const store = new Store({ dbPath: `${paseoHome}/plugins/remote-control/remote-control.db` });
+  configureDataDir(server.dataDir);
+  const store = new Store({ dbPath: path.join(pluginDataDir(), "remote-control.db") });
 
   // Settings live in the store (stage 0.25.11, G2): the console port, the
   // vault auto-lock, the pass store directory and the client overrides are
   // read once here and kept in `currentSettings`; every save applies them.
-  let currentSettings = loadSettings(store, { storeDir: path.join(paseoHome, "pass-store") });
+  let currentSettings = loadSettings(store, { storeDir: defaultPassStoreDir() });
 
   // Whether the vault was unlocked at the last change, so the notification fires on
   // the unlocked -> locked edge only (setup, unlock and manual lock all emit).
@@ -85,18 +85,11 @@ export default function contribute(server: PluginServerContext): () => void {
     },
   });
 
-  // The Paseo SDK (terminals, workspaces) reaches plugin code only through
-  // the RPC handler context. Every handler below refreshes it, and the
-  // console is always opened right after a `console-url` call, so the
-  // TerminalService has a live API by the time a terminal is requested.
-  let paseo: PaseoApi | null = null;
-  const capture = (context: { paseo: PaseoApi }): PaseoApi => {
-    paseo = context.paseo;
-    return paseo;
-  };
-
+  // Paseo 0.23.0: `context.paseo` is caller-scoped and stops working after
+  // its handler returns. The console and its background terminals live longer
+  // than any RPC, so they use the plugin's own `server.paseo` client instead.
   const terminals = new TerminalService({
-    paseo: () => paseo,
+    paseo: () => server.paseo,
     store,
     vault,
     onChange: () => publishActivity("terminals"),
@@ -204,12 +197,10 @@ export default function contribute(server: PluginServerContext): () => void {
   };
   setActivityProvider(buildSnapshot);
 
-  server.handle(consoleUrl, (input, context) => {
-    capture(context);
+  server.handle(consoleUrl, (input) => {
     return { url: endpoint.url() };
   });
-  server.handle(state, (input, context) => {
-    capture(context);
+  server.handle(state, (input) => {
     const status = endpoint.status();
     const v = vault.status();
     return {
@@ -219,21 +210,17 @@ export default function contribute(server: PluginServerContext): () => void {
       vault: { initialized: v.initialized, unlocked: v.unlocked, entries: v.entries.length },
     };
   });
-  server.handle(vaultSetup, async (input, context) => {
-    capture(context);
+  server.handle(vaultSetup, async (input) => {
     return await vault.setup(input.password, input.keyId);
   });
-  server.handle(vaultUnlock, async (input, context) => {
-    capture(context);
+  server.handle(vaultUnlock, async (input) => {
     return await vault.unlock(input.password);
   });
-  server.handle(vaultLock, (input, context) => {
-    capture(context);
+  server.handle(vaultLock, (input) => {
     vault.lock();
     return { ok: true };
   });
-  server.handle(connectionsList, (input, context) => {
-    capture(context);
+  server.handle(connectionsList, (input) => {
     return {
       groups: store.listGroups().map((group) => ({
         id: group.id,
@@ -253,7 +240,7 @@ export default function contribute(server: PluginServerContext): () => void {
     };
   });
   server.handle(connectionLaunch, async (input, context) => {
-    const api = capture(context);
+    const api = context.paseo;
     const connection = store.getConnection(input.connectionId);
     if (!connection) throw new Error(`Connection not found: ${input.connectionId}`);
     // Stage 1.1.0 (Paseo 0.16.0 plugin metadata): the workspace remembers the
@@ -342,8 +329,7 @@ export default function contribute(server: PluginServerContext): () => void {
   // Per-workspace counts for the sidebar row badge (stage 1.1.0): the ssh
   // terminals this plugin opened in the workspace plus the RDP/VNC windows the
   // console launched from it.
-  server.handle(workspaceActivity, (input, context) => {
-    capture(context);
+  server.handle(workspaceActivity, (input) => {
     const ssh = terminals.liveSsh(input.workspaceId);
     const windows = sessions
       .list()
@@ -363,13 +349,12 @@ export default function contribute(server: PluginServerContext): () => void {
   // to round-trip a large JSON file through a base64 string. A byte payload can
   // only be the whole RPC value, so the written file is reported separately.
   let lastExport: { path: string; bytes: number; at: string } | null = null;
-  server.handle(exportBundle, async (input, context) => {
-    capture(context);
+  server.handle(exportBundle, async (input) => {
     const result = await buildExportBundle(store, vault, {
       passphrase: input.passphrase ?? "",
       pluginVersion: resolvePluginVersion(),
     });
-    const directory = path.join(paseoHome, "plugins", "remote-control", "exports");
+    const directory = path.join(pluginDataDir(), "exports");
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     const file = path.join(directory, result.filename);
     fs.writeFileSync(file, result.content, { mode: 0o600 });
@@ -378,8 +363,7 @@ export default function contribute(server: PluginServerContext): () => void {
     return bytes;
   });
 
-  server.handle(exportStatus, (input, context) => {
-    capture(context);
+  server.handle(exportStatus, (input) => {
     return lastExport;
   });
 

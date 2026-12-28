@@ -24,6 +24,7 @@ import {
   resetSearchCache,
   searchWeb,
 } from "./server/providers";
+import { configureDataDir } from "./server/data-dir";
 import {
   forgetWorkspaceTrust,
   isUntrusted,
@@ -88,6 +89,7 @@ import { searchInterfaceUrl } from "./server/ui-url";
  */
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   const settings = server.registerSettings(bunnySearchSettings);
 
   let disposed = false;
@@ -310,7 +312,8 @@ export default function contribute(server: PluginServerContext) {
 
   const removeSessionOpenHook = server.addHook(
     "agent.open.before",
-    async ({ request }, { paseo }) => {
+    async ({ request }, context) => {
+      const paseo = server.paseo ?? context.paseo;
       const state = await settings.read().catch(() => null);
       const values = state?.status === "ready" ? state.values : null;
       // Marker written by a previous provisioning of this agent (0.7.5): a

@@ -289,6 +289,7 @@ export type ImportResult = z.infer<typeof importResultSchema>;
 
 export const exportCommands = defineRpc({
   name: "command-center.export",
+  permissions: "daemon.read",
   input: z.object({
     /** Selected command ids; omitted/empty exports the whole library. */
     ids: z.array(z.string()).optional(),

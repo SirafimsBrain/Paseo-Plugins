@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
-import { paseoHome } from "./store";
+import { pluginDataDir } from "./data-dir";
 
 /**
  * Workspace identity for the default `project` (0.13.5).
@@ -18,7 +18,7 @@ import { paseoHome } from "./store";
 
 /** Id → workspace name, written by the plugin and read by the MCP server. */
 export function workspaceMapPath(): string {
-  return path.join(paseoHome(), "plugins", "memory-flash", "workspaces.json");
+  return path.join(pluginDataDir(), "workspaces.json");
 }
 
 /** Replaces the map atomically; a failed write leaves the previous one intact. */

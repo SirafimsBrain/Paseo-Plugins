@@ -81,7 +81,11 @@ export function paseoHomeDir(env: NodeJS.ProcessEnv = process.env): string {
 
 /** Absolute path of the plugin heartbeat file. */
 export function heartbeatPath(home: string = paseoHomeDir()): string {
-  return path.join(home, "plugins", "memory-flash", HEARTBEAT_FILE_NAME);
+  // Paseo 0.23.0 keeps plugin data in `plugin-data/<id>`; standalone MCP
+  // processes see that directory once the plugin server moved its data there.
+  const next = path.join(home, "plugin-data", "memory-flash");
+  const root = fs.existsSync(next) ? next : path.join(home, "plugins", "memory-flash");
+  return path.join(root, HEARTBEAT_FILE_NAME);
 }
 
 /** Absolute path of the daemon pid file. */

@@ -7,9 +7,9 @@ var __export = (target, all) => {
 
 // server/store.ts
 import * as crypto from "node:crypto";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
+import * as fs2 from "node:fs";
+import * as os2 from "node:os";
+import * as path2 from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 // node_modules/zod/v4/classic/external.js
@@ -829,10 +829,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path5) {
-  if (!path5)
+function getElementAtPath(obj, path6) {
+  if (!path6)
     return obj;
-  return path5.reduce((acc, key) => acc?.[key], obj);
+  return path6.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1172,11 +1172,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path5, issues) {
+function prefixIssues(path6, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path5);
+    iss.path.unshift(path6);
     return iss;
   });
 }
@@ -1638,16 +1638,16 @@ function flattenError(error63, mapper = (issue2) => issue2.message) {
 }
 function formatError(error63, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path5 = []) => {
+  const processError = (error64, path6 = []) => {
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path6, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path6, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1686,17 +1686,17 @@ function formatError(error63, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error63, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error64, path5 = []) => {
+  const processError = (error64, path6 = []) => {
     var _a3;
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path6, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path6, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1735,8 +1735,8 @@ function treeifyError(error63, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path5 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path5) {
+  const path6 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path6) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -5079,7 +5079,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve) {
+function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5089,7 +5089,7 @@ function isRecursive(inst, stack, resolve) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve);
+      const answer = isRecursive(child, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -5100,7 +5100,7 @@ function isRecursive(inst, stack, resolve) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5164,7 +5164,7 @@ function isRecursive(inst, stack, resolve) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -18874,13 +18874,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path5 = ref.slice(1).split("/").filter(Boolean);
-  if (path5.length === 0) {
+  const path6 = ref.slice(1).split("/").filter(Boolean);
+  if (path6.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path5[0] === defsKey) {
-    const key = path5[1] === void 0 ? void 0 : decodeJSONPointerSegment(path5[1]);
+  if (path6[0] === defsKey) {
+    const key = path6[1] === void 0 ? void 0 : decodeJSONPointerSegment(path6[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -20286,6 +20286,7 @@ var mcpClustersInputSchema = external_exports.object({
 });
 var listMemories = defineRpc({
   name: "memory-flash.list",
+  permissions: "daemon.read",
   input: searchOptionsSchema.extend({ offset: external_exports.number().int().min(0).default(0) }),
   output: external_exports.object({
     memories: external_exports.array(memorySchema),
@@ -20294,11 +20295,13 @@ var listMemories = defineRpc({
 });
 var searchMemories = defineRpc({
   name: "memory-flash.search",
+  permissions: "daemon.read",
   input: searchOptionsSchema,
   output: external_exports.object({ results: external_exports.array(searchResultSchema) })
 });
 var memoryChanges = defineSubscription({
   name: "memory-flash.changes",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   event: external_exports.object({ seq: external_exports.number().int().min(0) })
 });
@@ -20325,6 +20328,7 @@ var ragReadinessSchema = external_exports.object({
 });
 var searchDiagnoseSchema = defineRpc({
   name: "memory-flash.search-diagnose",
+  permissions: "daemon.read",
   input: searchDiagnoseInputSchema,
   output: external_exports.object({
     /** One-line human summary, e.g. "recall @10 17/20 (85%) — …". */
@@ -20367,6 +20371,7 @@ var deleteMemory = defineRpc({
 });
 var getMemory = defineRpc({
   name: "memory-flash.get",
+  permissions: "daemon.read",
   input: external_exports.object({ id: external_exports.number().int().positive() }),
   output: external_exports.object({
     memory: memorySchema.nullable(),
@@ -20380,6 +20385,7 @@ var restoreRevision = defineRpc({
 });
 var memoryStats = defineRpc({
   name: "memory-flash.stats",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({
     total: external_exports.number().int(),
@@ -20392,6 +20398,7 @@ var memoryStats = defineRpc({
 });
 var listTags = defineRpc({
   name: "memory-flash.tags",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({ tags: external_exports.array(external_exports.object({ tag: external_exports.string(), count: external_exports.number().int() })) })
 });
@@ -20449,11 +20456,13 @@ var skillStatusTargetSchema = skillTargetSchema.extend({
 });
 var skillPreview = defineRpc({
   name: "memory-flash.skill-preview",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({ markdown: external_exports.string() })
 });
 var listSkillTargets = defineRpc({
   name: "memory-flash.skill-targets",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({ targets: external_exports.array(skillTargetSchema) })
 });
@@ -20469,6 +20478,7 @@ var uninstallSkill = defineRpc({
 });
 var skillStatus = defineRpc({
   name: "memory-flash.skill-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({
     targets: external_exports.array(skillStatusTargetSchema)
@@ -20485,6 +20495,7 @@ var agentMcpStatusSchema = external_exports.object({
 });
 var clineMcpStatus = defineRpc({
   name: "memory-flash.cline-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema.extend({
     /** Live spawn check: the registered command answers an MCP initialize handshake. */
@@ -20503,6 +20514,7 @@ var unregisterClineMcp = defineRpc({
 });
 var cursorMcpStatus = defineRpc({
   name: "memory-flash.cursor-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20518,6 +20530,7 @@ var unregisterCursorMcp = defineRpc({
 });
 var codexMcpStatus = defineRpc({
   name: "memory-flash.codex-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20533,6 +20546,7 @@ var unregisterCodexMcp = defineRpc({
 });
 var opencodeMcpStatus = defineRpc({
   name: "memory-flash.opencode-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20548,6 +20562,7 @@ var unregisterOpencodeMcp = defineRpc({
 });
 var kiloMcpStatus = defineRpc({
   name: "memory-flash.kilo-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20563,6 +20578,7 @@ var unregisterKiloMcp = defineRpc({
 });
 var kimiMcpStatus = defineRpc({
   name: "memory-flash.kimi-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20578,6 +20594,7 @@ var unregisterKimiMcp = defineRpc({
 });
 var piMcpStatus = defineRpc({
   name: "memory-flash.pi-mcp-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: agentMcpStatusSchema
 });
@@ -20619,6 +20636,7 @@ var remoteHostSchema = external_exports.object({
 });
 var listRemoteHosts = defineRpc({
   name: "memory-flash.hosts",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: external_exports.object({ hosts: external_exports.array(remoteHostSchema) })
 });
@@ -20634,6 +20652,7 @@ var deleteRemoteHost = defineRpc({
 });
 var checkRemoteHost = defineRpc({
   name: "memory-flash.hosts-check",
+  permissions: "daemon.read",
   input: external_exports.object({ id: external_exports.string() }),
   output: external_exports.object({
     ok: external_exports.boolean(),
@@ -20715,6 +20734,7 @@ var deleteApiKey = defineRpc({
 });
 var httpStatus = defineRpc({
   name: "memory-flash.http-status",
+  permissions: "daemon.read",
   input: external_exports.object({}),
   output: httpStatusSchema
 });
@@ -20727,6 +20747,28 @@ var agentReload = defineRpc({
     error: external_exports.string().nullable()
   })
 });
+
+// server/data-dir.ts
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+var PLUGIN_ID = "memory-flash";
+var configuredDataDir = null;
+function paseoHome() {
+  const configured = process.env.PASEO_HOME;
+  return configured && configured.trim().length > 0 ? configured : path.join(os.homedir(), ".paseo");
+}
+function legacyPluginDataDir() {
+  return path.join(paseoHome(), "plugins", PLUGIN_ID);
+}
+function defaultPluginDataDir() {
+  return path.join(paseoHome(), "plugin-data", PLUGIN_ID);
+}
+function pluginDataDir() {
+  if (configuredDataDir !== null) return configuredDataDir;
+  const next = defaultPluginDataDir();
+  return fs.existsSync(next) ? next : legacyPluginDataDir();
+}
 
 // server/rrf.ts
 var RRF_K = 60;
@@ -20755,12 +20797,8 @@ function rrfTop(lists, limit, k = RRF_K) {
 var CANDIDATE_POOL = 50;
 
 // server/store.ts
-function paseoHome() {
-  const configured = process.env.PASEO_HOME;
-  return configured && configured.trim().length > 0 ? configured : path.join(os.homedir(), ".paseo");
-}
 function memoryDbPath() {
-  return path.join(paseoHome(), "plugins", "memory-flash", "memory.db");
+  return path2.join(pluginDataDir(), "memory.db");
 }
 var API_KEY_SECRET_PREFIX = "mf_live_";
 var API_KEY_SECRET_BYTES = 32;
@@ -20798,7 +20836,7 @@ var MemoryStore = class _MemoryStore {
     this.changeWrites = 0;
     this.dbPath = options.dbPath ?? memoryDbPath();
     this.historyPerMemory = options.historyPerMemory ?? 50;
-    fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
+    fs2.mkdirSync(path2.dirname(this.dbPath), { recursive: true });
     const openOptions = { timeout: DB_BUSY_TIMEOUT_MS };
     this.db = new DatabaseSync(this.dbPath, openOptions);
     this.db.exec("PRAGMA journal_mode = WAL;");
@@ -21525,7 +21563,7 @@ var MemoryStore = class _MemoryStore {
     const topTags = this.db.prepare("SELECT tag, COUNT(*) AS c FROM memory_tags GROUP BY tag ORDER BY c DESC LIMIT 30").all().map((row) => ({ tag: row.tag, count: row.c }));
     let dbSizeBytes = 0;
     try {
-      dbSizeBytes = fs.statSync(this.dbPath).size;
+      dbSizeBytes = fs2.statSync(this.dbPath).size;
     } catch {
     }
     return { total, byKind, byAgent, byProject, topTags, dbSizeBytes };
@@ -22053,9 +22091,9 @@ function ftsQuery(raw) {
 }
 
 // server/settings-file.ts
-import * as fs2 from "node:fs";
-import * as os2 from "node:os";
-import * as path2 from "node:path";
+import * as fs3 from "node:fs";
+import * as os3 from "node:os";
+import * as path3 from "node:path";
 var DEFAULTS = {
   mcpServerName: "memory-flash",
   historyPerMemory: 50,
@@ -22066,12 +22104,14 @@ var DEFAULTS = {
 };
 function settingsFilePath() {
   const configured = process.env.PASEO_HOME;
-  const home = configured && configured.trim().length > 0 ? configured : path2.join(os2.homedir(), ".paseo");
-  return path2.join(home, "plugins", "memory-flash", "settings.json");
+  const home = configured && configured.trim().length > 0 ? configured : path3.join(os3.homedir(), ".paseo");
+  const next = path3.join(home, "plugin-data", "memory-flash", "settings.json");
+  const legacy = path3.join(home, "plugins", "memory-flash", "settings.json");
+  return fs3.existsSync(next) ? next : legacy;
 }
 function parseSettingsFile(filePath = settingsFilePath()) {
   try {
-    const raw = JSON.parse(fs2.readFileSync(filePath, "utf-8"));
+    const raw = JSON.parse(fs3.readFileSync(filePath, "utf-8"));
     if (typeof raw !== "object" || raw === null) return DEFAULTS;
     const record2 = raw;
     const values = typeof record2.values === "object" && record2.values !== null ? record2.values : record2;
@@ -22106,10 +22146,10 @@ function parseSettingsFile(filePath = settingsFilePath()) {
 }
 
 // server/workspace-map.ts
-import { mkdirSync as mkdirSync2, readFileSync as readFileSync2, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import * as path3 from "node:path";
+import { mkdirSync as mkdirSync3, readFileSync as readFileSync2, renameSync as renameSync2, unlinkSync, writeFileSync } from "node:fs";
+import * as path4 from "node:path";
 function workspaceMapPath() {
-  return path3.join(paseoHome(), "plugins", "memory-flash", "workspaces.json");
+  return path4.join(pluginDataDir(), "workspaces.json");
 }
 function readWorkspaceNameMap() {
   try {
@@ -22137,8 +22177,8 @@ function defaultProject(env2 = process.env, cwd = process.cwd()) {
 }
 function basename2(directory) {
   if (!directory) return null;
-  const name = path3.basename(directory);
-  return name && name !== path3.sep ? name : null;
+  const name = path4.basename(directory);
+  return name && name !== path4.sep ? name : null;
 }
 
 // server/diagnose.ts
@@ -22702,7 +22742,7 @@ function dispatchMcpTool(name, args, context) {
 }
 
 // shared/version.ts
-var PLUGIN_VERSION = "0.21.1";
+var PLUGIN_VERSION = "0.22.0";
 
 // server/mcp-jsonrpc.ts
 var PROTOCOL_VERSION = "2025-06-18";
@@ -22778,22 +22818,24 @@ function handleJsonRpcRequest(request, context, serverInfo, log = () => {
 }
 
 // server/daemon-gate.ts
-import * as fs3 from "node:fs";
-import * as os3 from "node:os";
-import * as path4 from "node:path";
+import * as fs4 from "node:fs";
+import * as os4 from "node:os";
+import * as path5 from "node:path";
 import * as process2 from "node:process";
 var PASEO_DOWN_MESSAGE = "\u0414\u0435\u043C\u043E\u043D Paseo \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D, MCP \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D (Paseo daemon unavailable \u2014 MCP unavailable). Start Paseo \u2014 the daemon or the desktop app \u2014 and try again: the memory MCP server is only served while Paseo runs. Nothing on the MCP side is broken, so do not retry in a loop, do not diagnose the server, and do not read or edit the memory database directly.";
 var HEARTBEAT_FILE_NAME = "daemon-heartbeat.json";
 var HEARTBEAT_MAX_AGE_MS = 6e4;
 function paseoHomeDir(env2 = process2.env) {
   const configured = env2.PASEO_HOME;
-  return configured && configured.trim().length > 0 ? configured.trim() : path4.join(os3.homedir(), ".paseo");
+  return configured && configured.trim().length > 0 ? configured.trim() : path5.join(os4.homedir(), ".paseo");
 }
 function heartbeatPath(home = paseoHomeDir()) {
-  return path4.join(home, "plugins", "memory-flash", HEARTBEAT_FILE_NAME);
+  const next = path5.join(home, "plugin-data", "memory-flash");
+  const root = fs4.existsSync(next) ? next : path5.join(home, "plugins", "memory-flash");
+  return path5.join(root, HEARTBEAT_FILE_NAME);
 }
 function daemonPidPath(home = paseoHomeDir()) {
-  return path4.join(home, "paseo.pid");
+  return path5.join(home, "paseo.pid");
 }
 function isGateDisabled(env2 = process2.env) {
   const raw = (env2.MEMORY_FLASH_DAEMON_GATE ?? "").trim().toLowerCase();
@@ -22826,7 +22868,7 @@ function checkPaseoDaemon(options = {}) {
   }
   const home = options.home ?? paseoHomeDir(env2);
   const now = options.now ?? Date.now();
-  const readFile = options.readFile ?? ((file2) => fs3.readFileSync(file2, "utf-8"));
+  const readFile = options.readFile ?? ((file2) => fs4.readFileSync(file2, "utf-8"));
   const alive = options.isProcessAlive ?? isProcessAlive;
   try {
     const raw = JSON.parse(readFile(heartbeatPath(home)));

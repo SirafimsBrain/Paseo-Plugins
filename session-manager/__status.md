@@ -1,6 +1,6 @@
 # Status — session-manager
 
-Current: plugin **0.11.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.12.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, no deprecated API in use and
 nothing new deprecated by 0.23.0.
 
@@ -10,6 +10,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 [`__doc.md`](./__doc.md).
 
 ## Verdict
+
+**Paseo 0.23.0 API adoption (0.12.0):** `listSessions` and `exportSession` declare `permissions: "daemon.read"`; the server adopts `server.dataDir` and moves legacy trust data and exports into `$PASEO_HOME/plugin-data/session-manager`. `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 18 files / 136 tests pass. Not verified live.
 
 Compatible. `openPanel` was already replaced by the workspace layout API in 0.9.3, and
 0.20.0 deprecates nothing new. One 0.20.0 UI change did break a surface and is fixed in

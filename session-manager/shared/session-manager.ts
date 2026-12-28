@@ -77,6 +77,7 @@ export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 
 export const listSessions = defineRpc({
   name: "session-manager.list",
+  permissions: "daemon.read",
   input: z.object({
     /** Ignore the short-lived listing cache and rescan every provider. */
     refresh: z.boolean().optional(),
@@ -141,6 +142,7 @@ export const refreshSession = defineRpc({
 
 export const exportSession = defineRpc({
   name: "session-manager.export",
+  permissions: "daemon.read",
   input: z.object({
     provider: z.string(),
     id: z.string(),

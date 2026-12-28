@@ -1,8 +1,19 @@
 # Compatibility — command-center
 
-Current: plugin **0.17.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.18.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 `@getpaseo/client ^0.23.0`. Verified against **Paseo 0.23.0 (2026-12-28)** — compatible,
 **no deprecated API in use**.
+
+## Plugin 0.18.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.17.3 → 0.18.0):
+
+- **RPC permissions:** read-only RPCs and the activity subscription (`listCommands`, `listHistory`, `listCategories`, `searchCommandsForAttachment`, `browseFiles`, `exportCommands`, `eventsStream`) declare `daemon.read`; all five schedule RPCs declare `automation.manage`. Writes, runs, imports, reloads and history appends keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `commands.json`, `history.json`, `categories.json`, `agent-mcp.json`, `schedules.json` and `workspace-trust.json` into `$PASEO_HOME/plugin-data/command-center` once. Without `server.dataDir` the legacy folder stays.
+- **Background `server.paseo`:** the `agent.turn.after`, `workspace.create.after` and `agent.open.before` hooks use the plugin service-account client (falling back to the hook context in test doubles), so fire-and-forget metadata writes survive the caller-scoped `context.paseo` of 0.23.0. RPC handlers keep `context.paseo`.
+- **Theme:** white text on accent buttons uses `theme.colors.accentForeground` instead of `#ffffff`.
+- **Floor:** `requirements.paseo` `>=0.21.1` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **24 files / 222 tests** pass against SDK 0.23.0. Not verified live.
 
 ## Plugin 0.17.3 — Paseo 0.23.0 pass (2026-12-28)
 

@@ -21,8 +21,8 @@
  */
 
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
+import { pluginDataDir } from "./data-dir";
 
 export interface TrustHint {
   workspaceId?: string | null;
@@ -41,8 +41,7 @@ interface Ledger {
 let cached: Ledger | null = null;
 
 function ledgerFile(): string {
-  const home = process.env.PASEO_HOME ?? path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "session-manager", "workspace-trust.json");
+  return path.join(pluginDataDir(), "workspace-trust.json");
 }
 
 function load(): Ledger {

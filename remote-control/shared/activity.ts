@@ -82,6 +82,7 @@ export type ActivitySnapshot = z.infer<typeof activitySnapshotSchema>;
 
 export const activityStream = defineSubscription({
   name: "remote-control.activity",
+  permissions: "daemon.read",
   input: z.object({}),
   event: activitySnapshotSchema,
 });

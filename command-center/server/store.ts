@@ -10,9 +10,63 @@ export function paseoHome(): string {
     : path.join(os.homedir(), ".paseo");
 }
 
-/** `$PASEO_HOME/plugins/command-center` — created lazily on first write. */
+const PLUGIN_ID = "command-center";
+
+let configuredDataDir: string | null = null;
+
+/** Legacy location used before Paseo 0.23.0; created lazily on first write. */
+export function legacyStoreRoot(): string {
+  return path.join(paseoHome(), "plugins", PLUGIN_ID);
+}
+
+function defaultDataDir(): string {
+  return path.join(paseoHome(), "plugin-data", PLUGIN_ID);
+}
+
+/**
+ * Where the plugin stores its JSON files. Paseo 0.23.0 passes `server.dataDir`
+ * (`$PASEO_HOME/plugin-data/command-center`); when it is configured it wins,
+ * otherwise the new location is used once it exists, else the legacy folder.
+ */
 export function storeRoot(): string {
-  return path.join(paseoHome(), "plugins", "command-center");
+  if (configuredDataDir !== null) return configuredDataDir;
+  const next = defaultDataDir();
+  return fs.existsSync(next) ? next : legacyStoreRoot();
+}
+
+function movePath(source: string, target: string): void {
+  if (path.resolve(source) === path.resolve(target)) return;
+  try {
+    if (!fs.existsSync(source) || fs.existsSync(target)) return;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    try {
+      fs.renameSync(source, target);
+    } catch {
+      fs.cpSync(source, target, { recursive: true });
+      fs.rmSync(source, { recursive: true, force: true });
+    }
+  } catch {
+    // Leave the legacy data in place when it cannot be moved.
+  }
+}
+
+const DATA_FILES = [
+  "commands.json",
+  "history.json",
+  "categories.json",
+  "agent-mcp.json",
+  "schedules.json",
+  "workspace-trust.json",
+] as const;
+
+/** Adopts `server.dataDir` and moves legacy data files into it once. */
+export function configureDataDir(dataDir: string | undefined): void {
+  if (!dataDir) return;
+  configuredDataDir = dataDir;
+  const legacy = legacyStoreRoot();
+  for (const name of DATA_FILES) {
+    movePath(path.join(legacy, name), path.join(dataDir, name));
+  }
 }
 
 function commandsFile(): string {

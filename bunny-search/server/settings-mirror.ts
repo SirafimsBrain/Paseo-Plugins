@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
+import { pluginDataDir } from "./data-dir";
 
 /**
  * Mirrors the host's plugin settings into the file the spawned MCP
@@ -26,10 +26,7 @@ import * as path from "node:path";
  */
 
 export function settingsMirrorPath(): string {
-  const configured = process.env.PASEO_HOME;
-  const home =
-    configured && configured.trim().length > 0 ? configured : path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "bunny-search", "settings.json");
+  return path.join(pluginDataDir(), "settings.json");
 }
 
 /**

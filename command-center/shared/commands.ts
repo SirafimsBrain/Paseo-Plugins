@@ -344,6 +344,7 @@ export type RunResult = z.infer<typeof runResultSchema>;
 
 export const listCommands = defineRpc({
   name: "command-center.list",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     commands: z.array(commandSchema),
@@ -379,6 +380,7 @@ export const toggleFavorite = defineRpc({
 
 export const listHistory = defineRpc({
   name: "command-center.history",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ entries: z.array(historyEntrySchema) }),
 });
@@ -461,6 +463,7 @@ export const runBatch = defineRpc({
  */
 export const searchCommandsForAttachment = defineRpc({
   name: "command-center.attachment-search",
+  permissions: "daemon.read",
   input: z.object({ query: z.string() }),
   output: z.object({
     items: z.array(
@@ -487,6 +490,7 @@ export type CommandCategory = z.infer<typeof categorySchema>;
 
 export const listCategories = defineRpc({
   name: "command-center.categories",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ categories: z.array(categorySchema) }),
 });

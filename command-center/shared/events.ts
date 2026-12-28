@@ -37,6 +37,7 @@ export const EVENT_FEED_LIMIT = 20;
 
 export const eventsStream = defineSubscription({
   name: "command-center.events",
+  permissions: "daemon.read",
   input: z.object({}),
   event: z.object({
     at: z.string(),

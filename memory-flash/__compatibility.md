@@ -1,8 +1,19 @@
 # Compatibility — memory-flash
 
-Current: plugin **0.21.1**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.22.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — compatible, lock-step with
-`memory-flash-client` 0.21.1.
+`memory-flash-client` 0.22.0.
+
+## Plugin 0.22.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.21.1 → 0.22.0), lock-step with `memory-flash-client` 0.22.0:
+
+- **RPC permissions:** read-only RPCs and `memoryChanges` declare `permissions: "daemon.read"` (list, search, get, stats, tags, search diagnostics, skill preview/status/targets, all agent MCP status RPCs, remote-host list/check, HTTP status). Writes, purge, API keys, install/uninstall, delegation and agent reload keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `memory.db` (+ `-wal`/`-shm`), `workspaces.json`, `hosts.json` and `daemon-heartbeat.json` into `$PASEO_HOME/plugin-data/memory-flash` once. The MCP server prefers the new location when it exists, else the legacy one; the stable `mcp-server.js` launch copy stays in the legacy folder so saved agent configurations keep working.
+- **Background `server.paseo`:** the `agent.open.before` hook uses the plugin service-account client (fallback to hook context for tests) for its fire-and-forget workspace map refresh and metadata write.
+- **Theme:** the modal backdrop depth follows `theme.appearance` (`light` uses a lighter scrim).
+- **Floor:** `requirements.paseo` `>=0.21.1` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **27 files / 308 tests** pass against SDK 0.23.0; `dist/mcp-server.js` rebuilt at 0.22.0. Not verified live.
 
 ## Plugin 0.21.1 — Paseo 0.23.0 pass (2026-12-28)
 

@@ -1,8 +1,19 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.12.1**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
+Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `requirements.app >=0.22.2`,
 `@getpaseo/plugin ^0.23.0`. Verified against **Paseo 0.23.0 (2026-12-28)** — compatible,
 no API migration needed and **no deprecated API in use**.
+
+## Plugin 0.13.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.12.1 → 0.13.0):
+
+- **RPC permissions:** `connectionTest`, `connectionStatus`, `runSearch` and the `statusStream` subscription declare `permissions: "daemon.read"`; `agentReload` keeps the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `settings.json` and `workspace-trust.json` into `$PASEO_HOME/plugin-data/bunny-search` once. The settings mirror is written there; the MCP server reads the new file when it exists and falls back to the legacy one. The stable `mcp-server.js` copy stays in the legacy folder because saved agent configurations name that path.
+- **Background `server.paseo`:** the `agent.open.before` hook uses the plugin service-account client (fallback to hook context for tests) for its fire-and-forget provisioning marker.
+- **Theme:** button text uses `theme.colors.accentForeground` instead of `#ffffff`.
+- **Floor:** `requirements.paseo` `>=0.22.2` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **15 files passed, 1 skipped; 207 tests passed, 2 skipped** against SDK 0.23.0; `dist/mcp-server.js` rebuilt at 0.13.0. Not verified live.
 
 ## Plugin 0.12.1 — Paseo 0.23.0 pass (2026-12-28)
 

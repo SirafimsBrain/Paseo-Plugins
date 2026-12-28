@@ -84,6 +84,7 @@ import {
   registerPiMcp as registerPiMcpOnDisk,
   unregisterPiMcp as unregisterPiMcpOnDisk,
 } from "./server/pi-mcp";
+import { configureDataDir } from "./server/data-dir";
 import { startDaemonHeartbeat } from "./server/daemon-gate";
 import {
   opencodeMcpStatus as readOpencodeMcpStatus,
@@ -128,6 +129,7 @@ import {
  */
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   const settings = server.registerSettings(memoryFlashSettings);
 
   const store = new MemoryStore();
@@ -367,7 +369,8 @@ export default function contribute(server: PluginServerContext) {
 
   const removeSessionOpenHook = server.addHook(
     "agent.open.before",
-    async ({ request }, { paseo }) => {
+    async ({ request }, context) => {
+      const paseo = server.paseo ?? context.paseo;
       // Per-agent opt-out (0.18.1): one label leaves this agent untouched while
       // the rest of the host keeps memory. Nothing is contributed, so an agent
       // whose saved configuration carries no server stays without one; a server

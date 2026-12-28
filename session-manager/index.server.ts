@@ -15,6 +15,7 @@ import {
   deleteAgentSession,
   deleteAgentSessionsBatch,
 } from "./server/session-manager";
+import { configureDataDir } from "./server/data-dir";
 import { exportAgentSession } from "./server/exports";
 import { compactAgentStores } from "./server/compact";
 import {
@@ -25,6 +26,7 @@ import {
 } from "./server/untrusted";
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   server.registerSettings(sessionManagerSettings);
   // The listing answers with the daemon in reach so a running session can report its
   // queue depth (0.9.3, Paseo 0.19.0). The handler context carries the SDK.

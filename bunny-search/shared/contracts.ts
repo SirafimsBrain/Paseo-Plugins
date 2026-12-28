@@ -178,6 +178,7 @@ export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
  */
 export const connectionTest = defineRpc({
   name: "bunny-search.connection-test",
+  permissions: "daemon.read",
   input: z.object({}),
   output: connectionTestResultSchema,
 });
@@ -185,6 +186,7 @@ export const connectionTest = defineRpc({
 /** Connection status snapshot: current provider + last known probe result. */
 export const connectionStatus = defineRpc({
   name: "bunny-search.status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: connectionStatusSchema,
 });
@@ -216,6 +218,7 @@ export const agentReload = defineRpc({
  */
 export const statusStream = defineSubscription({
   name: "bunny-search.status-stream",
+  permissions: "daemon.read",
   input: z.object({}),
   event: z.object({
     kind: z.enum(["status", "provisioning"]),
@@ -231,6 +234,7 @@ export const statusStream = defineSubscription({
 /** Runs a search through the configured provider (UI-side quick check). */
 export const runSearch = defineRpc({
   name: "bunny-search.search",
+  permissions: "daemon.read",
   input: z.object({
     query: z.string().trim().min(1).max(1000),
     maxResults: z.number().int().min(1).max(30).optional(),

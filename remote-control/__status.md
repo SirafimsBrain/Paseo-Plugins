@@ -1,6 +1,6 @@
 # Status — remote-control
 
-Current: plugin **1.7.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`
+Current: plugin **1.8.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`
 (development pin; it also pulls `@getpaseo/client`, `@getpaseo/protocol` and
 `@getpaseo/relay` at the same version), verified against **Paseo 0.23.0 (2026-12-28)**
 — **compatible**.
@@ -11,6 +11,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 [`__doc.md`](./__doc.md).
 
 ## Verdict
+
+**Paseo 0.23.0 API adoption (1.8.0):** background terminal work uses `server.paseo` instead of a stored caller-scoped `context.paseo`; read-only RPCs and `activityStream` declare `permissions: "daemon.read"`; database, Ghostty settings, exports and the pass store move to `server.dataDir` (legacy locations remain when it is absent). `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 24 files / 253 tests pass. Not verified live.
 
 Compatible as-is on 0.20.0; no deprecated or removed API used, no lifecycle hook registered,
 every RPC and the console's HTTP/SSE endpoint answer unchanged. The API 0.19.0 deprecates

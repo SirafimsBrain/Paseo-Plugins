@@ -144,6 +144,7 @@ export type ClientStatus = z.infer<typeof clientStatusSchema>;
 
 export const listConnections = defineRpc({
   name: "memory-flash-client.connections",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ connections: z.array(connectionViewSchema) }),
 });
@@ -164,6 +165,7 @@ export const deleteConnection = defineRpc({
 /** Probe a connection (health + MCP handshake with the stored key). */
 export const checkConnection = defineRpc({
   name: "memory-flash-client.connections-check",
+  permissions: "daemon.read",
   input: z.object({ id: z.string() }),
   output: connectionCheckSchema,
 });
@@ -171,18 +173,21 @@ export const checkConnection = defineRpc({
 /** Probe an unsaved URL + key pair (the "Test" button in the add form). */
 export const checkConnectionDraft = defineRpc({
   name: "memory-flash-client.connections-check-draft",
+  permissions: "daemon.read",
   input: z.object({ url: z.string().trim().min(1).max(500), secret: z.string().min(1).max(400) }),
   output: connectionCheckSchema,
 });
 
 export const clientStatus = defineRpc({
   name: "memory-flash-client.status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: clientStatusSchema,
 });
 
 export const conflictCheck = defineRpc({
   name: "memory-flash-client.conflict-check",
+  permissions: "daemon.read",
   input: z.object({}),
   output: conflictCheckSchema,
 });
@@ -227,6 +232,7 @@ export type SkillStatusTarget = z.infer<typeof skillStatusTargetSchema>;
 /** The bundled SKILL.md — shown as a preview in the settings screen. */
 export const skillPreview = defineRpc({
   name: "memory-flash-client.skill-preview",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ markdown: z.string() }),
 });
@@ -245,6 +251,7 @@ export const uninstallSkill = defineRpc({
 
 export const skillStatus = defineRpc({
   name: "memory-flash-client.skill-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ targets: z.array(skillStatusTargetSchema) }),
 });

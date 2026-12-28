@@ -107,7 +107,7 @@ export function ProviderControls({ theme, provider, values, onChange, title, cwd
   const font = (base: number) => scaledFont(base, typography);
   const uiFont = interfaceFontFamily(typography);
   const uiFontStyle = uiFont ? { fontFamily: uiFont } : null;
-  const { foreground, foregroundMuted, accent } = theme.colors;
+  const { foreground, foregroundMuted, accent, accentForeground } = theme.colors;
 
   const [controls, setControls] = useState<Control[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +178,7 @@ export function ProviderControls({ theme, provider, values, onChange, title, cwd
               >
                 <Text
                   style={{
-                    color: current ? "#ffffff" : foreground,
+                    color: current ? accentForeground : foreground,
                     fontSize: font(10),
                     ...uiFontStyle,
                   }}
@@ -221,7 +221,7 @@ export function ProviderControls({ theme, provider, values, onChange, title, cwd
                   >
                     <Text
                       style={{
-                        color: selected ? "#ffffff" : foreground,
+                        color: selected ? accentForeground : foreground,
                         fontSize: font(9),
                         ...uiFontStyle,
                       }}

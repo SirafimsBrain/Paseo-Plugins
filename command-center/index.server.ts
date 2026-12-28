@@ -53,6 +53,7 @@ import {
   saveCategories as persistCategories,
   saveCommands,
   setHistoryLimit,
+  configureDataDir,
 } from "./server/store";
 import { executeBatch, executeCommand } from "./server/executor";
 import { createCommandCenterTool } from "./server/agent-tool";
@@ -93,6 +94,7 @@ function parseCommand(raw: unknown): CommandDefinition | null {
 }
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   const settings = server.registerSettings(commandCenterSettings);
 
   /**
@@ -153,7 +155,8 @@ export default function contribute(server: PluginServerContext) {
   // command runs with template defaults in its default workspace — automation
   // has no user to answer input prompts. Errors are swallowed: a failing
   // auto-run must not break the agent that just finished.
-  server.addHook("agent.turn.after", async (event, { paseo }) => {
+  server.addHook("agent.turn.after", async (event, context) => {
+    const paseo = server.paseo ?? context.paseo;
     if (event.outcome.kind !== "completed") return;
     const state = await settings.read();
     if (state.status !== "ready") return;
@@ -168,7 +171,8 @@ export default function contribute(server: PluginServerContext) {
 
   // Automation: bootstrap every newly created workspace with a configured
   // command (install deps, lint…). Same defaults-and-swallow-errors policy.
-  server.addHook("workspace.create.after", async (event, { paseo }) => {
+  server.addHook("workspace.create.after", async (event, context) => {
+    const paseo = server.paseo ?? context.paseo;
     // Idempotency (0.13.0): the stamp lives on the workspace itself, so a lost
     // plugin store cannot bootstrap the same workspace twice, and other plugins
     // can see what was run.
@@ -226,7 +230,8 @@ export default function contribute(server: PluginServerContext) {
 
   const commandCenterTool = createCommandCenterTool();
 
-  server.addHook("agent.open.before", async ({ request }, { paseo }) => {
+  server.addHook("agent.open.before", async ({ request }, context) => {
+    const paseo = server.paseo ?? context.paseo;
     const registry = loadAgentMcpRegistry()[request.agentId] ?? null;
     const state = await settings.read().catch(() => null);
     const values = state?.status === "ready" ? state.values : null;

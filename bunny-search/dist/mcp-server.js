@@ -71163,7 +71163,9 @@ function parseEngine(value) {
 function settingsFilePath() {
   const configured = process.env.PASEO_HOME;
   const home = configured && configured.trim().length > 0 ? configured : path2.join(os2.homedir(), ".paseo");
-  return path2.join(home, "plugins", "bunny-search", "settings.json");
+  const next2 = path2.join(home, "plugin-data", "bunny-search", "settings.json");
+  const legacy = path2.join(home, "plugins", "bunny-search", "settings.json");
+  return fs2.existsSync(next2) ? next2 : legacy;
 }
 function optionalString(value) {
   return typeof value === "string" && value.trim().length > 0 ? value : void 0;
@@ -71246,7 +71248,7 @@ function parseSettingsFile(filePath = settingsFilePath()) {
 
 // server/mcp-server.ts
 var PROTOCOL_VERSION = "2024-11-05";
-var SERVER_VERSION = "0.12.1";
+var SERVER_VERSION = "0.13.0";
 function writeMessage(message) {
   process.stdout.write(`${JSON.stringify(message)}
 `);

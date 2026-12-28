@@ -2,6 +2,16 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.33.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.32.6 → 0.33.0):
+
+- **RPC permissions:** read-only vault RPCs (`verifyVault`, `checkPlanDirectory`, `searchVaultRpc`, `previewIndexFilters`, `readNote`, `searchNotesForAttachment`) declare `permissions: "workspace.read"`; read-only status and enrichment probes (`vaultStatus`, `agentIntegrationStatus`, `testEnrichment`, `statusStream`) declare `daemon.read`. Configuration, reindex, open and removal RPCs keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `settings.json`, `vaults/`, `models/`, `locks/` and `enrichment-state.json` into `$PASEO_HOME/plugin-data/obsidian-bridge` once. The MCP server resolves the new location through `bridgeHome()` when it exists, else the legacy folder. The stable `mcp-server.js` copy and saved-entry healing stay in the legacy folder, and launch ownership accepts both roots.
+- **Background `server.paseo`:** the `agent.open.before` hook uses the plugin service-account client (fallback to hook context for tests) for its fire-and-forget injection marker.
+- **Version surfaces:** `requirements.paseo` `>=0.21.1` → `>=0.23.0`; `SCRIPT_VERSION` in `obsidian-bridge-install.sh` moves to `0.33.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **61 files / 520 tests** pass against SDK 0.23.0; `npm run bundle` exit 0. Not verified live.
+
 ## Plugin 0.32.6 — Paseo 0.23.0 pass (2026-12-28)
 
 Patch release (0.32.5 → 0.32.6): SDK pin, lockfile, `SCRIPT_VERSION` in `obsidian-bridge-install.sh`, rebuilt bundles and documentation; no source file changed. Release checked: [0.23.0](https://github.com/getpaseo/paseo/releases/tag/v0.23.0).

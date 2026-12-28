@@ -88,7 +88,10 @@ export function RemoteControlNewWorkspaceItem({ theme }: PluginNewWorkspaceItemP
                 selected ? { backgroundColor: accent } : null,
               ]}
             >
-              <Text style={{ color: selected ? "#ffffff" : fg, fontSize: 11 }} numberOfLines={1}>
+              <Text
+                style={{ color: selected ? theme.colors.accentForeground : fg, fontSize: 11 }}
+                numberOfLines={1}
+              >
                 {connection.name}
               </Text>
             </Pressable>

@@ -3,12 +3,14 @@ import { z } from "zod";
 
 export const consoleUrl = defineRpc({
   name: "remote-control.console-url",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ url: z.string().nullable() }),
 });
 
 export const state = defineRpc({
   name: "remote-control.state",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     consoleUrl: z.string().nullable(),
@@ -45,6 +47,7 @@ export const vaultLock = defineRpc({
 // stored in the vault for them).
 export const connectionsList = defineRpc({
   name: "remote-control.connections.list",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     groups: z.array(
@@ -75,6 +78,7 @@ export const connectionsList = defineRpc({
 // connection name is the newest one, so the badge can read "2 remote".
 export const workspaceActivity = defineRpc({
   name: "remote-control.workspace.activity",
+  permissions: "daemon.read",
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({
     sessions: z.number().int().nonnegative(),
@@ -98,6 +102,7 @@ export const exportBundle = defineRpc({
 /** Where the last `remote-control.export` landed (null = nothing exported yet). */
 export const exportStatus = defineRpc({
   name: "remote-control.export.status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z
     .object({

@@ -1,8 +1,19 @@
 # Compatibility — remote-control
 
-Current: plugin **1.7.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`
+Current: plugin **1.8.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`
 (which also pulls `@getpaseo/client`, `@getpaseo/protocol` and `@getpaseo/relay` at 0.23.0).
 Verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, no deprecated API in use.
+
+## Plugin 1.8.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (1.7.1 → 1.8.0):
+
+- **Caller-scoped `context.paseo` fix:** the server no longer stores `context.paseo` in a module variable for later console/terminal work. `TerminalService` and background terminals use `server.paseo` (the plugin service-account client); RPC handlers use `context.paseo` only while they run (`connectionLaunch` uses it for the workspace stamp).
+- **RPC permissions:** `consoleUrl`, `state`, `connectionsList`, `workspaceActivity`, `exportStatus` and the `activityStream` subscription declare `permissions: "daemon.read"`. Vault setup/unlock/lock, connection launch and the secret export bundle keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `remote-control.db` (+ WAL/SHM), `ghostty-settings.json`, `exports/` and the legacy `$PASEO_HOME/pass-store` into `$PASEO_HOME/plugin-data/remote-control` once. The default pass store and export folder now live under the plugin data directory; without `server.dataDir` the legacy locations remain.
+- **Theme:** selected-chip text uses `theme.colors.accentForeground` instead of `#ffffff`.
+- **Floor:** `requirements.paseo` `>=0.22.2` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **24 files / 253 tests** pass against SDK 0.23.0; `dist/console` rebuilt. Not verified live.
 
 ## Plugin 1.7.1 — Paseo 0.23.0 pass (2026-12-28)
 

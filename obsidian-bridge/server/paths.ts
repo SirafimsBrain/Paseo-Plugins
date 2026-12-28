@@ -19,9 +19,59 @@ export function paseoHome(): string {
     : path.join(os.homedir(), ".paseo");
 }
 
-/** `$PASEO_HOME/plugins/obsidian-bridge`. */
-export function pluginDataDir(): string {
+let configuredDataDir: string | null = null;
+
+/** Legacy location used before Paseo 0.23.0. */
+export function legacyPluginDataDir(): string {
   return path.join(paseoHome(), "plugins", "obsidian-bridge");
+}
+
+function defaultPluginDataDir(): string {
+  return path.join(paseoHome(), "plugin-data", "obsidian-bridge");
+}
+
+/**
+ * Plugin data directory. Paseo 0.23.0 passes `server.dataDir`
+ * (`$PASEO_HOME/plugin-data/obsidian-bridge`); when it is configured it wins,
+ * otherwise the new location is used once it exists, else the legacy folder.
+ * Standalone installations resolve `bridgeHome()` from their own home instead.
+ */
+export function pluginDataDir(): string {
+  if (configuredDataDir !== null) return configuredDataDir;
+  const next = defaultPluginDataDir();
+  return fs.existsSync(next) ? next : legacyPluginDataDir();
+}
+
+function movePath(source: string, target: string): void {
+  if (path.resolve(source) === path.resolve(target)) return;
+  try {
+    if (!fs.existsSync(source) || fs.existsSync(target)) return;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    try {
+      fs.renameSync(source, target);
+    } catch {
+      fs.cpSync(source, target, { recursive: true });
+      fs.rmSync(source, { recursive: true, force: true });
+    }
+  } catch {
+    // Leave the legacy data in place when it cannot be moved.
+  }
+}
+
+/** Adopts `server.dataDir` and moves legacy data into it once (Paseo plugin only). */
+export function configureDataDir(dataDir: string | undefined): void {
+  if (!dataDir) return;
+  configuredDataDir = dataDir;
+  const legacy = legacyPluginDataDir();
+  for (const name of [
+    "settings.json",
+    "vaults",
+    "models",
+    "locks",
+    "enrichment-state.json",
+  ]) {
+    movePath(path.join(legacy, name), path.join(dataDir, name));
+  }
 }
 
 /**

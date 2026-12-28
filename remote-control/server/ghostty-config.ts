@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { ghosttyImportPreviewSchema, ghosttySettingsSchema } from "../shared/ghostty-settings";
+import { pluginDataDir } from "./data-dir";
 import type { GhosttyImportPreview, GhosttySettings } from "../shared/ghostty-settings";
 
 export interface GhosttyConfigEntry {
@@ -324,8 +325,7 @@ export function previewGhosttyImport(options: GhosttyDiscoveryOptions = {}): Gho
 
 // Persistence (minimal, file-based; replaced by SQLite settings in stage D1).
 function dataDir(): string {
-  const home = process.env.PASEO_HOME ?? path.join(process.env.HOME ?? "", ".paseo");
-  const dir = path.join(home, "plugins", "remote-control");
+  const dir = pluginDataDir();
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch {

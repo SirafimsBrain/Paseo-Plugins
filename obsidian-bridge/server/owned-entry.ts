@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { pluginDataDir } from "./paths";
+import { legacyPluginDataDir, pluginDataDir } from "./paths";
 
 /**
  * Whether a stdio launch belongs to this plugin.
@@ -19,11 +19,13 @@ export function isPluginOwnedLaunch(
   command: string | null | undefined,
   args: readonly (string | null | undefined)[] | null | undefined,
 ): boolean {
-  const root = path.resolve(pluginDataDir());
+  const roots = [pluginDataDir(), legacyPluginDataDir()].map((dir) => path.resolve(dir));
   for (const candidate of [command, ...(args ?? [])]) {
     if (typeof candidate !== "string" || candidate.trim().length === 0) continue;
     const resolved = path.resolve(candidate);
-    if (resolved === root || resolved.startsWith(root + path.sep)) return true;
+    if (roots.some((root) => resolved === root || resolved.startsWith(root + path.sep))) {
+      return true;
+    }
   }
   return false;
 }

@@ -70,6 +70,7 @@ export type ScheduleRun = z.infer<typeof scheduleRunSchema>;
 
 export const listSchedules = defineRpc({
   name: "command-center.schedules",
+  permissions: "automation.manage",
   input: z.object({}),
   output: z.object({
     schedules: z.array(scheduleViewSchema),
@@ -78,6 +79,7 @@ export const listSchedules = defineRpc({
 
 export const createSchedule = defineRpc({
   name: "command-center.schedule-create",
+  permissions: "automation.manage",
   input: z.object({
     commandId: z.string(),
     /** Optional display name; defaults to the command name. */
@@ -111,6 +113,7 @@ export const createSchedule = defineRpc({
 
 export const scheduleAction = defineRpc({
   name: "command-center.schedule-action",
+  permissions: "automation.manage",
   input: z.object({
     id: z.string(),
     action: z.enum(["pause", "resume", "run-once", "delete"]),
@@ -123,6 +126,7 @@ export const scheduleAction = defineRpc({
 
 export const listScheduleRuns = defineRpc({
   name: "command-center.schedule-runs",
+  permissions: "automation.manage",
   input: z.object({ id: z.string() }),
   output: z.object({
     runs: z.array(scheduleRunSchema),
@@ -131,6 +135,7 @@ export const listScheduleRuns = defineRpc({
 
 export const updateSchedule = defineRpc({
   name: "command-center.schedule-update",
+  permissions: "automation.manage",
   input: z.object({
     id: z.string(),
     /** Empty string leaves the cadence unchanged. */

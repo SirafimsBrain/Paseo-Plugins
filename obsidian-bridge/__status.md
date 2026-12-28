@@ -1,6 +1,6 @@
 # Status — obsidian-bridge
 
-Current: plugin **0.32.6**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.33.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -11,6 +11,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 ## Verdict
 
 Compatible.
+
+**Paseo 0.23.0 API adoption (0.33.0):** read-only vault RPCs declare `workspace.read` and read-only status RPCs `daemon.read`; settings, indexes, models, locks and enrichment state move to `server.dataDir` with legacy fallback for the MCP server; stable `mcp-server.js` stays in the legacy folder and ownership accepts both roots; the open hook uses `server.paseo`; `SCRIPT_VERSION` moves to 0.33.0. `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 61 files / 520 tests pass; bundle exit 0. Not verified live.
 
 **Paseo 0.23.0 pass (0.32.6):** no deprecated plugin API is in use and the 0.22.2 → 0.23.0 declarations add no new `@deprecated` mark; the diff is additive for the hooks, screens, panels, attachments and RPCs this plugin registers. Plugin RPCs, subscriptions and the attachment source now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; no `permissions` are declared, so the default applies and the owner keeps access. `SCRIPT_VERSION` in `obsidian-bridge-install.sh` moves with the plugin. Suggested, not implemented: explicit `workspace.read`/`daemon.read` on read-only RPCs so collaborators can search the vault. Evidence: typecheck exit 0; `npm test` — 61 files / 520 tests pass against SDK 0.23.0; `npm run bundle` exit 0. Not verified live: no 0.23.0 window was opened.
 

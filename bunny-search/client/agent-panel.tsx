@@ -131,7 +131,9 @@ export function BunnySearchAgentPanel(props: PluginAgentPanelProps<AgentPanelPar
               onPress={insert}
               style={[styles.button, { backgroundColor: accent, flex: 1 }]}
             >
-              <Text style={styles.buttonText}>Insert into the prompt</Text>
+              <Text style={[styles.buttonText, { color: theme.colors.accentForeground }]}>
+                Insert into the prompt
+              </Text>
             </Pressable>
           </View>
           {inserted ? (
@@ -157,5 +159,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 6 },
   input: { flex: 1, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6 },
   button: { borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6, alignItems: "center" },
-  buttonText: { color: "#ffffff", fontSize: 12 },
+  buttonText: { fontSize: 12 },
 });

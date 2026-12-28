@@ -62,7 +62,11 @@ function settingsFilePath(): string {
   const configured = process.env.PASEO_HOME;
   const home =
     configured && configured.trim().length > 0 ? configured : path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "bunny-search", "settings.json");
+  // Paseo 0.23.0 moves plugin data to `plugin-data/<id>`. Prefer the new
+  // mirror when it exists, else keep reading the legacy one.
+  const next = path.join(home, "plugin-data", "bunny-search", "settings.json");
+  const legacy = path.join(home, "plugins", "bunny-search", "settings.json");
+  return fs.existsSync(next) ? next : legacy;
 }
 
 function optionalString(value: unknown): string | undefined {

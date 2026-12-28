@@ -1,8 +1,8 @@
 # Status — memory-flash-client
 
-Current: plugin **0.21.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.22.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, lock-step with
-`memory-flash` 0.21.1.
+`memory-flash` 0.22.0.
 
 This file carries the status notes that used to fill the *Status* column of the root
 `README.md` (the table there now keeps only this short verdict). Compatibility evidence
@@ -12,6 +12,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 ## Verdict
 
 Compatible.
+
+**Paseo 0.23.0 API adoption (0.22.0):** read-only RPCs declare `permissions: "daemon.read"`; `connections.json` moves to `server.dataDir` with legacy fallback. `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 12 files / 127 tests pass. Not verified live.
 
 ## Release notes
 

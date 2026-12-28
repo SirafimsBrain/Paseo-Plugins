@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import type { Connection, ConnectionView } from "../shared/contracts";
+import { pluginDataDir } from "./data-dir";
 import { connectionSchema } from "../shared/contracts";
 
 /**
@@ -24,15 +24,8 @@ interface ConnectionsFile {
   connections: Connection[];
 }
 
-export function paseoHome(): string {
-  const configured = process.env.PASEO_HOME;
-  return configured && configured.trim().length > 0
-    ? configured
-    : path.join(os.homedir(), ".paseo");
-}
-
 export function connectionsFilePath(): string {
-  return path.join(paseoHome(), "plugins", "memory-flash-client", "connections.json");
+  return path.join(pluginDataDir(), "connections.json");
 }
 
 /** Characters of the secret kept for UI recognition. */

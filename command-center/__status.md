@@ -1,6 +1,6 @@
 # Status — command-center
 
-Current: plugin **0.17.3**, `requirements.paseo >=0.21.1`, `@getpaseo/plugin ^0.23.0` +
+Current: plugin **0.18.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0` +
 `@getpaseo/client ^0.23.0`, verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**.
 
 This file carries the status notes that used to fill the *Status* column of the root
@@ -9,6 +9,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 [`__doc.md`](./__doc.md).
 
 ## Verdict
+
+**Paseo 0.23.0 API adoption (0.18.0):** explicit `daemon.read`/`automation.manage` permissions on read-only and schedule RPCs; `server.dataDir` storage with one-time migration; hooks use `server.paseo` so background metadata writes outlive caller-scoped handlers; accent button text uses `theme.colors.accentForeground`. `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 24 files / 222 tests pass. Not verified live.
 
 Compatible; additive-only SDK diff and no deprecated API in use. The API 0.19.0
  deprecates (`openPanel`) was never called here — the five Command Center items use

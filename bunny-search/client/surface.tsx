@@ -180,7 +180,7 @@ export function BunnySearchSurface(props: PluginScreenProps) {
           style={[styles.searchButton, { backgroundColor: accent }]}
           disabled={searching || query.trim().length === 0}
         >
-          <Text style={{ color: "#ffffff", fontSize: font(12), ...uiFontStyle }}>
+          <Text style={{ color: theme.colors.accentForeground, fontSize: font(12), ...uiFontStyle }}>
             {searching ? "Searching…" : "Search"}
           </Text>
         </Pressable>

@@ -16,6 +16,7 @@ import {
   type SearchResult,
   type SearchOptions,
 } from "../shared/memories";
+import { pluginDataDir } from "./data-dir";
 import { rrfTop, type WeightedList, CANDIDATE_POOL } from "./rrf";
 
 /** Shape of the `memory-flash.stats` RPC output (defined here, re-used there). */
@@ -51,7 +52,7 @@ export function paseoHome(): string {
 }
 
 export function memoryDbPath(): string {
-  return path.join(paseoHome(), "plugins", "memory-flash", "memory.db");
+  return path.join(pluginDataDir(), "memory.db");
 }
 
 export interface CompactRequest {

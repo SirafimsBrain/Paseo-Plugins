@@ -76,6 +76,7 @@ export function declarationsForTemplate(
  */
 export const browseFiles = defineRpc({
   name: "command-center.browse",
+  permissions: "daemon.read",
   input: z.object({
     /** Workspace directory the browse starts from. */
     cwd: z.string().min(1),

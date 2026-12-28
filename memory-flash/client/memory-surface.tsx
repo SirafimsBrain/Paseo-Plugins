@@ -543,7 +543,12 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
 
       {/* Editor modal */}
       {(creating || editing !== null) ? (
-        <View style={[styles.modalBackdrop]}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.appearance === "light" ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0.55)" },
+          ]}
+        >
           <View style={[styles.modal, { backgroundColor: theme.colors.surface1, borderColor: border }]}>
             <Text style={{ color: fg, fontSize: font(15), fontWeight: "600" as const, ...uiFontStyle }}>
               {creating ? "New memory" : `Edit memory #${editing?.id}`}
@@ -572,7 +577,12 @@ export function MemorySurface({ theme, navigation }: PluginScreenProps) {
 
       {/* History viewer modal */}
       {viewingId !== null && viewingMemory !== null ? (
-        <View style={styles.modalBackdrop}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.appearance === "light" ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0.55)" },
+          ]}
+        >
           <View style={[styles.modal, styles.modalWide, { backgroundColor: theme.colors.surface1, borderColor: border }]}>
             <Text style={{ color: fg, fontSize: font(15), fontWeight: "600" as const, ...uiFontStyle }}>
               #{viewingMemory.id} [{viewingMemory.kind}] {viewingMemory.title}
@@ -727,7 +737,7 @@ const styles = StyleSheet.create({
   smallButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 },
   primaryButton: { borderRadius: 6, paddingHorizontal: 12, paddingVertical: 7, marginTop: 8, alignSelf: "flex-start" },
   sectionTitle: { fontWeight: "600", marginBottom: 4 },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 16 },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", padding: 16 },
   modal: { width: "100%", maxWidth: 560, maxHeight: "85%", borderWidth: 1, borderRadius: 10, padding: 14 },
   modalWide: { maxHeight: "90%" },
   historyRow: { borderTopWidth: 1, paddingVertical: 6, gap: 2 },

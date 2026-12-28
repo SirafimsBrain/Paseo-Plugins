@@ -1,7 +1,16 @@
 # Compatibility — memory-flash-client
 
-Current: plugin **0.21.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`,
-verified against **Paseo 0.23.0 (2026-12-28)** — compatible, lock-step with `memory-flash` 0.21.1.
+Current: plugin **0.22.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
+verified against **Paseo 0.23.0 (2026-12-28)** — compatible, lock-step with `memory-flash` 0.22.0.
+
+## Plugin 0.22.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.21.1 → 0.22.0), lock-step with `memory-flash` 0.22.0:
+
+- **RPC permissions:** the read-only RPCs (`listConnections`, `checkConnection`, `checkConnectionDraft`, `clientStatus`, `conflictCheck`, `skillPreview`, `skillStatus`) declare `permissions: "daemon.read"`. Connection writes, client-id regeneration, skill install/uninstall and agent reload keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)` and moves `connections.json` into `$PASEO_HOME/plugin-data/memory-flash-client` once. Without `server.dataDir` the legacy folder stays.
+- **Floor:** `requirements.paseo` `>=0.22.2` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **12 files / 127 tests** pass against SDK 0.23.0. Not verified live.
 
 ## Plugin 0.21.1 — Paseo 0.23.0 pass (2026-12-28)
 

@@ -254,9 +254,8 @@ the normal lexical + graph + semantic path and is reported in the panel and `obs
 
 ## Requirements
 
-- Paseo `>= 0.21.1` (the session-open hook reads `request.capabilities`, a required field of the 0.21.1 request, and
-the screens scale with `theme.fontSize`); verified against the 0.23.0 release (typecheck, bundle and tests on SDK
-0.23.0) — see [__compatibility.md](./__compatibility.md).
+- Paseo `>= 0.23.0` (the session-open hook reads `request.capabilities`, the screens scale with `theme.fontSize`, and the server uses `server.dataDir`, explicit RPC `permissions` and `server.paseo`); verified against the 0.23.0 release (typecheck, bundle and tests on SDK
+0.23.0) — see [__compatibility.md](./__compatibility.md). **0.33.0 adopts the Paseo 0.23.0 APIs** and moves vault indexes, models, locks, settings mirror and enrichment state to `$PASEO_HOME/plugin-data/obsidian-bridge` with one-time migration and legacy fallback.
 - Node.js `>= 22.13` (the index uses the built-in `node:sqlite` with FTS5, which needs no flag from 22.13; verified on
   Node 24). The same floor applies to the standalone server.
 - Semantic search downloads a model once (~118 MB for the default q8 e5-small) into

@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { configuredDataDirPath } from "./data-dir";
 import { providerById } from "./providers/registry";
 import { paseoHome, safeFileSegment } from "./util";
 
@@ -15,7 +16,12 @@ import { paseoHome, safeFileSegment } from "./util";
  * once, right after a successful export.
  */
 export function exportDirectory(): string {
-  return path.join(paseoHome(), "session-manager-exports");
+  const dataDir = configuredDataDirPath();
+  // 0.23.0: exports live inside the plugin data directory. Without
+  // `server.dataDir` (older host, tests) the legacy home-level folder stays.
+  return dataDir !== null
+    ? path.join(dataDir, "exports")
+    : path.join(paseoHome(), "session-manager-exports");
 }
 
 export interface ExportOutcome {

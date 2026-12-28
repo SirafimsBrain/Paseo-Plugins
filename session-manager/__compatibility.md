@@ -1,8 +1,17 @@
 # Compatibility — session-manager
 
-Current: plugin **0.11.1**, `requirements.paseo >=0.22.2`, `@getpaseo/plugin ^0.23.0`.
+Current: plugin **0.12.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`.
 Verified against **Paseo 0.23.0 (2026-12-28)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.12.0 — Paseo 0.23.0 API adoption (2026-12-28)
+
+Minor release (0.11.1 → 0.12.0): the suggestions recorded in the compatibility pass are now implemented.
+
+- **RPC permissions:** `listSessions` and `exportSession` declare `permissions: "daemon.read"`, so a collaborator with `daemon.read` can list and export sessions on a protected host. Delete, refresh and compact RPCs keep the default `daemon.manage`.
+- **`server.dataDir`:** the server entry calls `configureDataDir(server.dataDir)`. Legacy `workspace-trust.json` and the old `$PASEO_HOME/session-manager-exports` folder are moved into `$PASEO_HOME/plugin-data/session-manager` once; exports now land in `<dataDir>/exports`. Without `server.dataDir` (older hosts, tests) the legacy paths remain.
+- **Floor:** `requirements.paseo` `>=0.22.2` → `>=0.23.0`.
+- Verified: `npm run typecheck` exit 0; `npm test` — **18 files / 136 tests** pass against SDK 0.23.0. Not verified live.
 
 ## Plugin 0.11.1 — Paseo 0.23.0 pass (2026-12-28)
 

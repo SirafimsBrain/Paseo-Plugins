@@ -194,6 +194,7 @@ export type NotePreview = z.infer<typeof notePreviewSchema>;
 /** Current vault/index status; polled by the panel and the settings screen. */
 export const vaultStatus = defineRpc({
   name: "obsidian-bridge.status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: vaultStatusSchema,
 });
@@ -204,6 +205,7 @@ export const vaultStatus = defineRpc({
  */
 export const verifyVault = defineRpc({
   name: "obsidian-bridge.verify-vault",
+  permissions: "workspace.read",
   input: z.object({ path: z.string().trim().min(1).max(1024) }),
   output: verifyVaultResultSchema,
 });
@@ -232,6 +234,7 @@ export type PlanDirectoryState = z.infer<typeof planDirectorySchema>;
  */
 export const checkPlanDirectory = defineRpc({
   name: "obsidian-bridge.plan-directory",
+  permissions: "workspace.read",
   input: z.object({
     /** Folder to check; empty uses the saved "Planning directory" setting. */
     path: z.string().trim().max(512).optional(),
@@ -289,6 +292,7 @@ export type AgentIntegrationStatus = z.infer<typeof agentIntegrationStatusSchema
 /** Registration and skill state, refreshed on demand from the settings screen. */
 export const agentIntegrationStatus = defineRpc({
   name: "obsidian-bridge.agent-integration",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentIntegrationStatusSchema,
 });
@@ -363,6 +367,7 @@ export const removeAgentIntegration = defineRpc({
 /** Runs a retrieval query through the same engine the agents use. */
 export const searchVaultRpc = defineRpc({
   name: "obsidian-bridge.search",
+  permissions: "workspace.read",
   input: z.object({
     query: z.string().trim().min(1).max(1000),
     limit: z.number().int().min(1).max(50).optional(),
@@ -413,6 +418,7 @@ export type IndexFilterPreview = z.infer<typeof indexFilterPreviewSchema>;
 /** Counts what the include folders and exclude globs keep, without saving them. */
 export const previewIndexFilters = defineRpc({
   name: "obsidian-bridge.preview-filters",
+  permissions: "workspace.read",
   input: z.object({
     includeFolders: z.string().max(2000).optional(),
     excludeGlobs: z.string().max(2000).optional(),
@@ -437,6 +443,7 @@ export const openInObsidian = defineRpc({
  */
 export const statusStream = defineSubscription({
   name: "obsidian-bridge.status-stream",
+  permissions: "daemon.read",
   input: z.object({}),
   event: z.object({
     at: z.string(),
@@ -447,6 +454,7 @@ export const statusStream = defineSubscription({
 /** Fresh probe of the Local REST API, used by the settings screen. */
 export const testEnrichment = defineRpc({
   name: "obsidian-bridge.test-enrichment",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     ok: z.boolean(),
@@ -459,6 +467,7 @@ export const testEnrichment = defineRpc({
 /** Full note preview for the panel. */
 export const readNote = defineRpc({
   name: "obsidian-bridge.note",
+  permissions: "workspace.read",
   input: z.object({ path: z.string().trim().min(1).max(1024) }),
   output: notePreviewSchema,
 });

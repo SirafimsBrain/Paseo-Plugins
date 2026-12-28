@@ -9,6 +9,7 @@ import { z } from "zod";
  */
 export const searchNotesForAttachment = defineRpc({
   name: "obsidian-bridge.attachment-search",
+  permissions: "workspace.read",
   input: z.object({ query: z.string().trim().max(500) }),
   output: z.object({
     items: z.array(

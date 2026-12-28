@@ -1,6 +1,6 @@
 # Status — bunny-search
 
-Current: plugin **0.12.1**, `requirements.paseo >=0.22.2`, `requirements.app >=0.22.2`,
+Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `requirements.app >=0.22.2`,
 `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**.
 
@@ -10,6 +10,8 @@ stays in [`__compatibility.md`](./__compatibility.md), technical detail in
 [`__doc.md`](./__doc.md).
 
 ## Verdict
+
+**Paseo 0.23.0 API adoption (0.13.0):** read-only RPCs and `statusStream` declare `permissions: "daemon.read"`; settings mirror and trust ledger move to `server.dataDir` with MCP fallback to legacy paths; the open hook uses `server.paseo`; accent button text uses `theme.colors.accentForeground`. `requirements.paseo` moves to `>=0.23.0`. Evidence: typecheck exit 0; `npm test` — 15 files passed/1 skipped, 207 tests passed/2 skipped; bundle rebuilt. Not verified live.
 
 Compatible; additive-only SDK diff and no deprecated API in use. The one API 0.19.0
 deprecates (`openPanel`) was never called here — the plugin opens its screen with

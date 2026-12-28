@@ -24,6 +24,7 @@ import {
   persistCheck,
   saveConnection as persistConnection,
 } from "./server/connections";
+import { configureDataDir } from "./server/data-dir";
 import { probeConnection } from "./server/probe";
 import { startConnectionSweep } from "./server/startup-probe";
 import { checkConflict } from "./server/conflict";
@@ -67,6 +68,7 @@ import { labelsDisableMemory, OPT_OUT_LABEL } from "./shared/agent-labels";
  */
 
 export default function contribute(server: PluginServerContext) {
+  configureDataDir(server.dataDir);
   const settings = server.registerSettings(memoryFlashClientSettings);
 
   let currentSettings: MemoryFlashClientSettings | null = null;

@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { RemoteHost } from "../shared/memories";
+import { pluginDataDir } from "./data-dir";
 
 /**
  * Remote host registry (requirement 8).
@@ -28,9 +28,7 @@ interface HostsFile {
 }
 
 export function hostsFilePath(): string {
-  const configured = process.env.PASEO_HOME;
-  const home = configured && configured.trim().length > 0 ? configured : path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "memory-flash", "hosts.json");
+  return path.join(pluginDataDir(), "hosts.json");
 }
 
 function loadHosts(): HostsFile {

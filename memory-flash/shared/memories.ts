@@ -211,6 +211,7 @@ export interface MemoryCluster {
 
 export const listMemories = defineRpc({
   name: "memory-flash.list",
+  permissions: "daemon.read",
   input: searchOptionsSchema.extend({ offset: z.number().int().min(0).default(0) }),
   output: z.object({
     memories: z.array(memorySchema),
@@ -220,6 +221,7 @@ export const listMemories = defineRpc({
 
 export const searchMemories = defineRpc({
   name: "memory-flash.search",
+  permissions: "daemon.read",
   input: searchOptionsSchema,
   output: z.object({ results: z.array(searchResultSchema) }),
 });
@@ -232,6 +234,7 @@ export const searchMemories = defineRpc({
  */
 export const memoryChanges = defineSubscription({
   name: "memory-flash.changes",
+  permissions: "daemon.read",
   input: z.object({}),
   event: z.object({ seq: z.number().int().min(0) }),
 });
@@ -281,6 +284,7 @@ export type SearchDiagnoseInput = z.infer<typeof searchDiagnoseInputSchema>;
 
 export const searchDiagnoseSchema = defineRpc({
   name: "memory-flash.search-diagnose",
+  permissions: "daemon.read",
   input: searchDiagnoseInputSchema,
   output: z.object({
     /** One-line human summary, e.g. "recall @10 17/20 (85%) — …". */
@@ -326,6 +330,7 @@ export const deleteMemory = defineRpc({
 
 export const getMemory = defineRpc({
   name: "memory-flash.get",
+  permissions: "daemon.read",
   input: z.object({ id: z.number().int().positive() }),
   output: z.object({
     memory: memorySchema.nullable(),
@@ -341,6 +346,7 @@ export const restoreRevision = defineRpc({
 
 export const memoryStats = defineRpc({
   name: "memory-flash.stats",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     total: z.number().int(),
@@ -354,6 +360,7 @@ export const memoryStats = defineRpc({
 
 export const listTags = defineRpc({
   name: "memory-flash.tags",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ tags: z.array(z.object({ tag: z.string(), count: z.number().int() })) }),
 });
@@ -432,12 +439,14 @@ export type SkillStatusTarget = z.infer<typeof skillStatusTargetSchema>;
 /** First lines of the bundled SKILL.md — shown as a preview in settings. */
 export const skillPreview = defineRpc({
   name: "memory-flash.skill-preview",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ markdown: z.string() }),
 });
 
 export const listSkillTargets = defineRpc({
   name: "memory-flash.skill-targets",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ targets: z.array(skillTargetSchema) }),
 });
@@ -456,6 +465,7 @@ export const uninstallSkill = defineRpc({
 
 export const skillStatus = defineRpc({
   name: "memory-flash.skill-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({
     targets: z.array(skillStatusTargetSchema),
@@ -482,6 +492,7 @@ export const agentMcpStatusSchema = z.object({
 
 export const clineMcpStatus = defineRpc({
   name: "memory-flash.cline-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema.extend({
     /** Live spawn check: the registered command answers an MCP initialize handshake. */
@@ -503,6 +514,7 @@ export const unregisterClineMcp = defineRpc({
 
 export const cursorMcpStatus = defineRpc({
   name: "memory-flash.cursor-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -521,6 +533,7 @@ export const unregisterCursorMcp = defineRpc({
 
 export const codexMcpStatus = defineRpc({
   name: "memory-flash.codex-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -546,6 +559,7 @@ export const unregisterCodexMcp = defineRpc({
 
 export const opencodeMcpStatus = defineRpc({
   name: "memory-flash.opencode-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -564,6 +578,7 @@ export const unregisterOpencodeMcp = defineRpc({
 
 export const kiloMcpStatus = defineRpc({
   name: "memory-flash.kilo-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -586,6 +601,7 @@ export const unregisterKiloMcp = defineRpc({
 
 export const kimiMcpStatus = defineRpc({
   name: "memory-flash.kimi-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -608,6 +624,7 @@ export const unregisterKimiMcp = defineRpc({
 
 export const piMcpStatus = defineRpc({
   name: "memory-flash.pi-mcp-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: agentMcpStatusSchema,
 });
@@ -665,6 +682,7 @@ export type RemoteHost = z.infer<typeof remoteHostSchema>;
 
 export const listRemoteHosts = defineRpc({
   name: "memory-flash.hosts",
+  permissions: "daemon.read",
   input: z.object({}),
   output: z.object({ hosts: z.array(remoteHostSchema) }),
 });
@@ -683,6 +701,7 @@ export const deleteRemoteHost = defineRpc({
 
 export const checkRemoteHost = defineRpc({
   name: "memory-flash.hosts-check",
+  permissions: "daemon.read",
   input: z.object({ id: z.string() }),
   output: z.object({
     ok: z.boolean(),
@@ -789,6 +808,7 @@ export const deleteApiKey = defineRpc({
 
 export const httpStatus = defineRpc({
   name: "memory-flash.http-status",
+  permissions: "daemon.read",
   input: z.object({}),
   output: httpStatusSchema,
 });
