@@ -151,9 +151,15 @@ jobs:
             echo "::error::Copilot review produced no report; treating the scan as failed."
             exit 1
           fi
-          verdict="$(head -n 1 "$REPORT_FILE")"
-          if [ "$verdict" != "VERDICT: PASS" ]; then
-            echo "::error::Copilot review verdict is not PASS (got: $verdict). See the report in the run summary."
+          # The model sometimes prefixes progress narration before the
+          # verdict line, so search the report instead of requiring line 1.
+          # FINDINGS wins if both markers somehow appear.
+          if grep -Eq '^VERDICT: FINDINGS' "$REPORT_FILE"; then
+            echo "::error::Copilot review verdict is FINDINGS. See the report in the run summary."
+            exit 1
+          fi
+          if ! grep -Eq '^VERDICT: PASS' "$REPORT_FILE"; then
+            echo "::error::Copilot review has no PASS verdict. See the report in the run summary."
             exit 1
           fi
           echo "Copilot review verdict: PASS."
