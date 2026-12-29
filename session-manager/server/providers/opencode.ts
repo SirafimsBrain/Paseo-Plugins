@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { asString, firstLine, homeDir, isDirectory, sqliteSize, toIso } from "../util";
-import { queryStringColumn } from "../sqlite-read";
+import { queryRows, queryStringColumn } from "../sqlite-read";
 import { createCliProvider } from "./cli";
 import type { ProviderSession } from "./types";
 
@@ -86,6 +86,42 @@ async function listContexts(): Promise<Array<string | null>> {
   return directories.length > 0 ? directories : [null];
 }
 
+/**
+ * Session ids OpenCode currently runs, from the live `session_v2` columns.
+ *
+ * `time_busy` is written when a session becomes busy and `time_idle` when it
+ * becomes idle again; a row is running while `time_busy` is newer than
+ * `time_idle` (or no idle time was written yet). The vendor CLI prints neither
+ * column, so a read-only query fills the `running` flag after listing.
+ */
+export async function opencodeRunningSessionIds(): Promise<Set<string>> {
+  const rows = await queryRows(opencodeDatabasePath(), [
+    "select id, time_busy, time_idle from session_v2 where time_busy is not null",
+  ]);
+  const running = new Set<string>();
+  if (!rows) return running;
+  for (const row of rows) {
+    const id = asString(row["id"]);
+    if (!id) continue;
+    const busy = Number(row["time_busy"]);
+    if (!Number.isFinite(busy)) continue;
+    const idle =
+      row["time_idle"] === null || row["time_idle"] === undefined
+        ? null
+        : Number(row["time_idle"]);
+    if (idle === null || !Number.isFinite(idle) || busy > idle) running.add(id);
+  }
+  return running;
+}
+
+async function enrichRunning(sessions: ProviderSession[]): Promise<ProviderSession[]> {
+  const running = await opencodeRunningSessionIds();
+  if (running.size === 0) return sessions;
+  return sessions.map((session) =>
+    running.has(session.id) ? { ...session, running: true } : session,
+  );
+}
+
 export const opencodeProvider = createCliProvider({
   id: "opencode",
   label: "OpenCode",
@@ -96,6 +132,7 @@ export const opencodeProvider = createCliProvider({
   contexts: listContexts,
   listArgs: (limit) => ["session", "list", "--format", "json", "--max-count", String(limit)],
   parseRow,
+  enrichList: enrichRunning,
   deleteArgs: (id) => ["session", "delete", id],
   export: {
     kind: "stdout",

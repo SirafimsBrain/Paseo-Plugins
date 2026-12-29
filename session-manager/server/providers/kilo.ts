@@ -66,6 +66,15 @@ export const kiloProvider = createCliProvider({
     "--max-count",
     String(limit),
   ],
+  // Older Kilo builds do not know `--all`: retry without it instead of failing.
+  listArgsFallback: (limit) => [
+    "session",
+    "list",
+    "--format",
+    "json",
+    "--max-count",
+    String(limit),
+  ],
   parseRow,
   deleteArgs: (id) => ["session", "delete", id],
   export: {

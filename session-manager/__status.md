@@ -1,6 +1,6 @@
 # Status — session-manager
 
-Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.14.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, no deprecated API in use and
 nothing new deprecated by 0.23.0.
 
@@ -19,6 +19,8 @@ Compatible. `openPanel` was already replaced by the workspace layout API in 0.9.
 its own scrolling.
 
 ## Release notes
+
+- **0.14.0** — follow-ups from the 0.13.0 review (second digit +1: new functionality). OpenCode rows report `running` from `session_v2.time_busy`/`time_idle` (read-only query, `enrichList` in the CLI factory). The Kilo adapter retries `session list` without `--all` when an older build rejects the flag. New setting `binaryPaths`: the settings screen offers an absolute executable path per agent (Cline, OpenCode, Kilo, Kimi, Pi); `server/binary-overrides.ts` feeds it to the CLI factory (probe still applies) and to Kimi/Pi export. Evidence: typecheck exit 0; `npm test` — **19 files / 143 tests** pass. Settings screen not opened live.
 
 - **0.13.0** — OpenCode v2 recovery and per-agent enable switches (second digit +1: new functionality). Fixed the OpenCode listing after OpenCode 2.6: `session list` is now scoped to the current project directory, so the adapter reads the project directories from `opencode.db` (read-only, `session_v2` or legacy `session`) and lists each of them, merging by id; the CLI is validated with `--version` so a shadowing `opencode` binary (opencode-rune in `/usr/bin`) is skipped; export uses `session export` with a fallback to top-level `export`. Kilo passes `--all` for the same project-scoping change. New setting `disabledProviders`: the settings screen lists every registered agent with an on/off switch; a disabled agent is hidden from listings and refused by delete, export and compact. Evidence: typecheck exit 0; `npm test` — **19 files / 141 tests** pass; live check against OpenCode 2.6.7 listed 21 sessions across all 4 project directories. UI not opened live.
 

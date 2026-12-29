@@ -18,6 +18,7 @@ describe("settings schema", () => {
       sortOldestFirst: true,
       exportBeforeDelete: false,
       disabledProviders: [],
+      binaryPaths: {},
     });
     expect(DEFAULT_SETTINGS).toEqual(settingsSchema.parse({}));
   });
@@ -32,6 +33,7 @@ describe("settings schema", () => {
       sortOldestFirst: false,
       exportBeforeDelete: true,
       disabledProviders: ["opencode"],
+      binaryPaths: { opencode: "/usr/local/bin/opencode" },
     };
     expect(settingsSchema.parse(values)).toEqual(values);
   });

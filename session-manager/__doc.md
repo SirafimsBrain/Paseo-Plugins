@@ -292,6 +292,7 @@ The plugin registers host-scoped settings that the panel reads back through
 | `sortOldestFirst` | boolean | `true` | Default order of the session list |
 | `exportBeforeDelete` | boolean | `false` | Pre-selected "Export first" toggle in the confirmation block |
 | `disabledProviders` | string[] (provider ids) | `[]` | Agents turned off in the settings screen (0.13.0): hidden from every listing, refused by delete/export/compact |
+| `binaryPaths` | record (provider id → absolute path) | `{}` | Explicit CLI path per agent (0.14.0), used before the PATH search |
 
 Every field has a zod default, because Paseo parses the stored document (`{}`
 on a fresh install) before the client ever sees it. Deliberately, nothing here
@@ -1717,3 +1718,47 @@ settings and "Reset" turns every agent back on.
 | `npm test` | **19 files / 141 tests pass** (new `tests/opencode.test.ts`: shadowing binary, per-project merge, `session export` + legacy fallback, catalog vs registry; new disabled-provider guard test) |
 | Live listing | OpenCode 2.6.7 on this host: **21 sessions** across all 4 project directories (`Cinnamon`, `Paseo plugins`, `centurion`, `/tmp`), `detail` = the nvm CLI, not `/usr/bin/opencode` |
 | Live UI | **not run** — settings screen switches were checked by typecheck and unit tests only |
+
+## 33. Plugin 0.14.0 — OpenCode running flag, Kilo fallback, CLI paths (2026-12-29)
+
+Minor release (0.13.0 → 0.14.0, second digit +1: new functionality). The three
+suggestions of §32.1/§32.3 review are implemented.
+
+### 33.1 OpenCode running flag
+
+`session_v2` carries `time_busy` (when the session became busy) and `time_idle` (when it
+became idle again); the CLI prints neither. `opencodeRunningSessionIds()` runs the read-only
+query `select id, time_busy, time_idle from session_v2 where time_busy is not null` through
+`server/sqlite-read.ts` (`queryRows`), and a row is running while `time_idle` is missing or
+`time_busy > time_idle`. On the audited store all 15 rows with `time_busy` had
+`time_busy <= time_idle` (nothing running at scan time). The CLI factory gained
+`enrichList(sessions)` so the adapter maps the set onto the merged listing once instead of
+querying per row.
+
+### 33.2 Kilo legacy fallback
+
+`listArgsFallback` in the CLI factory retries a failed list command with the older argv.
+Kilo uses `--all` first and retries without it, so builds that predate the flag still list
+sessions. Covered by `tests/kilo.test.ts` (fake CLI rejects `--all`, second call succeeds).
+
+### 33.3 Explicit CLI paths (`binaryPaths`)
+
+- Setting: `binaryPaths: z.record(z.string(), z.string()).default({})` in `shared/settings.ts`,
+  keyed by provider id.
+- `server/binary-overrides.ts` holds the map (`setBinaryOverrides`, `binaryOverrideFor`);
+  `index.server.ts` fills it from `applySettings` together with `disabledProviders`.
+- `server/providers/cli.ts` tries the override before the PATH candidates and still runs the
+  `--version` probe, so a wrong path falls back to the automatic search; the cache key
+  includes the override. Kimi and Pi export use `binaryOverrideFor("kimi" | "pi")` when the
+  file exists.
+- `shared/providers.ts` gained `binary` on the catalog entries (Cline, OpenCode, Kilo, Kimi,
+  Pi); the settings screen renders one `SettingsInput` per entry with a binary under
+  "Agent CLI paths". Empty field = automatic search.
+
+### 33.4 Verification (2026-12-29)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | **exit 0** |
+| `npm test` | **19 files / 143 tests pass** (new: opencode `running` from DB, explicit-path override, Kilo `--all` retry) |
+| Live UI | **not run** — the new inputs were checked by typecheck and unit tests only |

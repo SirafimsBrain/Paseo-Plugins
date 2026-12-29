@@ -2,6 +2,7 @@ import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { useSettings } from "@getpaseo/plugin/client";
 import {
   SettingsAction,
+  SettingsInput,
   SettingsSection,
   SettingsSelect,
   SettingsSwitch,
@@ -47,6 +48,16 @@ export function SessionManagerSettingsScreen({ theme }: PluginSurfaceProps) {
     setDraft({ ...draft, disabledProviders: next });
   };
 
+  const setProviderBinary = (providerId: string, text: string) => {
+    const next = { ...draft.binaryPaths };
+    const trimmed = text.trim();
+    if (trimmed.length > 0) next[providerId] = trimmed;
+    else delete next[providerId];
+    setDraft({ ...draft, binaryPaths: next });
+  };
+
+  const inputKeyBase = settings.status === "ready" ? settings.revision : "draft";
+
   return (
     <>
       <SettingsSection
@@ -91,6 +102,22 @@ export function SessionManagerSettingsScreen({ theme }: PluginSurfaceProps) {
             value={!draft.disabledProviders.includes(provider.id)}
             disabled={disabled}
             onValueChange={(value) => setProviderEnabled(provider.id, value)}
+          />
+        ))}
+      </SettingsSection>
+      <SettingsSection
+        title="Agent CLI paths"
+        info="Optional absolute path of each agent's executable. Leave a field empty to search PATH automatically; the plugin checks the version before use, so a same-named program is skipped on its own."
+      >
+        {PROVIDER_CATALOG.filter((provider) => provider.binary !== undefined).map((provider) => (
+          <SettingsInput
+            key={`${inputKeyBase}-${provider.id}`}
+            label={`${provider.label} executable path`}
+            hint={`Absolute path to the ${provider.binary} executable. Empty = automatic search (PATH, ~/.local/bin, version managers).`}
+            initialValue={draft.binaryPaths[provider.id] ?? ""}
+            placeholder="(automatic)"
+            disabled={disabled}
+            onChangeText={(text: string) => setProviderBinary(provider.id, text)}
           />
         ))}
       </SettingsSection>

@@ -1,8 +1,24 @@
 # Compatibility — session-manager
 
-Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`.
+Current: plugin **0.14.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`.
 Verified against **Paseo 0.23.0 (2026-12-28)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.14.0 — OpenCode running flag, Kilo fallback, CLI paths (2026-12-29)
+
+Minor release (0.13.0 → 0.14.0): no Paseo API change, floor unchanged.
+
+- **OpenCode `running`:** read-only query of `session_v2.time_busy`/`time_idle` in
+  `server/providers/opencode.ts`; a session is running while `time_busy` is newer than
+  `time_idle` (or no idle time exists). Applied through `enrichList` in the CLI factory.
+- **Kilo legacy fallback:** `listArgsFallback` retries `session list` without `--all`
+  when the first run fails (older Kilo builds).
+- **Explicit CLI paths:** setting `binaryPaths` (provider id → absolute path) and
+  `server/binary-overrides.ts`; the CLI factory tries the override first (still checked
+  with `--version`), Kimi and Pi export use it too. Settings screen renders one
+  `SettingsInput` per agent with a CLI.
+- Verified: typecheck exit 0; `npm test` — **19 files / 143 tests** pass. Settings screen
+  not opened live.
 
 ## Plugin 0.13.0 — OpenCode v2 recovery and per-agent switches (2026-12-29)
 

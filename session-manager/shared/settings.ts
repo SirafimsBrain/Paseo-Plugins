@@ -22,6 +22,12 @@ export const settingsSchema = z.object({
    * exported or compacted through the plugin until it is enabled again.
    */
   disabledProviders: z.array(z.string()).default([]),
+  /**
+   * Explicit absolute executable path per provider id (0.14.0). Empty for a
+   * provider means automatic search on PATH. Useful when an unrelated program
+   * with the same name shadows the agent CLI.
+   */
+  binaryPaths: z.record(z.string(), z.string()).default({}),
 });
 
 export type SessionManagerSettings = z.infer<typeof settingsSchema>;

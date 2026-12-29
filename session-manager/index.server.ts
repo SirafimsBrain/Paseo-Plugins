@@ -17,6 +17,7 @@ import {
   setDisabledProviders,
 } from "./server/session-manager";
 import { configureDataDir } from "./server/data-dir";
+import { setBinaryOverrides } from "./server/binary-overrides";
 import { exportAgentSession } from "./server/exports";
 import { compactAgentStores } from "./server/compact";
 import {
@@ -40,6 +41,16 @@ export default function contribute(server: PluginServerContext) {
       ? values.disabledProviders.filter((id): id is string => typeof id === "string")
       : [];
     setDisabledProviders(disabled);
+    const rawPaths = (state.values as { binaryPaths?: unknown } | null | undefined)?.binaryPaths;
+    const paths: Record<string, string> = {};
+    if (rawPaths && typeof rawPaths === "object" && !Array.isArray(rawPaths)) {
+      for (const [id, value] of Object.entries(rawPaths as Record<string, unknown>)) {
+        if (typeof value === "string" && value.trim().length > 0) {
+          paths[id] = value.trim();
+        }
+      }
+    }
+    setBinaryOverrides(paths);
   };
   void settings.read().then(applySettings, () => undefined);
   const unsubscribeSettings = settings.subscribe((state) => {

@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { fileSize, pathSize } from "../util";
+import { exists, fileSize, pathSize } from "../util";
 import { parseJsonLoose, resolveBinaries, runCli } from "../exec";
+import { binaryOverrideFor } from "../binary-overrides";
 import type {
   ProviderAdapter,
   ProviderDeleteResult,
@@ -54,11 +55,18 @@ export interface CliProviderConfig {
    */
   contexts?: () => Promise<Array<string | null>>;
   listArgs: (limit: number) => string[];
+  /**
+   * Older argv to retry when `listArgs` fails, for flags added in a later CLI
+   * version (Kilo `--all`).
+   */
+  listArgsFallback?: (limit: number) => string[];
   /** Maps one CLI row to a session; return null to skip unknown rows. */
   parseRow: (row: Record<string, unknown>) => ProviderSession | null;
   deleteArgs: (id: string) => string[];
   /** Optional post-processing, e.g. computing the on-disk size of a session. */
   enrich?: (session: ProviderSession) => Promise<ProviderSession> | ProviderSession;
+  /** Post-processes the whole merged listing (e.g. a DB lookup for running state). */
+  enrichList?: (sessions: ProviderSession[]) => Promise<ProviderSession[]>;
   /** Optional transcript dump used by the "export before delete" flow. */
   export?: CliExportConfig;
   /** SQLite databases of the store, for the compaction button. */
@@ -77,20 +85,28 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
   const limit = config.listLimit ?? 500;
   const timeoutMs = config.timeoutMs ?? 45_000;
   const storeBytes = config.storeBytes ?? (() => pathSize(config.storePath()));
-  // Cache keyed by PATH: the probe spawns processes, but a changed search path
-  // (a new install, an isolated test PATH) must resolve again.
-  let cachedBinary: { path: string; binary: string | null } | null = null;
+  // Cache keyed by PATH and the explicit override: the probe spawns processes,
+  // but a changed search path (a new install, an isolated test PATH) or a new
+  // settings value must resolve again.
+  let cachedBinary: { key: string; binary: string | null } | null = null;
 
   /**
    * Picks the first candidate binary that passes the optional `--version`
-   * probe. A failed run clears the cache so the next call resolves again (for
-   * example after an upgrade replaced the binary).
+   * probe. An explicit path from the `binaryPaths` setting wins when it exists
+   * and passes the probe; otherwise the search path decides. A failed run clears
+   * the cache so the next call resolves again (for example after an upgrade
+   * replaced the binary).
    */
   async function resolveCli(): Promise<string | null> {
-    const pathKey = process.env.PATH ?? "";
-    if (cachedBinary && cachedBinary.path === pathKey) return cachedBinary.binary;
+    const override = binaryOverrideFor(config.id);
+    const cacheKey = `${process.env.PATH ?? ""}|${override ?? ""}`;
+    if (cachedBinary && cachedBinary.key === cacheKey) return cachedBinary.binary;
+    const candidates: string[] = [];
+    if (override) candidates.push(override);
+    candidates.push(...resolveBinaries(config.binary));
     let chosen: string | null = null;
-    for (const candidate of resolveBinaries(config.binary)) {
+    for (const candidate of candidates) {
+      if (!exists(candidate)) continue;
       if (config.versionPattern) {
         const probe = await runCli(candidate, ["--version"], { timeoutMs: 8_000 });
         const text = `${probe.stdout}\n${probe.stderr}`;
@@ -99,7 +115,7 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
       chosen = candidate;
       break;
     }
-    cachedBinary = { path: pathKey, binary: chosen };
+    cachedBinary = { key: cacheKey, binary: chosen };
     return chosen;
   }
 
@@ -137,10 +153,17 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
     let commandFailed = false;
 
     for (const cwd of contexts) {
-      const result = await runCli(binary, config.listArgs(limit), {
+      let result = await runCli(binary, config.listArgs(limit), {
         timeoutMs,
         cwd: cwd ?? undefined,
       });
+      if (!result.ok && config.listArgsFallback) {
+        const retry = await runCli(binary, config.listArgsFallback(limit), {
+          timeoutMs,
+          cwd: cwd ?? undefined,
+        });
+        if (retry.ok) result = retry;
+      }
       if (!result.ok) {
         commandFailed = true;
         errors.push(`${config.binary} failed: ${result.error ?? "unknown error"}`);
@@ -194,8 +217,9 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
       };
     }
 
+    const finalSessions = config.enrichList ? await config.enrichList(sessions) : sessions;
     return {
-      sessions,
+      sessions: finalSessions,
       detected: true,
       detail: binary,
       deletable: true,

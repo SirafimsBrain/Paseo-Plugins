@@ -17,6 +17,7 @@ import {
   toIso,
 } from "../util";
 import { resolveBinary, runCli } from "../exec";
+import { binaryOverrideFor } from "../binary-overrides";
 import type {
   ProviderAdapter,
   ProviderDeleteResult,
@@ -262,7 +263,8 @@ async function exportSession(input: {
   const transcript = discoverTranscripts().find((entry) => entry.id === input.id);
   if (!transcript) return { ok: false, error: "session transcript not found" };
 
-  const binary = resolveBinary("pi");
+  const override = binaryOverrideFor("pi");
+  const binary = override && isFile(override) ? override : resolveBinary("pi");
   if (!binary) {
     return { ok: false, error: 'CLI "pi" not found; cannot export' };
   }

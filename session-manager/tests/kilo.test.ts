@@ -56,4 +56,21 @@ describe("kilo running status", () => {
     const result = await kiloProvider.list();
     expect(result.sessions[0]?.running).toBe(false);
   });
+
+  it("retries without `--all` when the CLI rejects the flag", async () => {
+    const file = path.join(binDir, "kilo");
+    fs.writeFileSync(
+      file,
+      [
+        "#!/bin/sh",
+        'for arg in "$@"; do [ "$arg" = "--all" ] && { echo "unknown option --all" >&2; exit 1; }; done',
+        'echo \'[{"id":"ses_old"}]\'',
+      ].join("\n"),
+      "utf-8",
+    );
+    fs.chmodSync(file, 0o755);
+    const result = await kiloProvider.list();
+    expect(result.error).toBeNull();
+    expect(result.sessions.map((session) => session.id)).toEqual(["ses_old"]);
+  });
 });

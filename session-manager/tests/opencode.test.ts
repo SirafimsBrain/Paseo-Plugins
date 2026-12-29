@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setBinaryOverrides } from "../server/binary-overrides";
 import { providers } from "../server/providers/registry";
 import { opencodeProvider } from "../server/providers/opencode";
 import { PROVIDER_CATALOG } from "../shared/providers";
@@ -58,11 +59,17 @@ function createDatabase(dataHome: string, directories: string[]): void {
     db.exec(
       "create table session_v2 (id text primary key, title text, directory text, created integer, updated integer)",
     );
-    for (const directory of directories) {
+    const ids = ["a-1", "b-1", "c-1"];
+    directories.forEach((directory, index) => {
       db.exec(
-        `insert into session_v2 values ('${path.basename(directory)}-1', 'title', '${directory}', 1794660515189, 1794660520293)`,
+        `insert into session_v2 values ('${ids[index] ?? `s-${index}`}', 'title', '${directory}', 1794660515189, 1794660520293)`,
       );
-    }
+    });
+    db.exec("alter table session_v2 add column time_busy integer");
+    db.exec("alter table session_v2 add column time_idle integer");
+    db.exec(
+      `update session_v2 set time_busy = 200, time_idle = 100 where directory = '${directories[0]}'`,
+    );
   } finally {
     db.close();
   }
@@ -81,6 +88,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setBinaryOverrides({});
   process.env.PATH = originalPath;
   if (originalXdg === undefined) delete process.env.XDG_DATA_HOME;
   else process.env.XDG_DATA_HOME = originalXdg;
@@ -154,6 +162,28 @@ describe.skipIf(!sqlite)("opencode adapter", () => {
     expect(result.deletable).toBe(true);
     expect(result.detail).toBe(realCli);
     expect(result.sessions.map((session) => session.id).sort()).toEqual(["a-1", "b-1"]);
+    // `time_busy` 200 > `time_idle` 100 on project A's session: running.
+    expect(result.sessions.find((session) => session.id === "a-1")?.running).toBe(true);
+    expect(result.sessions.find((session) => session.id === "b-1")?.running).toBe(false);
+  });
+
+  it("uses the explicit executable path from settings", async () => {
+    createDatabase(process.env.XDG_DATA_HOME!, [dirA]);
+    const autoDir = path.join(root, "auto-bin");
+    writeExecutable(autoDir, "opencode", 'echo "should not be used" >&2\nexit 1');
+    const overrideDir = path.join(root, "override-bin");
+    const overrideCli = writeExecutable(
+      overrideDir,
+      "opencode",
+      realCliScript(dirA, dirB),
+    );
+    usePath(autoDir);
+    setBinaryOverrides({ opencode: overrideCli });
+
+    const result = await opencodeProvider.list();
+    expect(result.error).toBeNull();
+    expect(result.detail).toBe(overrideCli);
+    expect(result.sessions.map((session) => session.id)).toEqual(["a-1"]);
   });
 
   it("exports through `session export`", async () => {

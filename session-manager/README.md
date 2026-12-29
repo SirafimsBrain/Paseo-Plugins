@@ -50,7 +50,9 @@ connected to Paseo, so old transcripts stop filling the disk.
   agent with an on/off switch (`disabledProviders`). A disabled agent is hidden
   from the panel, the sidebar summary and every listing, and its sessions cannot
   be deleted, exported or compacted through the plugin until it is turned on
-  again. The agent's own files are never changed while it is off.
+  again. The agent's own files are never changed while it is off. The same
+  screen takes an optional absolute executable path per agent (`binaryPaths`) for
+  hosts where a same-named program shadows the CLI.
 - **Extensible** — a new coding agent means one adapter file plus one line in the
   provider registry.
 - **Host typography** — panel text sizes follow the interface text size from
@@ -84,8 +86,11 @@ OpenCode has no such flag, so its adapter reads the project directories from
 `opencode session list` once per directory, merging the rows. The OpenCode CLI
 is also checked with `--version` before use, so an unrelated program named
 `opencode` earlier on `PATH` (for example the opencode-rune desktop app) is
-skipped instead of being read as the CLI. Export uses `opencode session export`
-and falls back to the older top-level `opencode export`.
+skipped instead of being read as the CLI; an explicit path in the settings
+screen overrides the search. The OpenCode `running` flag comes from the live
+`session_v2` columns `time_busy`/`time_idle` (read-only). Export uses
+`opencode session export` and falls back to the older top-level `opencode export`.
+Kilo passes `--all` and retries without it on older builds.
 
 The server exposes six RPCs (`session-manager.list`,
 `session-manager.delete`, `session-manager.delete-batch`,
@@ -116,7 +121,7 @@ installation. Updates: `paseo plugin update session-manager`.
   `assertPluginCompatibility` before the plugin loads).
 - Verified against Paseo `0.23.0` (2026-12-28, SDK `@getpaseo/plugin@^0.23.0`): the
   0.22.4 → 0.23.0 SDK diff is additive for this plugin and no deprecated API is used;
-  `npm run typecheck` and `npm test` (19 suites / 141 tests) pass. Earlier: Paseo
+  `npm run typecheck` and `npm test` (19 suites / 143 tests) pass. Earlier: Paseo
   `0.22.4` (2026-12-25, SDK `@getpaseo/plugin@^0.22.4`): the 0.21.1 → 0.22.4 SDK diff
   is additive for this plugin; `npm run typecheck` and `npm test` (18 suites / 136 tests)
   pass. Earlier: Paseo `0.17.1` (2026-11-22, SDK `@getpaseo/plugin@^0.17.1`): the
@@ -140,6 +145,15 @@ installation. Updates: `paseo plugin update session-manager`.
   the tests build throwaway stores under the OS temp directory and stub every
   provider adapter, so a run never touches the real home stores and never spawns
   a vendor CLI.
+
+## Version 0.14.0 — OpenCode running flag, Kilo fallback, CLI paths (2026-12-29)
+
+Three follow-ups: OpenCode rows now report `running` from `time_busy`/`time_idle`
+in `opencode.db` (read-only); the Kilo adapter retries `session list` without
+`--all` when an older build rejects the flag; and the settings screen accepts an
+explicit executable path per agent (`binaryPaths`), used before the automatic
+search for Cline, OpenCode, Kilo, Kimi and Pi. `npm test` passes (19 suites /
+143 tests).
 
 ## Version 0.13.0 — OpenCode v2 recovery and per-agent switches (2026-12-29)
 

@@ -7,6 +7,7 @@ import {
   fileSize,
   homeDir,
   isDirectory,
+  isFile,
   listDirectories,
   modifiedAt,
   pathSize,
@@ -15,6 +16,7 @@ import {
   toIso,
 } from "../util";
 import { resolveBinary, runCli } from "../exec";
+import { binaryOverrideFor } from "../binary-overrides";
 import type {
   ProviderAdapter,
   ProviderDeleteResult,
@@ -274,7 +276,8 @@ async function exportSession(input: {
   id: string;
   outPath: string;
 }): Promise<ProviderExportResult> {
-  const binary = resolveBinary("kimi");
+  const override = binaryOverrideFor("kimi");
+  const binary = override && isFile(override) ? override : resolveBinary("kimi");
   if (!binary) {
     return { ok: false, error: "CLI \"kimi\" not found; cannot export" };
   }
