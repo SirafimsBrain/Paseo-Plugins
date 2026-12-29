@@ -8,6 +8,7 @@ import {
 } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Text } from "react-native";
+import { PROVIDER_CATALOG } from "../shared/providers";
 import {
   CLEANUP_DAY_OPTIONS,
   DEFAULT_SETTINGS,
@@ -36,64 +37,93 @@ export function SessionManagerSettingsScreen({ theme }: PluginSurfaceProps) {
 
   const disabled = settings.status !== "ready" || settings.saving;
 
+  const setProviderEnabled = (providerId: string, enabled: boolean) => {
+    const current = draft.disabledProviders;
+    const next = enabled
+      ? current.filter((id) => id !== providerId)
+      : current.includes(providerId)
+        ? current
+        : [...current, providerId];
+    setDraft({ ...draft, disabledProviders: next });
+  };
+
   return (
-    <SettingsSection
-      title="Agent session cleanup"
-      info="Session Manager never deletes without confirmation. These values only drive shortcuts, defaults, and the cleanup hint in the panel."
-    >
-      <SettingsSelect
-        label="Cleanup reminder"
-        hint="Highlights sessions older than this threshold, and pre-selects them on request."
-        value={String(draft.cleanupDays)}
-        options={CLEANUP_DAY_OPTIONS.map((option) => ({
-          label: option.label,
-          value: option.value,
-        }))}
-        disabled={disabled}
-        onValueChange={(value) => setDraft({ ...draft, cleanupDays: cleanupDaysOf(value) })}
-      />
-      <SettingsSwitch
-        label="Oldest sessions first"
-        hint="Default order of the session list."
-        value={draft.sortOldestFirst}
-        disabled={disabled}
-        onValueChange={(value) => setDraft({ ...draft, sortOldestFirst: value })}
-      />
-      <SettingsSwitch
-        label="Pre-select export before delete"
-        hint="The confirmation block still lets you turn it off for a single batch."
-        value={draft.exportBeforeDelete}
-        disabled={disabled}
-        onValueChange={(value) => setDraft({ ...draft, exportBeforeDelete: value })}
-      />
-      <SettingsAction
-        label="Save"
-        actionLabel={settings.saving ? "Saving..." : "Save"}
-        disabled={disabled}
-        onPress={() => {
-          if (settings.status !== "ready") return;
-          void settings.save(draft, settings.revision);
-        }}
-      />
-      <SettingsAction
-        label="Reset to defaults"
-        actionLabel="Reset"
-        disabled={disabled}
-        onPress={() => {
-          void settings.reset();
-        }}
-      />
-      {settings.status === "error" ? (
-        <Text style={{ color: theme.colors.statusWarning, fontSize: 12 }}>
-          {settings.error}
-        </Text>
-      ) : null}
-      {settings.status === "invalid" ? (
-        <Text style={{ color: theme.colors.statusWarning, fontSize: 12 }}>{settings.error}</Text>
-      ) : null}
-      {settings.saveError ? (
-        <Text style={{ color: theme.colors.statusDanger, fontSize: 12 }}>{settings.saveError}</Text>
-      ) : null}
-    </SettingsSection>
+    <>
+      <SettingsSection
+        title="Agent session cleanup"
+        info="Session Manager never deletes without confirmation. These values only drive shortcuts, defaults, and the cleanup hint in the panel."
+      >
+        <SettingsSelect
+          label="Cleanup reminder"
+          hint="Highlights sessions older than this threshold, and pre-selects them on request."
+          value={String(draft.cleanupDays)}
+          options={CLEANUP_DAY_OPTIONS.map((option) => ({
+            label: option.label,
+            value: option.value,
+          }))}
+          disabled={disabled}
+          onValueChange={(value) => setDraft({ ...draft, cleanupDays: cleanupDaysOf(value) })}
+        />
+        <SettingsSwitch
+          label="Oldest sessions first"
+          hint="Default order of the session list."
+          value={draft.sortOldestFirst}
+          disabled={disabled}
+          onValueChange={(value) => setDraft({ ...draft, sortOldestFirst: value })}
+        />
+        <SettingsSwitch
+          label="Pre-select export before delete"
+          hint="The confirmation block still lets you turn it off for a single batch."
+          value={draft.exportBeforeDelete}
+          disabled={disabled}
+          onValueChange={(value) => setDraft({ ...draft, exportBeforeDelete: value })}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title="Agents under session-manager"
+        info="Registered agents the plugin lists and cleans up. Turn an agent off to hide its sessions and block delete, export and compaction for it. The plugin never changes the agent's own files when it is off."
+      >
+        {PROVIDER_CATALOG.map((provider) => (
+          <SettingsSwitch
+            key={provider.id}
+            label={provider.label}
+            hint={`List and clean up ${provider.label} sessions.`}
+            value={!draft.disabledProviders.includes(provider.id)}
+            disabled={disabled}
+            onValueChange={(value) => setProviderEnabled(provider.id, value)}
+          />
+        ))}
+      </SettingsSection>
+      <SettingsSection title="Save settings">
+        <SettingsAction
+          label="Save"
+          actionLabel={settings.saving ? "Saving..." : "Save"}
+          disabled={disabled}
+          onPress={() => {
+            if (settings.status !== "ready") return;
+            void settings.save(draft, settings.revision);
+          }}
+        />
+        <SettingsAction
+          label="Reset to defaults"
+          actionLabel="Reset"
+          disabled={disabled}
+          onPress={() => {
+            void settings.reset();
+          }}
+        />
+        {settings.status === "error" ? (
+          <Text style={{ color: theme.colors.statusWarning, fontSize: 12 }}>
+            {settings.error}
+          </Text>
+        ) : null}
+        {settings.status === "invalid" ? (
+          <Text style={{ color: theme.colors.statusWarning, fontSize: 12 }}>{settings.error}</Text>
+        ) : null}
+        {settings.saveError ? (
+          <Text style={{ color: theme.colors.statusDanger, fontSize: 12 }}>{settings.saveError}</Text>
+        ) : null}
+      </SettingsSection>
+    </>
   );
 }

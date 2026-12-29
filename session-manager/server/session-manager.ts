@@ -42,6 +42,24 @@ interface CachedListing {
  */
 const listings = new Map<string, CachedListing>();
 
+/**
+ * Provider ids turned off in the plugin settings (0.13.0). A disabled store is
+ * left out of every listing and every action until the user enables it again in
+ * the settings screen; the set is replaced by `index.server.ts` from the
+ * host-scoped settings document.
+ */
+let disabledProviders = new Set<string>();
+
+export function setDisabledProviders(ids: readonly string[]): void {
+  disabledProviders = new Set(ids);
+  // The visible listing changed, so a cached scan would still carry the old set.
+  invalidateListing();
+}
+
+export function isProviderDisabled(providerId: string): boolean {
+  return disabledProviders.has(providerId);
+}
+
 /** Drops one provider entry, or the whole cache when called without an id. */
 export function invalidateListing(provider?: string): void {
   if (provider) {
@@ -87,7 +105,9 @@ interface ProviderSnapshot {
 
 async function collect(options: { refresh?: boolean } = {}): Promise<ProviderSnapshot[]> {
   return await Promise.all(
-    providers.map(async (adapter) => {
+    providers
+      .filter((adapter) => !isProviderDisabled(adapter.id))
+      .map(async (adapter) => {
       try {
         const result = await readListing(adapter, options);
         return {
@@ -216,6 +236,12 @@ async function checkTarget(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const adapter = providerById(target.provider);
   if (!adapter) return { ok: false, error: `Unknown provider "${target.provider}"` };
+  if (isProviderDisabled(adapter.id)) {
+    return {
+      ok: false,
+      error: `${adapter.label} is disabled in session-manager settings`,
+    };
+  }
 
   let listing: ProviderListResult;
   try {

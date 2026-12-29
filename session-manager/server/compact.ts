@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { resolveBinary, runCli } from "./exec";
 import { providerById } from "./providers/registry";
+import { isProviderDisabled } from "./session-manager";
 import type { SqliteStore } from "./providers/types";
 import { sqliteSize } from "./util";
 
@@ -115,6 +116,9 @@ export async function compactAgentStores(
 ): Promise<CompactOutcome> {
   const adapter = providerById(input.provider);
   if (!adapter) return emptyOutcome(`Unknown provider "${input.provider}"`);
+  if (isProviderDisabled(adapter.id)) {
+    return emptyOutcome(`${adapter.label} is disabled in session-manager settings`);
+  }
 
   const stores: SqliteStore[] = adapter.sqliteStores ? adapter.sqliteStores() : [];
   if (stores.length === 0) {

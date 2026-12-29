@@ -17,6 +17,7 @@ describe("settings schema", () => {
       cleanupDays: 30,
       sortOldestFirst: true,
       exportBeforeDelete: false,
+      disabledProviders: [],
     });
     expect(DEFAULT_SETTINGS).toEqual(settingsSchema.parse({}));
   });
@@ -26,7 +27,12 @@ describe("settings schema", () => {
   });
 
   it("round-trips stored values", () => {
-    const values = { cleanupDays: 90, sortOldestFirst: false, exportBeforeDelete: true };
+    const values = {
+      cleanupDays: 90,
+      sortOldestFirst: false,
+      exportBeforeDelete: true,
+      disabledProviders: ["opencode"],
+    };
     expect(settingsSchema.parse(values)).toEqual(values);
   });
 

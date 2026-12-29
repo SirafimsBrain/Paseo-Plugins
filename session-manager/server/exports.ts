@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { configuredDataDirPath } from "./data-dir";
+import { isProviderDisabled } from "./session-manager";
 import { providerById } from "./providers/registry";
 import { paseoHome, safeFileSegment } from "./util";
 
@@ -42,6 +43,14 @@ export async function exportAgentSession(input: {
   const adapter = providerById(input.provider);
   if (!adapter) {
     return { exported: false, path: null, bytes: null, error: `Unknown provider "${input.provider}"` };
+  }
+  if (isProviderDisabled(adapter.id)) {
+    return {
+      exported: false,
+      path: null,
+      bytes: null,
+      error: `${adapter.label} is disabled in session-manager settings`,
+    };
   }
   if (!adapter.exportSession) {
     return {

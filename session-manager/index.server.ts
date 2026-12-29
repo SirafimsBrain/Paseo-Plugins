@@ -14,6 +14,7 @@ import {
   listAgentSessions,
   deleteAgentSession,
   deleteAgentSessionsBatch,
+  setDisabledProviders,
 } from "./server/session-manager";
 import { configureDataDir } from "./server/data-dir";
 import { exportAgentSession } from "./server/exports";
@@ -27,7 +28,23 @@ import {
 
 export default function contribute(server: PluginServerContext) {
   configureDataDir(server.dataDir);
-  server.registerSettings(sessionManagerSettings);
+  const settings = server.registerSettings(sessionManagerSettings);
+
+  // 0.13.0: agent enable/disable switches live in the settings screen. The
+  // server mirrors `disabledProviders` into the session-manager module so every
+  // listing and action respects the same set.
+  const applySettings = (state: Awaited<ReturnType<typeof settings.read>>) => {
+    if (state.status !== "ready") return;
+    const values = state.values as { disabledProviders?: unknown } | null | undefined;
+    const disabled = Array.isArray(values?.disabledProviders)
+      ? values.disabledProviders.filter((id): id is string => typeof id === "string")
+      : [];
+    setDisabledProviders(disabled);
+  };
+  void settings.read().then(applySettings, () => undefined);
+  const unsubscribeSettings = settings.subscribe((state) => {
+    applySettings(state);
+  });
   // The listing answers with the daemon in reach so a running session can report its
   // queue depth (0.9.3, Paseo 0.19.0). The handler context carries the SDK.
   server.handle(listSessions, (input, { paseo }) => listAgentSessions(input, paseo));
@@ -182,6 +199,7 @@ export default function contribute(server: PluginServerContext) {
   );
 
   return () => {
+    unsubscribeSettings();
     removeClosedHook();
     removeAgentArchivedHook();
     removeWorkspaceArchiveBeforeHook();

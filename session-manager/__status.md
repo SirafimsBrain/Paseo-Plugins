@@ -1,6 +1,6 @@
 # Status — session-manager
 
-Current: plugin **0.12.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
+Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`,
 verified against **Paseo 0.23.0 (2026-12-28)** — **compatible**, no deprecated API in use and
 nothing new deprecated by 0.23.0.
 
@@ -19,6 +19,8 @@ Compatible. `openPanel` was already replaced by the workspace layout API in 0.9.
 its own scrolling.
 
 ## Release notes
+
+- **0.13.0** — OpenCode v2 recovery and per-agent enable switches (second digit +1: new functionality). Fixed the OpenCode listing after OpenCode 2.6: `session list` is now scoped to the current project directory, so the adapter reads the project directories from `opencode.db` (read-only, `session_v2` or legacy `session`) and lists each of them, merging by id; the CLI is validated with `--version` so a shadowing `opencode` binary (opencode-rune in `/usr/bin`) is skipped; export uses `session export` with a fallback to top-level `export`. Kilo passes `--all` for the same project-scoping change. New setting `disabledProviders`: the settings screen lists every registered agent with an on/off switch; a disabled agent is hidden from listings and refused by delete, export and compact. Evidence: typecheck exit 0; `npm test` — **19 files / 141 tests** pass; live check against OpenCode 2.6.7 listed 21 sessions across all 4 project directories. UI not opened live.
 
 - **0.11.1** — Paseo **0.23.0** pass (third digit +1: pin, lockfile and documentation only; no source file changed). The 0.22.4 → 0.23.0 SDK diff is additive for every surface this plugin uses, the `@deprecated` set is unchanged and none is used. Plugin RPCs now require `daemon.manage` by default on protected hosts and the handler's `paseo` is caller-scoped; the six RPCs declare no `permissions`, so the default applies and the owner keeps access. New 0.23.0 surface (`addCodeBlockRenderer`, `addMarkdownMatcher`, `theme.appearance`, `Markdown.workspace`, `server.dataDir`/`server.paseo`, `access.*` hooks) is opt-in and unused. Suggestions recorded: explicit `permissions` on read-only RPCs, exports under `server.dataDir`. Evidence: typecheck exit 0, **18 files / 136 tests** pass against SDK 0.23.0. Not verified live: no 0.23.0 window was opened.
 - **0.11.0** — Paseo **0.22.2–0.22.4** feature release (second digit +1: new functionality). The sidebar footer row now also registers `addSidebarFooterIcon` (`session-manager-footer`), and the plugin registers the `workspace.archive.before` check hook: archiving a workspace marked untrusted returns a warning so the host can ask the user first. `terminateProcessWith` is declared in the 0.22.4 SDK but is not exported from `@getpaseo/plugin/server`, so the suggestion to replace raw group signals is blocked and the code stays on the POSIX group signal plus `terminateProcess`. Evidence: typecheck exit 0, **18 files / 136 tests** pass against SDK 0.22.4. Not verified live: no 0.22.4 window was opened.

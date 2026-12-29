@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileSize, pathSize } from "../util";
-import { parseJsonLoose, resolveBinary, runCli } from "../exec";
+import { parseJsonLoose, resolveBinaries, runCli } from "../exec";
 import type {
   ProviderAdapter,
   ProviderDeleteResult,
@@ -14,23 +14,45 @@ import type {
 /**
  * How an agent CLI dumps a session. `file` is for CLIs that write the export
  * themselves (`cline history export --output`), `stdout` for the ones that
- * print it (`opencode export`).
+ * print it (`opencode session export`).
+ *
+ * `fallbackArgs` covers a command rename between CLI majors without probing
+ * the version first: when the primary argv fails, the older argv is tried.
  */
 export type CliExportConfig =
   | { kind: "file"; extension: string; args: (id: string, outPath: string) => string[] }
-  | { kind: "stdout"; extension: string; args: (id: string) => string[] };
+  | {
+      kind: "stdout";
+      extension: string;
+      args: (id: string) => string[];
+      fallbackArgs?: (id: string) => string[];
+    };
 
 export interface CliProviderConfig {
   id: string;
   label: string;
   /** Executable name, e.g. "cline" or "opencode". */
   binary: string;
+  /**
+   * Regex the `<binary> --version` output must match for the candidate to be
+   * accepted as this agent's CLI. Without it the first binary found on the
+   * search path is used. Set it when the program name can collide with an
+   * unrelated application (opencode-rune installs a GUI named `opencode`).
+   */
+  versionPattern?: RegExp;
   /** Directory or database that holds the sessions, for status reporting. */
   storePath: () => string;
   /** Total on-disk size of the store; defaults to the size of `storePath()`. */
   storeBytes?: () => number | null;
   /** Skip CLI discovery entirely and read the store directly. */
   fallbackList?: () => Promise<ProviderListResult>;
+  /**
+   * Working directories to run the list command in. Some CLIs (OpenCode 2.6+)
+   * scope `session list` to the current project directory, so the plugin runs
+   * the command once per project directory and merges the results. `null` means
+   * "run once without a cwd override" (the daemon's own directory).
+   */
+  contexts?: () => Promise<Array<string | null>>;
   listArgs: (limit: number) => string[];
   /** Maps one CLI row to a session; return null to skip unknown rows. */
   parseRow: (row: Record<string, unknown>) => ProviderSession | null;
@@ -55,9 +77,34 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
   const limit = config.listLimit ?? 500;
   const timeoutMs = config.timeoutMs ?? 45_000;
   const storeBytes = config.storeBytes ?? (() => pathSize(config.storePath()));
+  // Cache keyed by PATH: the probe spawns processes, but a changed search path
+  // (a new install, an isolated test PATH) must resolve again.
+  let cachedBinary: { path: string; binary: string | null } | null = null;
+
+  /**
+   * Picks the first candidate binary that passes the optional `--version`
+   * probe. A failed run clears the cache so the next call resolves again (for
+   * example after an upgrade replaced the binary).
+   */
+  async function resolveCli(): Promise<string | null> {
+    const pathKey = process.env.PATH ?? "";
+    if (cachedBinary && cachedBinary.path === pathKey) return cachedBinary.binary;
+    let chosen: string | null = null;
+    for (const candidate of resolveBinaries(config.binary)) {
+      if (config.versionPattern) {
+        const probe = await runCli(candidate, ["--version"], { timeoutMs: 8_000 });
+        const text = `${probe.stdout}\n${probe.stderr}`;
+        if (!config.versionPattern.test(text)) continue;
+      }
+      chosen = candidate;
+      break;
+    }
+    cachedBinary = { path: pathKey, binary: chosen };
+    return chosen;
+  }
 
   async function list(): Promise<ProviderListResult> {
-    const binary = resolveBinary(config.binary);
+    const binary = await resolveCli();
     if (!binary) {
       if (config.fallbackList) {
         const fallback = await config.fallbackList();
@@ -74,8 +121,65 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
       };
     }
 
-    const result = await runCli(binary, config.listArgs(limit), { timeoutMs });
-    if (!result.ok) {
+    let contexts: Array<string | null> = [null];
+    if (config.contexts) {
+      try {
+        const resolved = await config.contexts();
+        if (resolved.length > 0) contexts = resolved;
+      } catch {
+        contexts = [null];
+      }
+    }
+
+    const sessions: ProviderSession[] = [];
+    const seen = new Set<string>();
+    const errors: string[] = [];
+    let commandFailed = false;
+
+    for (const cwd of contexts) {
+      const result = await runCli(binary, config.listArgs(limit), {
+        timeoutMs,
+        cwd: cwd ?? undefined,
+      });
+      if (!result.ok) {
+        commandFailed = true;
+        errors.push(`${config.binary} failed: ${result.error ?? "unknown error"}`);
+        continue;
+      }
+
+      const parsed = parseJsonLoose(result.stdout);
+      if (!Array.isArray(parsed)) {
+        errors.push(`${config.binary} returned unexpected output`);
+        continue;
+      }
+
+      for (const entry of parsed) {
+        if (typeof entry !== "object" || entry === null) continue;
+        const session = config.parseRow(entry as Record<string, unknown>);
+        if (!session) continue;
+        // The same session can appear under more than one project directory.
+        if (seen.has(session.id)) continue;
+        seen.add(session.id);
+        sessions.push(config.enrich ? await config.enrich(session) : session);
+      }
+    }
+
+    if (sessions.length === 0 && errors.length === contexts.length) {
+      // Output that is not JSON at all: the CLI answered, so deletion stays
+      // available and only the listing is reported as broken.
+      if (!commandFailed) {
+        return {
+          sessions: [],
+          detected: true,
+          detail: binary,
+          deletable: true,
+          storeBytes: storeBytes(),
+          error: errors[0] ?? `${config.binary} returned unexpected output`,
+        };
+      }
+      // Every context failed to run: the binary is the likely cause, so
+      // re-resolve it on the next call instead of serving a broken path forever.
+      cachedBinary = null;
       if (config.fallbackList) {
         const fallback = await config.fallbackList();
         return { ...fallback, storeBytes: fallback.storeBytes ?? storeBytes() };
@@ -86,28 +190,8 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
         detail: binary,
         deletable: false,
         storeBytes: storeBytes(),
-        error: `${config.binary} failed: ${result.error ?? "unknown error"}`,
+        error: errors[0] ?? `${config.binary} failed: unknown error`,
       };
-    }
-
-    const parsed = parseJsonLoose(result.stdout);
-    if (!Array.isArray(parsed)) {
-      return {
-        sessions: [],
-        detected: true,
-        detail: binary,
-        deletable: true,
-        storeBytes: storeBytes(),
-        error: `${config.binary} returned unexpected output`,
-      };
-    }
-
-    const sessions: ProviderSession[] = [];
-    for (const entry of parsed) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const session = config.parseRow(entry as Record<string, unknown>);
-      if (!session) continue;
-      sessions.push(config.enrich ? await config.enrich(session) : session);
     }
 
     return {
@@ -116,12 +200,12 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
       detail: binary,
       deletable: true,
       storeBytes: storeBytes(),
-      error: null,
+      error: errors.length > 0 ? errors[0] ?? null : null,
     };
   }
 
   async function deleteMany(ids: string[]): Promise<ProviderDeleteResult> {
-    const binary = resolveBinary(config.binary);
+    const binary = await resolveCli();
     if (!binary) {
       return {
         deleted: [],
@@ -152,7 +236,7 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
     const exportConfig = config.export;
     if (!exportConfig) return { ok: false, error: `${config.binary} cannot export sessions` };
 
-    const binary = resolveBinary(config.binary);
+    const binary = await resolveCli();
     if (!binary) {
       return { ok: false, error: `CLI "${config.binary}" not found; cannot export` };
     }
@@ -167,7 +251,10 @@ export function createCliProvider(config: CliProviderConfig): ProviderAdapter {
       return { ok: true, bytes };
     }
 
-    const result = await runCli(binary, exportConfig.args(input.id), { timeoutMs });
+    let result = await runCli(binary, exportConfig.args(input.id), { timeoutMs });
+    if (!result.ok && exportConfig.fallbackArgs) {
+      result = await runCli(binary, exportConfig.fallbackArgs(input.id), { timeoutMs });
+    }
     if (!result.ok) return { ok: false, error: result.error ?? "export failed" };
     if (result.stdout.trim().length === 0) {
       return { ok: false, error: `${config.binary} returned an empty export` };

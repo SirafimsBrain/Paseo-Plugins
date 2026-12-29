@@ -291,6 +291,7 @@ The plugin registers host-scoped settings that the panel reads back through
 | `cleanupDays` | `0` (off) / `30` / `90` | `30` | "Due for cleanup" hint in the panel and pre-filtered Command Center commands |
 | `sortOldestFirst` | boolean | `true` | Default order of the session list |
 | `exportBeforeDelete` | boolean | `false` | Pre-selected "Export first" toggle in the confirmation block |
+| `disabledProviders` | string[] (provider ids) | `[]` | Agents turned off in the settings screen (0.13.0): hidden from every listing, refused by delete/export/compact |
 
 Every field has a zod default, because Paseo parses the stored document (`{}`
 on a fresh install) before the client ever sees it. Deliberately, nothing here
@@ -1663,3 +1664,56 @@ optional in the 0.21.1 types, and the fallback is what an older host gets.
 Verification: `npm run typecheck` exit 0; `npm test` — **18 files / 135 tests**. Not verified live:
 the panels were not opened in a 0.21.1 window, so the sizes were reviewed against the theme types
 and the style sheets.
+
+## 32. Plugin 0.13.0 — OpenCode v2 recovery and per-agent enable switches (2026-12-29)
+
+Minor release (0.12.0 → 0.13.0, second digit +1: new functionality).
+
+### 32.1 Critical audit of session-store access
+
+| Provider | Finding | Action |
+| --- | --- | --- |
+| OpenCode | OpenCode 2.6.7 moved the store to a v2 schema (`session` → `session_v2`) and made `opencode session list` **project-scoped** ("List top-level sessions in the current project"). The plugin ran it once with no cwd, so it returned 0 rows from the daemon's working directory instead of the 21 rows stored under 4 project directories. `opencode export` moved to `opencode session export`. | Fixed: project directories read from `opencode.db` (read-only) and listed one by one; export tries `session export`, falls back to `export`. |
+| OpenCode | `/usr/bin/opencode` on this host is **opencode-rune 2.7.0**, a desktop program with the same name. `resolveBinary` returned it before the real `@opencode/cli` under `~/.nvm/.../bin`, and its output is not JSON, so the provider reported "returned unexpected output" and showed no sessions (and the GUI started a background service on every scan). | Fixed: `createCliProvider` accepts an optional `versionPattern`; candidates from `resolveBinaries` are probed with `--version` and the first match is used (`/^opencode\s+v?\d+\.\d+/im` rejects `opencode-rune`). |
+| Kilo | Kilo 7.11.2 forks the same project-scoped `session list` (87 rows with `--all`, a handful without). | Fixed: list args pass `--all`. |
+| Cline, Qwen, Kimi, Pi, acpx | Paths, sidecar handling, locks and index writes reviewed; no defect found. Cline's `cline history delete` has no `--all`/project scoping issue; the disk fallback stays `deletable: false`. | None. |
+| Guards | Disabled agents need the same protection as unknown ids. | Covered in 32.3. |
+
+OpenCode rows still report `running: false`: the vendor CLI prints no live-status field, and the
+v2 table has `time_busy`/`time_idle`, which the plugin does not read (private schema for behavior,
+not for listing). The open Paseo agent link remains the only live guard.
+
+### 32.2 New files and changes
+
+- `server/sqlite-read.ts` — read-only string-column query (`node:sqlite` first, `sqlite3` CLI fallback).
+- `server/providers/cli.ts` — `versionPattern`, `contexts` (per-cwd list + merge by id), `export.fallbackArgs`, binary cache keyed by `PATH`, and re-resolve after a failed run. `detail` reports the chosen binary path.
+- `server/providers/opencode.ts` — `opencodeProjectDirectories()` (`session_v2`, then legacy `session`), `versionPattern`, `session export` with fallback.
+- `server/providers/kilo.ts` — `--all`.
+- `server/exec.ts` — `resolveBinaries(name)` returns every candidate in search order.
+
+### 32.3 Agents under session-manager (settings screen)
+
+`shared/settings.ts` adds `disabledProviders: z.array(z.string()).default([])` (version stays 1:
+a stored document without the key parses to the default). `shared/providers.ts` holds the
+client-safe catalog `PROVIDER_CATALOG`; `tests/opencode.test.ts` checks it matches the registry.
+
+`index.server.ts` reads the settings once at startup and on every `subscribe` callback, and calls
+`setDisabledProviders` in `server/session-manager.ts`. That set filters `collect()` (so disabled
+providers disappear from the panel, the sidebar summary and the cleanup hint), invalidates the
+30 s listing cache, and makes `checkTarget`, `exportAgentSession` and `compactAgentStores` refuse a
+disabled provider with `<label> is disabled in session-manager settings`. The agent's own store is
+never touched while it is off.
+
+`client/settings-screen.tsx` renders a second `SettingsSection` "Agents under session-manager"
+with one `SettingsSwitch` per catalog entry (on = serviced, off = in `disabledProviders`); the
+switches edit the same draft that "Save" submits, so enabling/disabling is saved with the other
+settings and "Reset" turns every agent back on.
+
+### 32.4 Verification (2026-12-29)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | **exit 0** |
+| `npm test` | **19 files / 141 tests pass** (new `tests/opencode.test.ts`: shadowing binary, per-project merge, `session export` + legacy fallback, catalog vs registry; new disabled-provider guard test) |
+| Live listing | OpenCode 2.6.7 on this host: **21 sessions** across all 4 project directories (`Cinnamon`, `Paseo plugins`, `centurion`, `/tmp`), `detail` = the nvm CLI, not `/usr/bin/opencode` |
+| Live UI | **not run** — settings screen switches were checked by typecheck and unit tests only |

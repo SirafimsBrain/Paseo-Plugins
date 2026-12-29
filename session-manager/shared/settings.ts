@@ -16,6 +16,12 @@ export const settingsSchema = z.object({
   sortOldestFirst: z.boolean().default(true),
   /** Pre-select "Export before delete" in the confirmation block. */
   exportBeforeDelete: z.boolean().default(false),
+  /**
+   * Provider ids the user turned off in the settings screen (0.13.0). A
+   * disabled agent is left out of every listing and cannot be deleted,
+   * exported or compacted through the plugin until it is enabled again.
+   */
+  disabledProviders: z.array(z.string()).default([]),
 });
 
 export type SessionManagerSettings = z.infer<typeof settingsSchema>;
@@ -28,6 +34,14 @@ export const sessionManagerSettings = defineSettings({
 });
 
 export const DEFAULT_SETTINGS: SessionManagerSettings = settingsSchema.parse({});
+
+/** True when the provider id is turned off in the stored settings. */
+export function isProviderDisabled(
+  settings: Pick<SessionManagerSettings, "disabledProviders">,
+  providerId: string,
+): boolean {
+  return settings.disabledProviders.includes(providerId);
+}
 
 export const CLEANUP_DAY_OPTIONS = [
   { label: "Off", value: "0" },

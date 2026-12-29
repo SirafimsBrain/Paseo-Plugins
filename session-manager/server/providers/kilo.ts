@@ -54,7 +54,18 @@ export const kiloProvider = createCliProvider({
   binary: "kilo",
   storePath: kiloDatabasePath,
   storeBytes: () => sqliteSize(kiloDatabasePath()),
-  listArgs: (limit) => ["session", "list", "--format", "json", "--max-count", String(limit)],
+  // Kilo 7.11 scopes `session list` to the current project unless `--all` is
+  // passed (verified against 7.11.2: 87 sessions across all projects with
+  // `--all`, a handful without it).
+  listArgs: (limit) => [
+    "session",
+    "list",
+    "--all",
+    "--format",
+    "json",
+    "--max-count",
+    String(limit),
+  ],
   parseRow,
   deleteArgs: (id) => ["session", "delete", id],
   export: {

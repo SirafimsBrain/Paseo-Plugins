@@ -46,6 +46,11 @@ connected to Paseo, so old transcripts stop filling the disk.
 - **Cleanup hints and shortcuts** — host-scoped settings drive a "due for
   cleanup" hint, default order, and export defaults; Command Center items open
   the panel pre-filtered ("older than 30 days", archived sessions, settings).
+- **Agents under session-manager** — the settings screen lists every registered
+  agent with an on/off switch (`disabledProviders`). A disabled agent is hidden
+  from the panel, the sidebar summary and every listing, and its sessions cannot
+  be deleted, exported or compacted through the plugin until it is turned on
+  again. The agent's own files are never changed while it is off.
 - **Extensible** — a new coding agent means one adapter file plus one line in the
   provider registry.
 - **Host typography** — panel text sizes follow the interface text size from
@@ -71,6 +76,16 @@ Agents that expose their own session commands are driven through their CLI, so t
 plugin never has to understand private database schemas. When a CLI cannot be
 found the provider is reported as unavailable for deletion instead of the plugin
 editing the store directly.
+
+OpenCode 2.6 and Kilo 7.11 scope `session list` to the current project directory,
+so a single call no longer sees every session. The Kilo adapter passes `--all`;
+OpenCode has no such flag, so its adapter reads the project directories from
+`opencode.db` (read-only, `session_v2` or legacy `session` table) and runs
+`opencode session list` once per directory, merging the rows. The OpenCode CLI
+is also checked with `--version` before use, so an unrelated program named
+`opencode` earlier on `PATH` (for example the opencode-rune desktop app) is
+skipped instead of being read as the CLI. Export uses `opencode session export`
+and falls back to the older top-level `opencode export`.
 
 The server exposes six RPCs (`session-manager.list`,
 `session-manager.delete`, `session-manager.delete-batch`,
@@ -101,7 +116,7 @@ installation. Updates: `paseo plugin update session-manager`.
   `assertPluginCompatibility` before the plugin loads).
 - Verified against Paseo `0.23.0` (2026-12-28, SDK `@getpaseo/plugin@^0.23.0`): the
   0.22.4 → 0.23.0 SDK diff is additive for this plugin and no deprecated API is used;
-  `npm run typecheck` and `npm test` (18 suites / 136 tests) pass. Earlier: Paseo
+  `npm run typecheck` and `npm test` (19 suites / 141 tests) pass. Earlier: Paseo
   `0.22.4` (2026-12-25, SDK `@getpaseo/plugin@^0.22.4`): the 0.21.1 → 0.22.4 SDK diff
   is additive for this plugin; `npm run typecheck` and `npm test` (18 suites / 136 tests)
   pass. Earlier: Paseo `0.17.1` (2026-11-22, SDK `@getpaseo/plugin@^0.17.1`): the
@@ -125,6 +140,19 @@ installation. Updates: `paseo plugin update session-manager`.
   the tests build throwaway stores under the OS temp directory and stub every
   provider adapter, so a run never touches the real home stores and never spawns
   a vendor CLI.
+
+## Version 0.13.0 — OpenCode v2 recovery and per-agent switches (2026-12-29)
+
+The OpenCode store disappeared from the panel after the OpenCode update for two
+reasons, both fixed: `opencode session list` is now scoped to the current
+project directory (the plugin now lists every project directory found in
+`opencode.db`), and a program named `opencode` earlier on `PATH`
+(opencode-rune) shadowed the real CLI (the plugin now checks `--version` and
+skips binaries that are not `opencode vX.Y...`). Kilo got `--all` for the same
+project-scoping change, and OpenCode export uses `session export` with a
+fallback to top-level `export`. The settings screen now lists every registered
+agent with an on/off switch (`disabledProviders`). `npm test` passes (19 suites /
+141 tests).
 
 ## Version 0.10.0 — per-provider tabs and actions (2026-12-07)
 

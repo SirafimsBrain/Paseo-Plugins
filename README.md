@@ -79,7 +79,7 @@ This is not a deep security audit, and a green badge does not prove the absence 
 
 | Plugin | Ver. | Verified Paseo | Requirement | SDK | Status | Details |
 | ------ | ---- | -------------- | ----------- | --- | ------ | ------- |
-| [session-manager](./session-manager/README.md) | 0.12.0 | 0.23.0 (2026-12-28) | `>=0.23.0` | `@getpaseo/plugin ^0.23.0` | Compatible — [__status.md](./session-manager/__status.md) | [__compatibility.md](./session-manager/__compatibility.md) |
+| [session-manager](./session-manager/README.md) | 0.13.0 | 0.23.0 (2026-12-28) | `>=0.23.0` | `@getpaseo/plugin ^0.23.0` | Compatible — [__status.md](./session-manager/__status.md) | [__compatibility.md](./session-manager/__compatibility.md) |
 | [command-center](./command-center/README.md) | 0.18.0 | 0.23.0 (2026-12-28) | `>=0.23.0` | `@getpaseo/plugin ^0.23.0` + `@getpaseo/client ^0.23.0` | Compatible — [__status.md](./command-center/__status.md) | [__compatibility.md](./command-center/__compatibility.md) |
 | [memory-flash](./memory-flash/README.md) | 0.22.0 | 0.23.0 (2026-12-28) | `>=0.23.0` | `@getpaseo/plugin ^0.23.0` | Compatible — [__status.md](./memory-flash/__status.md) | [__compatibility.md](./memory-flash/__compatibility.md) |
 | [bunny-search](./bunny-search/README.md) | 0.13.0 | 0.23.0 (2026-12-28) | `>=0.23.0` | `@getpaseo/plugin ^0.23.0` | Compatible — [__status.md](./bunny-search/__status.md) | [__compatibility.md](./bunny-search/__compatibility.md) |

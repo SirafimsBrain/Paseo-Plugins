@@ -1,8 +1,28 @@
 # Compatibility — session-manager
 
-Current: plugin **0.12.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`.
+Current: plugin **0.13.0**, `requirements.paseo >=0.23.0`, `@getpaseo/plugin ^0.23.0`.
 Verified against **Paseo 0.23.0 (2026-12-28)** — compatible, **no deprecated API in use**
 and nothing newly deprecated.
+
+## Plugin 0.13.0 — OpenCode v2 recovery and per-agent switches (2026-12-29)
+
+Minor release (0.12.0 → 0.13.0): no Paseo API change, floor unchanged.
+
+- **OpenCode listing fix:** `session list` in OpenCode 2.6 is scoped to the current
+  project directory. `server/providers/opencode.ts` reads the project directories
+  from `opencode.db` (read-only via `server/sqlite-read.ts`) and lists each of them,
+  merging rows by id. The CLI is validated with `--version` (`opencode vX.Y...`) so a
+  shadowing `opencode` binary (opencode-rune) is skipped. Export uses
+  `session export` with a fallback to top-level `export`; delete uses
+  `session delete`.
+- **Kilo listing fix:** `kilo session list` is project-scoped in the same way; the
+  adapter now passes `--all` (verified against Kilo 7.11.2).
+- **New setting `disabledProviders`:** the settings screen lists every registered
+  agent from `shared/providers.ts` with an on/off switch; the server mirrors the set
+  and hides disabled providers from listings and refuses delete, export and compact.
+- Verified: typecheck exit 0; `npm test` — **19 files / 141 tests** pass; live listing
+  against OpenCode 2.6.7 returned 21 sessions across 4 project directories. The
+  settings screen was not opened in a live app window.
 
 ## Plugin 0.12.0 — Paseo 0.23.0 API adoption (2026-12-28)
 

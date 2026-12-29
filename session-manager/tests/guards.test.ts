@@ -6,6 +6,7 @@ import {
   deleteAgentSession,
   deleteAgentSessionsBatch,
   invalidateListing,
+  setDisabledProviders,
 } from "../server/session-manager";
 
 /**
@@ -114,6 +115,7 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.ACPX_HOME;
   delete process.env.PASEO_HOME;
+  setDisabledProviders([]);
   vi.useRealTimers();
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -249,6 +251,18 @@ describe("deleteAgentSessionsBatch", () => {
     const index = readAcpxIndex();
     expect(index.entries.map((entry) => entry.acpxRecordId)).toEqual(["b"]);
     expect(index.files).toEqual(["b.json"]);
+  });
+});
+
+describe("disabled providers (0.13.0)", () => {
+  it("refuses delete of a disabled provider", async () => {
+    writeAcpxSession({ id: "session-free" });
+    setDisabledProviders(["acpx"]);
+
+    const refused = await deleteAgentSession({ provider: "acpx", id: "session-free" });
+    expect(refused.deleted).toBe(false);
+    expect(refused.error).toContain("disabled in session-manager settings");
+    expect(acpxSessionExists("session-free")).toBe(true);
   });
 });
 

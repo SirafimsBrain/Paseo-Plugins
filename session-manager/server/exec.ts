@@ -50,17 +50,30 @@ export function searchPath(): string[] {
   return result;
 }
 
-/** Resolves an executable name against PATH plus well-known install locations. */
-export function resolveBinary(name: string): string | null {
+/**
+ * Every executable that matches `name`, in search order.
+ *
+ * More than one binary with the same name can exist on a host (for example an
+ * unrelated desktop application that installs into `/usr/bin` while the agent
+ * CLI lives under a Node version manager). Callers that need the real CLI
+ * validate the candidates in order instead of taking the first file.
+ */
+export function resolveBinaries(name: string): string[] {
   const names =
     process.platform === "win32" ? [`${name}.cmd`, `${name}.exe`, `${name}.bat`, name] : [name];
+  const found: string[] = [];
   for (const dir of searchPath()) {
     for (const candidate of names) {
       const full = path.join(dir, candidate);
-      if (exists(full)) return full;
+      if (exists(full) && !found.includes(full)) found.push(full);
     }
   }
-  return null;
+  return found;
+}
+
+/** Resolves an executable name against PATH plus well-known install locations. */
+export function resolveBinary(name: string): string | null {
+  return resolveBinaries(name)[0] ?? null;
 }
 
 export interface CliResult {
