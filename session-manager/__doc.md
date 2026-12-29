@@ -143,6 +143,9 @@ session-manager/
 │   ├── session-manager.ts       # Zod schemas + defineRpc contracts
 │   ├── session-summary.ts       # Due/risky/size aggregation shared by panel + sidebar row
 │   ├── settings.ts              # Host-scoped settings definition
+│   ├── providers.ts             # Client-safe provider catalog (labels, CLI binaries)
+│   ├── panel-params.ts          # Workspace panel params/identity/title (per-provider tabs)
+│   ├── agent-sessions.ts        # Per-agent panel filtering of the shared listing
 │   └── host-fonts.ts            # Host Appearance settings parsing + font scale math
 ├── server/
 │   ├── session-manager.ts       # Aggregation, safety guards, RPC handlers, listing cache
@@ -150,6 +153,11 @@ session-manager/
 │   ├── paseo-agents.ts          # Paseo agent records -> session id index
 │   ├── exec.ts                  # CLI discovery, execution, tolerant JSON parsing
 │   ├── util.ts                  # Home paths, sizes, atomic index writes, formatting
+│   ├── compact.ts               # SQLite VACUUM compaction of a provider store
+│   ├── data-dir.ts              # server.dataDir adoption + legacy data migration (0.12.0)
+│   ├── binary-overrides.ts      # Explicit per-agent CLI paths from settings (0.14.0)
+│   ├── sqlite-read.ts           # Read-only string/row queries over opencode.db (0.13.0)
+│   ├── untrusted.ts             # Untrusted-workspace ledger for export warnings (0.9.3)
 │   └── providers/
 │       ├── types.ts             # ProviderAdapter contract
 │       ├── registry.ts          # Registry of all providers
@@ -163,10 +171,12 @@ session-manager/
 │       └── acpx.ts
 ├── client/
 │   ├── session-manager-panel.tsx
+│   ├── agent-sessions-panel.tsx # Per-agent sessions panel (addAgentPanel, 0.7.1)
 │   ├── settings-screen.tsx      # Editor for the host-scoped settings
 │   ├── sidebar-item.tsx         # Footer status row + summary popover (0.5.0)
 │   ├── intent.ts                # Panel filters handed over by Command Center items
-│   ├── web.ts                   # The only client module allowed DOM globals
+│   ├── present.ts               # Display helpers shared by both panels (0.7.1)
+│   ├── session-slash.ts         # /sessions slash-command grammar (0.7.1)
 │   └── use-host-typography.ts   # hook: host font settings → scale + families
 └── tests/                       # vitest suites (`npm test`)
 ```
@@ -222,9 +232,11 @@ Storage strategy per adapter:
   removal already decided, §20).
 - **Sizes**: file-backed stores report an exact `sizeBytes` per row (transcript
   plus sidecars, the whole session directory for Kimi). OpenCode and Kilo keep transcripts in SQLite tables, where
-  per-session attribution is only possible by reading the private schema, which
-  this plugin refuses to do; rows report `sizeBytes: null` and the panel shows
-  the whole database size (`opencode.db` + `-wal` + `-shm`) under "Stores".
+  per-session byte attribution is only possible by reading the private schema,
+  which this plugin does not do for sizes; rows report `sizeBytes: null` and the
+  panel shows the whole database size (`opencode.db` + `-wal` + `-shm`) under
+  "Stores". (Read-only exceptions since 0.13.0/0.14.0, §32–§33: OpenCode project
+  directories and the `running` flag come from `opencode.db` queries, never writes.)
 
 ### CLI discovery (`server/exec.ts`)
 
@@ -232,7 +244,11 @@ The daemon is usually started from the desktop session, whose `PATH` frequently
 misses version managers, so `resolveBinary` searches `PATH` first and then
 `~/.local/bin`, `~/bin`, `~/.opencode/bin`, `~/.bun/bin`, `~/.local/share/pnpm`,
 `~/.volta/bin`, `~/.nvm/versions/node/*/bin`, `/usr/local/bin`,
-`/opt/homebrew/bin`, and the Windows npm/pnpm locations. Binaries run through
+`/opt/homebrew/bin`, and the Windows npm/pnpm locations. An explicit
+`binaryPaths` setting (0.14.0) is tried before that search
+(`server/binary-overrides.ts`), and CLI-backed adapters can require a
+`--version` pattern so a same-named program shadowing the real CLI on `PATH`
+is skipped (OpenCode, 0.13.0, §32.1). Binaries run through
 `execFile` without a shell, with a timeout and bounded output; `parseJsonLoose`
 recovers JSON from output that carries banners or log lines (the `kilo` CLI
 prints an ASCII banner).
@@ -243,8 +259,9 @@ Before deleting, the handler reads the provider's session list and refuses when:
 
 1. the session is still **running** — detected from Cline's `status`/`pid`,
    Qwen's `~/.qwen/sessions/<pid>.json` registry with a `kill(pid, 0)` check,
-   Kimi's occupancy lock directory `~/.kimi-code/locks/sessions/<id>`, or an
-   open (not closed) acpx record; or
+   Kimi's occupancy lock directory `~/.kimi-code/locks/sessions/<id>`, an
+   open (not closed) acpx record, Kilo's CLI `status.type !== "idle"`, or
+   OpenCode's read-only `session_v2.time_busy`/`time_idle` columns (0.14.0, §33.1); or
 2. a Paseo agent record references the session id and is **not archived** —
    deleting it would break resume for that agent in Paseo.
 
@@ -274,6 +291,10 @@ stale data:
 | `session-manager.delete-batch` | `{ targets: [{ provider, id }], force? }` | `{ deleted, failures }` |
 | `session-manager.export` | `{ provider, id }` | `{ exported, path, bytes, error }` |
 | `session-manager.refresh` | `{ agentId }` | `{ ok, error }` (0.3.3: `agents.ref(id).reload()` + listing-cache invalidation) |
+| `session-manager.compact` | `{ provider }` | `{ ok, before, after, freed, databases[], error }` (SQLite `VACUUM`, §22.3) |
+
+Since 0.12.0, `list` and `export` declare `permissions: "daemon.read"`; the
+other four keep the default `daemon.manage`.
 
 `list` runs every adapter in parallel with `Promise.all`; a failing adapter
 degrades to a provider entry with an `error` instead of failing the whole scan.
@@ -314,7 +335,8 @@ automation — the reminder only highlights and pre-selects, the user confirms.
   unknown, never as zero), risky sessions, and providers where deletion is
   unavailable. Batch deletion runs in chunks of 25 with a live "Deleting x / y"
   indicator.
-- One row shows "Export" (a transcript copy under `$PASEO_HOME/session-manager-exports`)
+- One row shows "Export" (a transcript copy under `<dataDir>/exports`, the
+  legacy `$PASEO_HOME/session-manager-exports` on hosts without `server.dataDir`)
   next to "Delete..."; the confirmation block offers an "Export first" toggle
   with progress and per-file failures.
 - Rows linked to a Paseo agent offer "Open agent in Paseo" when the host exposes
@@ -520,11 +542,14 @@ recorded in §23.4.
 
 - Deletion happens on the **daemon host**; a remote daemon deletes its own
   sessions, which is the intended scope.
-- OpenCode and Kilo expose no "is this session running" signal, so an open
-  session can be deleted unless it is linked to a non-archived Paseo agent.
-  Their transcripts also cannot be attributed per session without reading the
-  private SQLite schema, which the plugin refuses to do; the panel shows the
-  whole `*.db` store size instead.
+- OpenCode (0.14.0) and Kilo do expose a "running" signal — OpenCode via the
+  read-only `session_v2.time_busy`/`time_idle` columns (§33.1; legacy `session`
+  rows report `running: false`), Kilo via the CLI's `status.type !== "idle"` —
+  so an open session is refused without the force step, exactly like one
+  linked to a non-archived Paseo agent. Their
+  transcripts still cannot be attributed per session without reading the
+  private SQLite schema for sizes, which the plugin does not do; the panel
+  shows the whole `*.db` store size instead.
 - Sizes are only computed where cheap: Cline session directories, Qwen
   transcripts with their sidecars, Kimi session directories, and acpx record +
   stream files. CLI-listed agents (OpenCode, Kilo) report `null`, shown as
@@ -545,8 +570,9 @@ recorded in §23.4.
   any delete invalidates the affected provider, and "Rescan" bypasses it.
 - The plugin never archives or deletes Paseo agent records; use the Paseo UI for
   that. It only protects them from accidental transcript deletion.
-- Exports land under `$PASEO_HOME/session-manager-exports`; they are plain
-  copies the plugin never cleans up by itself.
+- Exports land under `<dataDir>/exports` (`$PASEO_HOME/plugin-data/session-manager/exports`
+  where the host provides `server.dataDir`; the legacy `$PASEO_HOME/session-manager-exports`
+  folder otherwise); they are plain copies the plugin never cleans up by itself.
 
 ## Planned improvements with Paseo 0.11.0
 
@@ -1680,9 +1706,10 @@ Minor release (0.12.0 → 0.13.0, second digit +1: new functionality).
 | Cline, Qwen, Kimi, Pi, acpx | Paths, sidecar handling, locks and index writes reviewed; no defect found. Cline's `cline history delete` has no `--all`/project scoping issue; the disk fallback stays `deletable: false`. | None. |
 | Guards | Disabled agents need the same protection as unknown ids. | Covered in 32.3. |
 
-OpenCode rows still report `running: false`: the vendor CLI prints no live-status field, and the
-v2 table has `time_busy`/`time_idle`, which the plugin does not read (private schema for behavior,
-not for listing). The open Paseo agent link remains the only live guard.
+OpenCode rows still report `running: false` at 0.13.0: the vendor CLI prints no live-status field, and the
+v2 table has `time_busy`/`time_idle`, which the plugin does not read yet (private schema for behavior,
+not for listing). The open Paseo agent link remains the only live guard. (Superseded in 0.14.0, §33.1:
+the running flag is now read from those columns.)
 
 ### 32.2 New files and changes
 
