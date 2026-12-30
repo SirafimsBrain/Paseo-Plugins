@@ -14,6 +14,13 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 
 ## What it does (0.24.22)
 
+- **Obsidian 1.16.2 pass and refreshed skills (0.33.1).** Checked against the current Obsidian release
+  (1.16.2, 2026-12-22): compatible, no code change. The 1.16 changes live in Obsidian's own Plugin API,
+  which this bridge does not use, and the Local REST API route set did not change; tag renames arrive
+  through the watcher and closing `---` with trailing spaces was already parsed. The two core skills now
+  match the upstream `obsidian-skills` 1.2.4 text: block ids, PDF/audio embeds, foldable callouts with
+  aliases, colored highlights, YAML quoting of wikilinks, footnotes; canvas groups with a background,
+  sizing, spacing and CJK widths. Details: [__compatibility.md](./__compatibility.md).
 - **One key away, and the quiet edges explained (0.32.0).** The knowledge base opens with `Mod+Shift+O` and reindexes with
   `Mod+Shift+R`; both are Paseo actions, so the keys can change in Settings → Shortcuts and both rows appear in the Command
   Center. The workspace panel takes a query from the caller, reuses one tab per workspace and titles that tab after the
@@ -256,6 +263,7 @@ the normal lexical + graph + semantic path and is reported in the panel and `obs
 
 - Paseo `>= 0.23.0` (the session-open hook reads `request.capabilities`, the screens scale with `theme.fontSize`, and the server uses `server.dataDir`, explicit RPC `permissions` and `server.paseo`); verified against the 0.23.0 release (typecheck, bundle and tests on SDK
 0.23.0) — see [__compatibility.md](./__compatibility.md). **0.33.0 adopts the Paseo 0.23.0 APIs** and moves vault indexes, models, locks, settings mirror and enrichment state to `$PASEO_HOME/plugin-data/obsidian-bridge` with one-time migration and legacy fallback.
+  **0.33.1** is the Obsidian 1.16.2 compatibility pass and skill refresh (compatible; no code change).
 - Node.js `>= 22.13` (the index uses the built-in `node:sqlite` with FTS5, which needs no flag from 22.13; verified on
   Node 24). The same floor applies to the standalone server.
 - Semantic search downloads a model once (~118 MB for the default q8 e5-small) into
@@ -429,7 +437,7 @@ that only scans skills at startup needs a restart to pick them up.
 
 The official Obsidian skills are a separate upstream project, kept as the reference for the formats this plugin does not
 cover — [github.com/obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`,
-`obsidian-bases`, `json-canvas`, `obsidian-cli`, `knap`).
+`obsidian-bases`, `json-canvas`, `obsidian-cli`, `obsidian-headless`, `defuddle`, `knap`).
 
 ## Roadmap
 

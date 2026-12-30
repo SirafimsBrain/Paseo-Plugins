@@ -72,10 +72,25 @@ node), and `canvas_from_markdown` / `canvas_to_markdown` (outline ⇄ board).
   at real notes instead of copying their text onto the board. Retarget it with `canvas_update_node`
   (`file`/`subpath`); recreating the card would lose its edges.
 - `link` — a card that opens a URL (`url`). Retarget it with `canvas_update_node` (`url`) for the same reason.
-- `group` — a labelled frame (`label`), optionally with a background image.
+- `group` — a labelled frame (`label`), optionally with a background image (`background`) and its
+  rendering (`background_style`: `cover`, `ratio` or `repeat`). A group is a rectangle, not a
+  container: it frames cards, it does not own them.
 
 Sizes default to Obsidian's own (text 250×60, file/link 400×400, group 600×400). Colours are the preset
 numbers `"1"` red … `"6"` purple, or a `#rrggbb` value; use at most one or two per board.
+
+## Size and spacing
+
+- Coordinates may be negative; `x` grows right, `y` grows down, and `(x, y)` is the top-left corner.
+- Keep 50–100 px between cards and 20–50 px padding inside a group, so the board stays readable.
+- Choose card sizes by content: a short text card 200–300×80–150, a medium one 300–450×150–300, a
+  long one 400–600×300–500; a file or link card 300–500×200–400.
+- Text in Chinese, Japanese or Korean is wider: make those cards about 1.5× wider to avoid cramped
+  lines.
+- Node array order is z-order: the first node is at the bottom, the last on top. A group placed
+  before its cards sits under them.
+- Text and file values are JSON strings: the tools serialize them, so never hand-edit the JSON.
+  A line break inside a card is a real newline in `text`, not the two characters `\n`.
 
 ## Layouts
 

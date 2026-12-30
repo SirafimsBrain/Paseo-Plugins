@@ -540,7 +540,31 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1, 0.32.2, 0.32.3)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1, 0.32.2, 0.32.3, 0.33.1)
+
+### 0.33.1 — Obsidian 1.16.2 pass, refreshed skills
+
+- **Compatibility check against Obsidian 1.16.2 (2026-12-22, the current `obsidian-releases`
+  release).** No source code changed. The bridge lives outside Obsidian: it reads the vault from disk
+  and, when enrichment is on, talks to the Local REST API plugin over HTTP. The 1.16 changes that
+  concern Obsidian plugins — `file-menu`/`property-menu` events, `Plugin.registerPropertyType`,
+  `FileManager.createNewNote`, Files/Search/Tags as `ItemView`s, CSS variables, `EditorView.visibleRanges`,
+  `instanceof`/`Node.instanceOf` deprecations, syntax-tree closing token names, Mermaid drawn by Pele
+  and lazy `PIXI` — do not reach this plugin. `prepareFuzzySearch`/`prepareSimpleSearch` now ignore
+  accents, which only improves the Local REST API fuzzy signal. `getFrontMatterInfo()` accepting
+  spaces/tabs after the closing `---` was already matched by `splitFrontmatter` (`/\n---[ \t]*/`).
+  Tag Rename/Move to… rewrites notes on disk and the watcher reindexes them. `#invert` embeds and the
+  date/time property formats change nothing in the parser. The default template for new notes is not
+  applied by the write tools: they write their own frontmatter and `.obsidian/` is outside the boundary.
+- **Skills refreshed from upstream `obsidian-skills` 1.2.4 (2026-12-14).** `obsidian-bridge/SKILL.md`
+  now carries block ids, PDF/audio/width×height embeds, foldable callouts with the alias list, colored
+  highlights `==🔴…==` (1.14.1+), the link-resolves-by-name-not-alias rule, YAML quoting of wikilinks,
+  the blank line above a table, footnotes, and the statement that the bridge never reads `.obsidian/` so
+  the vault link format comes from the user. `obsidian-canvas/SKILL.md` adds group `background` and
+  `background_style`, spacing/sizing ranges, CJK 1.5× widths, z-order and JSON-string rules. Upstream
+  stays unvendored; the References sections list the current seven upstream skills.
+- Evidence: `npm run typecheck` exit 0; `npm test` — 61 files / 520 tests pass; `bash -n
+  obsidian-bridge-install.sh` exit 0. Not verified live: no Obsidian 1.16.2 window was opened.
 
 ### 0.32.3 — code text marker, a coalesced stream, and the npm 10 lock
 
@@ -1269,9 +1293,10 @@ The pass's open recommendations (not implemented):
   exist, rewriting only when the content differs, and removing `obsidian-bridge/` when `installAgentSkill` is off. The MCP
   `initialize` instructions also point at the skill by name.
 - **The official skills stay upstream.** `obsidianmd/obsidian-skills` is the reference for Obsidian Flavored Markdown,
-  Bases, JSON Canvas and the Obsidian CLI; it is linked from the README, `__compatibility.md` and from the skill's own
-  References section, but it is not vendored: the plugin's skill is the controllable one, versioned and reviewed in this
-  repository, and it only restates the Markdown vocabulary an agent needs for the notes the bridge writes.
+  Bases, JSON Canvas, the Obsidian CLI, Headless Sync, Defuddle and Knap (seven skills in 1.2.4, 2026-12-14); it is
+  linked from the README, `__compatibility.md` and from the skill's own References section, but it is not vendored: the
+  plugin's skill is the controllable one, versioned and reviewed in this repository, and it only restates the Markdown
+  vocabulary an agent needs for the notes the bridge writes (refreshed in 0.33.1).
 - Tests: `tests/agent-skill.test.ts` (7 cases: frontmatter of the shipped skill, source resolution, install only into
   existing roots, idempotent reinstall, stale replacement, removal that spares other skills, no-root case).
 

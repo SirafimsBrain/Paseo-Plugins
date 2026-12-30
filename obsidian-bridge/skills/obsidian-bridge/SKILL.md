@@ -115,31 +115,53 @@ Obsidian fuzzy signal, authoritative backlinks, live events and "Open in Obsidia
 
 ## Obsidian Flavored Markdown
 
-Standard Markdown is assumed; these are the Obsidian-specific parts that matter when writing:
+Standard Markdown (headings, bold, lists, quotes, tables, code blocks) is assumed; these are the
+Obsidian-specific parts that matter when writing:
 
 ```markdown
 ---
 title: Note title
 tags: [project, active]
 aliases: [Short name]
+cssclasses: [custom-class]
 ---
 
 [[Note]]                  wikilink — notes inside the vault
 [[Note|Display text]]     with display text
 [[Note#Heading]]          to a heading
+[[Note#^block-id]]        to a block
 [[#Heading]]              within this note
 ![[Note]]                 embed a whole note
-![[image.png|300]]        embed with width
-> [!tip] Optional title
+![[Note#Heading]]         embed a section
+![[image.png|300]]        embed with width;  |640x480 for width and height
+![[document.pdf#page=3]]  embed a PDF page
+> [!warning] Custom title
 > Callout body.
-==highlight==  %%hidden comment%%  #tag  #nested/tag
+> [!faq]- Collapsed by default
+==highlight==  ==🔴colored highlight==  %%hidden comment%%  #tag  #nested/tag
 $e^{i\pi}+1=0$            inline math;  $$ … $$ for a block
+Text with a footnote[^1].
+
+[^1]: Footnote content.
 ```
 
 - Use `[[wikilinks]]` for notes inside the vault (renames are tracked by Obsidian) and `[text](url)`
-  for external addresses only.
-- In tables escape the alias pipe: `[[Note\|Alias]]`.
-- `#1984` is not a tag (needs one non-digit); a space ends a tag.
+  for external addresses only. The bridge never reads `.obsidian/`, so use wikilinks unless the user
+  says the vault is set to Markdown links; then write `[Note Name](Note%20Name.md)`.
+- A link resolves by file name, not by the `aliases` property: `[[Alias]]` stays unresolved. Write
+  `[[Note|Alias]]` to show an alias.
+- In tables escape the alias pipe: `[[Note\|Alias]]`. Leave a blank line above a table that follows
+  a paragraph, or it renders as plain text.
+- A block id is `^block-id` at the end of a paragraph, or on its own line after a list or a quote.
+- Callout types: `note`, `abstract` (`summary`, `tldr`), `info`, `todo`, `tip` (`hint`, `important`),
+  `success` (`check`, `done`), `question` (`help`, `faq`), `warning` (`caution`, `attention`),
+  `failure` (`fail`, `missing`), `danger` (`error`), `bug`, `example`, `quote` (`cite`). Append `+`
+  or `-` to the type to make the callout expanded or collapsed by default.
+- Colored highlights start with 🔴, 🟠, 🟡, 🟢, 🔵 or 🟣 right after `==` (Obsidian 1.14.1 and later).
+- `#1984` is not a tag (needs one non-digit); a space ends a tag. Tags contain letters, numbers,
+  `_`, `-` and `/`; in frontmatter they go under `tags` as a YAML list.
+- In YAML frontmatter quote a wikilink: `related: "[[Other Note]]"`; an unquoted `[[Other Note]]`
+  is read as a nested list, not a link.
 - Keep the plugin's own shape when appending to a generated document: its `# Title` and
   `## <date> — <section>` headings are part of the contract.
 
@@ -197,8 +219,12 @@ standalone installation.
 
 ## References
 
-- The official Obsidian agent skills (Obsidian Flavored Markdown, Bases, JSON Canvas, CLI):
-  <https://github.com/obsidianmd/obsidian-skills> — install it when the user works on Bases, Canvas files
-  or wants Obsidian's CLI; this skill covers the bridge workflow and only the Markdown vocabulary needed
-  for notes.
+- The official Obsidian agent skills — `obsidian-markdown`, `obsidian-bases`, `json-canvas`,
+  `obsidian-cli`, `obsidian-headless`, `defuddle`, `knap`: <https://github.com/obsidianmd/obsidian-skills>.
+  Install them when the user works on Bases, Canvas files, `.base` files, Obsidian's CLI or Sync; this
+  skill is the bridge workflow and only the Markdown vocabulary an agent needs for the notes the
+  bridge reads and writes. It restates those rules and does not copy the upstream skills.
 - Obsidian Flavored Markdown: <https://help.obsidian.md/obsidian-flavored-markdown>
+- Properties: <https://help.obsidian.md/properties>
+- Callouts: <https://help.obsidian.md/callouts>
+- Embeds: <https://help.obsidian.md/embeds>

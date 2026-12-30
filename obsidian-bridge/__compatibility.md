@@ -2,6 +2,40 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.33.1 — Obsidian 1.16.2 pass and refreshed agent skills (2026-12-30)
+
+Patch release (0.33.0 → 0.33.1). No code, MCP tool, settings key, RPC or Paseo floor change: the
+Obsidian compatibility review and the upstream skill text only.
+
+Obsidian release checked: [1.16.2](https://github.com/obsidianmd/obsidian-releases/releases/tag/v1.16.2)
+(2026-12-22), which carries the 1.16 changes first shown in 1.16.0 (2026-12-02).
+
+| 1.16 surface | State in this plugin |
+| --- | --- |
+| Obsidian Plugin API (`file-menu`/`property-menu` events, `Plugin.registerPropertyType`, `FileManager.createNewNote`, Files/Search/Tags as `ItemView`s, CSS classes and variables, `EditorView.visibleRanges`, `instanceof`/`Node.instanceOf` deprecations) | **not used** — the bridge runs outside Obsidian (vault on disk plus the optional Local REST API), so these changes do not reach it |
+| Syntax-tree closing token names (`formatting-*-end`) | **not used** — the bridge parses notes itself; no CodeMirror tree is read |
+| Mermaid drawn by Pele, `loadMermaid`/`window.pele`, lazy `PIXI` (`loadPixi`) | **not used** — a Mermaid block is indexed as text; nothing here renders it |
+| `prepareFuzzySearch` / `prepareSimpleSearch` ignore accents | **benefit** — the Local REST API `/search/simple/` fuzzy signal follows the app and matches `cafe` to `café`; the plugin's own FTS index is unchanged |
+| `getFrontMatterInfo()` accepts spaces or tabs after the closing `---` | **already matched** — `splitFrontmatter` in `server/parse.ts` matches `\n---[ \t]*`, so such a note is still read as frontmatter |
+| Tags: Rename and Move to… (rewrites every note that carries the tag) | **handled** — the rewrite lands on disk and the watcher or reconcile timer reindexes the changed notes; no cache holds a tag apart from the file |
+| Default template for new notes | **not adopted** — `obsidian_write_document`, `obsidian_write_scratch` and `obsidian_append_inbox` write their own `title`/`kind`/`created`/`source` frontmatter, and `.obsidian/` is outside the boundary by design |
+| `#invert` image embeds, the embedded-heading preview fix, the date and time property picker and formats | **no change** — the embed parser records the attachment target and ignores its anchor; frontmatter is read as YAML with no date-format assumption |
+| Canvas: card links written relative to the canvas | **not affected** — a `file` node stores its path verbatim and unknown fields are preserved on write |
+| Local REST API with MCP 5.5.2 | **same routes** — `GET /`, `POST /search/simple/`, note JSON, `/open/` and the four `POST /events/vault/<event>/` + SSE streams; the 1.16 API changes do not touch them |
+
+- **Agent skill refresh.** Both core skills are brought up to date from the upstream
+  [obsidian-skills](https://github.com/obsidianmd/obsidian-skills) tree (plugin 1.2.4, 2026-12-14).
+  `obsidian-bridge` gains block ids (`#^block-id`), PDF, audio and width×height embeds, foldable callouts
+  with the full type and alias list, colored highlights (`==🔴…==`, Obsidian 1.14.1 and later), the rule
+  that a link resolves by file name and not by `aliases`, YAML quoting of wikilinks, the blank line above
+  a table, footnotes, and a note that the bridge never reads `.obsidian/` so the vault link format comes
+  from the user. `obsidian-canvas` gains the group `background`/`background_style` fields, sizing and
+  spacing guidance, CJK 1.5× widths, z-order and JSON-string rules. The References section lists the
+  current upstream skills (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli`,
+  `obsidian-headless`, `defuddle`, `knap`).
+- Verified: `npm run typecheck` exit 0; `npm test` — **61 files / 520 tests** pass; `bash -n
+  obsidian-bridge-install.sh` exit 0. Not verified live: no Obsidian 1.16.2 window was opened.
+
 ## Plugin 0.33.0 — Paseo 0.23.0 API adoption (2026-12-28)
 
 Minor release (0.32.6 → 0.33.0):
