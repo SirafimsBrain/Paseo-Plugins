@@ -15,7 +15,7 @@ import type { BunnySearchSettings } from "../shared/settings";
 
 /** Built-in interface URLs for providers without a user-configured base URL. */
 const PROVIDER_INTERFACES: Record<
-  "duckduckgo" | "brave" | "tavily" | "exa" | "kagi" | "perplexity",
+  "duckduckgo" | "brave" | "tavily" | "exa" | "kagi" | "perplexity" | "keenable",
   string
 > = {
   duckduckgo: "https://duckduckgo.com",
@@ -24,6 +24,7 @@ const PROVIDER_INTERFACES: Record<
   exa: "https://exa.ai",
   kagi: "https://kagi.com",
   perplexity: "https://www.perplexity.ai",
+  keenable: "https://docs.keenable.ai/mcp-server",
 };
 
 /** Input: the settings fields the derivation needs. */
@@ -65,6 +66,8 @@ export function searchInterfaceUrl(values: InterfaceUrlInput): string | null {
       return PROVIDER_INTERFACES.kagi;
     case "perplexity":
       return PROVIDER_INTERFACES.perplexity;
+    case "keenable":
+      return PROVIDER_INTERFACES.keenable;
   }
 }
 

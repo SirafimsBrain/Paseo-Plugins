@@ -19,6 +19,7 @@ export const searchServiceSchema = z.enum([
   "exa",
   "kagi",
   "perplexity",
+  "keenable",
 ]);
 
 export type SearchService = z.infer<typeof searchServiceSchema>;
@@ -35,6 +36,7 @@ export const SEARCH_SERVICE_LABELS: Record<SearchService, string> = {
   exa: "Exa (API key, neural search)",
   kagi: "Kagi Search (API key)",
   perplexity: "Perplexity (API key, answer + citations)",
+  keenable: "Keenable (remote MCP search, keyless or API key)",
 };
 
 /** Services that need an API key before they can answer anything. */
@@ -102,6 +104,7 @@ export interface RuntimeSettings {
   ddgsPythonPath: string;
   searxngBaseUrl: string;
   customBaseUrl: string;
+  keenableBaseUrl: string;
   apiKey: string;
   timeoutMs: number;
   maxResults: number;

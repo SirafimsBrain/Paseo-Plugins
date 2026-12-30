@@ -37,6 +37,7 @@ describe("settings mirror round-trip", () => {
         searchService: "searxng",
         searxngBaseUrl: "http://omnirouter/search",
         customBaseUrl: "",
+        keenableBaseUrl: "",
         apiKey: "secret",
         timeoutMs: 15000,
         maxResults: 20,

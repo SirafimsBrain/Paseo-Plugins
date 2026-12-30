@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  KEENABLE_MCP_PUBLIC_URL,
+  KEENABLE_MCP_URL,
   USER_AGENT,
   SearchServiceError,
   applyProxyUrl,
   checkSearchService,
   formatSearchResponse,
   getProvider,
+  keenableEndpoint,
   providerBaseUrl,
   searchWeb,
 } from "../server/providers";
@@ -52,6 +55,7 @@ function settings(overrides: Partial<RuntimeSettings> = {}): RuntimeSettings {
     ddgsPythonPath: "",
     searxngBaseUrl: "http://searxng.test/search",
     customBaseUrl: "",
+    keenableBaseUrl: "",
     apiKey: "",
     timeoutMs: 5000,
     maxResults: 10,
@@ -592,6 +596,7 @@ describe("registry and helpers", () => {
       "exa",
       "kagi",
       "perplexity",
+      "keenable",
     ] as const) {
       expect(getProvider(settings({ searchService: id })).id).toBe(id);
     }
@@ -770,6 +775,159 @@ describe("keyed providers", () => {
         settings({ searchService: "tavily", apiKey: "bad" }),
       ),
     ).rejects.toThrow(/rejected the API key/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Keenable (remote MCP search server, 0.14.0)
+// ---------------------------------------------------------------------------
+
+describe("keenable provider", () => {
+  function rpcResponse(body: unknown, status = 200, sessionId?: string) {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get: (name: string) =>
+          sessionId && name.toLowerCase() === "mcp-session-id" ? sessionId : null,
+      },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    };
+  }
+
+  /** Scripted Keenable MCP endpoint: initialize, notification, tools/call. */
+  function stubKeenable(toolResult: unknown, sessionId?: string) {
+    return stubFetch((_url, init) => {
+      const payload = JSON.parse(String(init?.body)) as { method?: string; id?: number };
+      if (payload.method === "initialize") {
+        return rpcResponse(
+          { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-03-26", capabilities: {}, serverInfo: { name: "keenable-mcp-server" } } },
+          200,
+          sessionId,
+        );
+      }
+      if (payload.method === "notifications/initialized") return rpcResponse({}, 202);
+      return rpcResponse({ jsonrpc: "2.0", id: payload.id ?? 2, result: toolResult });
+    });
+  }
+
+  const toolJson = {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({
+          query: "q",
+          results: [
+            { title: "Keenable result", url: "https://e.com/page", snippet: "Snippet here" },
+            { title: "", url: "https://e.com/2", snippet: "Second" },
+          ],
+        }),
+      },
+    ],
+  };
+
+  it("defaults to the keyless /mcp-public endpoint and the keyed /mcp one", () => {
+    vi.stubEnv("KEENABLE_API_KEY", "");
+    try {
+      expect(keenableEndpoint(settings({ searchService: "keenable" }))).toBe(KEENABLE_MCP_PUBLIC_URL);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(keenableEndpoint(settings({ searchService: "keenable", apiKey: "keen_x" }))).toBe(KEENABLE_MCP_URL);
+    expect(
+      keenableEndpoint(settings({ searchService: "keenable", keenableBaseUrl: "https://example.test/mcp" })),
+    ).toBe("https://example.test/mcp");
+    expect(providerBaseUrl(settings({ searchService: "keenable", apiKey: "keen_x" }))).toBe(KEENABLE_MCP_URL);
+  });
+
+  it("handshakes, then calls search_web_pages with JSON output and maps results", async () => {
+    vi.stubEnv("KEENABLE_API_KEY", "");
+    const calls = stubKeenable(toolJson);
+    let response;
+    try {
+      response = await searchWeb(
+        { query: "q", maxResults: 5 },
+        settings({ searchService: "keenable" }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const methods = calls.map((call) => (JSON.parse(String(call.init?.body)) as { method: string }).method);
+    expect(methods).toEqual(["initialize", "notifications/initialized", "tools/call"]);
+    expect(calls[0]?.url).toBe(KEENABLE_MCP_PUBLIC_URL);
+    expect((calls[0]?.init?.headers as Record<string, string>)["X-API-Key"]).toBeUndefined();
+    const callPayload = JSON.parse(String(calls[2]?.init?.body)) as {
+      params: { name: string; arguments: Record<string, unknown> };
+    };
+    expect(callPayload.params.name).toBe("search_web_pages");
+    expect(callPayload.params.arguments).toMatchObject({
+      query: "q",
+      max_results: 5,
+      output_format: "json",
+    });
+    expect(String(callPayload.params.arguments["objective"])).toContain("q");
+    expect(response.results).toEqual([
+      { title: "Keenable result", url: "https://e.com/page", content: "Snippet here", engines: ["Keenable"] },
+      { title: "(no title)", url: "https://e.com/2", content: "Second", engines: ["Keenable"] },
+    ]);
+  });
+
+  it("sends X-API-Key when set and forwards the MCP session id", async () => {
+    const calls = stubKeenable(toolJson, "sess-1");
+    await searchWeb(
+      { query: "q", maxResults: 2 },
+      settings({ searchService: "keenable", apiKey: "keen_key" }),
+    );
+    expect(calls[0]?.url).toBe(KEENABLE_MCP_URL);
+    expect((calls[0]?.init?.headers as Record<string, string>)["X-API-Key"]).toBe("keen_key");
+    expect((calls[2]?.init?.headers as Record<string, string>)["Mcp-Session-Id"]).toBe("sess-1");
+  });
+
+  it("surfaces a tool error and a rejected key", async () => {
+    stubKeenable({ isError: true, content: [{ type: "text", text: "Error: rate limited" }] });
+    await expect(
+      searchWeb({ query: "q", maxResults: 1 }, settings({ searchService: "keenable" })),
+    ).rejects.toThrow(/rate limited/);
+
+    stubFetch(() => rpcResponse({}, 401));
+    await expect(
+      searchWeb(
+        { query: "q", maxResults: 1 },
+        settings({ searchService: "keenable", apiKey: "bad" }),
+      ),
+    ).rejects.toThrow(/rejected the API key/);
+  });
+
+  it("accepts an SSE-framed tools/call answer", async () => {
+    const sse = `data: ${JSON.stringify({ jsonrpc: "2.0", id: 2, result: toolJson })}\n\n`;
+    stubFetch((_url, init) => {
+      const payload = JSON.parse(String(init?.body)) as { method?: string };
+      if (payload.method === "tools/call") {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          json: async () => {
+            throw new Error("not JSON");
+          },
+          text: async () => sse,
+        };
+      }
+      return stubHandlerInit(payload);
+    });
+    function stubHandlerInit(payload: { method?: string }) {
+      return rpcResponse({
+        jsonrpc: "2.0",
+        id: 1,
+        result: payload.method === "initialize" ? { protocolVersion: "2025-03-26" } : {},
+      }, payload.method === "notifications/initialized" ? 202 : 200);
+    }
+    const response = await searchWeb(
+      { query: "q", maxResults: 3 },
+      settings({ searchService: "keenable" }),
+    );
+    expect(response.results).toHaveLength(2);
   });
 });
 

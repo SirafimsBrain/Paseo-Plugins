@@ -32,6 +32,9 @@ export const bunnySearchSettings = defineSettings({
      * single-engine alternatives; "custom-json" points at any JSON
      * search endpoint the user configures. "tavily", "exa", "kagi" and
      * "perplexity" are API-key services behind the same adapter (0.7.5).
+     * "keenable" (0.14.0) is a client of Keenable's remote MCP server
+     * (`search_web_pages` tool over streamable HTTP): keyless against
+     * `/mcp-public`, or with the optional API key against `/mcp`.
      */
     searchService: z
       .enum([
@@ -45,6 +48,7 @@ export const bunnySearchSettings = defineSettings({
         "exa",
         "kagi",
         "perplexity",
+        "keenable",
       ])
       .default("duckduckjs"),
     /**
@@ -81,6 +85,13 @@ export const bunnySearchSettings = defineSettings({
     /** Base URL template for the "custom-json" provider (`{query}` placeholder). */
     customBaseUrl: z.string().trim().max(512).default(""),
     /**
+     * MCP endpoint of the Keenable server for the "keenable" provider.
+     * Empty uses the documented default: `https://api.keenable.ai/mcp`
+     * when an API key is set, the keyless `https://api.keenable.ai/mcp-public`
+     * otherwise (the public endpoint publishes no OAuth discovery).
+     */
+    keenableBaseUrl: z.string().trim().max(512).default(""),
+    /**
      * Web interface URL of the search service, opened by the
      * "Open search interface" action in the UI. Deliberately
      * separate from the API URLs above: an instance like
@@ -94,7 +105,9 @@ export const bunnySearchSettings = defineSettings({
      * API key of the selected service. One field, because only one service is
      * active at a time: brave sends it as `X-Subscription-Token`, tavily and
      * perplexity as a Bearer token, exa as `x-api-key`, kagi as `Bot <key>`,
-     * custom-json as a Bearer token when set.
+     * custom-json as a Bearer token when set. For keenable the key is
+     * optional: sent as `X-API-Key` to raise rate limits, and without it
+     * the keyless `/mcp-public` endpoint is used.
      */
     apiKey: z.string().trim().max(512).default(""),
     /** Per-request timeout in milliseconds (1000–60000). */

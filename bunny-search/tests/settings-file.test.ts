@@ -57,6 +57,7 @@ describe("parseSettingsFile", () => {
       ddgsPythonPath: "",
       searxngBaseUrl: "http://127.0.0.1:8888/search",
       customBaseUrl: "",
+      keenableBaseUrl: "",
       apiKey: "",
       timeoutMs: 20000,
       maxResults: 10,
@@ -67,7 +68,7 @@ describe("parseSettingsFile", () => {
   });
 
   it("accepts the keyed services and the cache TTL (0.7.5)", () => {
-    for (const searchService of ["tavily", "exa", "kagi", "perplexity"] as const) {
+    for (const searchService of ["tavily", "exa", "kagi", "perplexity", "keenable"] as const) {
       const filePath = tempSettingsFile(JSON.stringify({ searchService }));
       expect(parseSettingsFile(filePath).searchService).toBe(searchService);
     }

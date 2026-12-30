@@ -17,6 +17,7 @@ const settings: RuntimeSettings = {
   ddgsPythonPath: "",
   searxngBaseUrl: "",
   customBaseUrl: "",
+  keenableBaseUrl: "",
   apiKey: "",
   timeoutMs: 30000,
   maxResults: 5,

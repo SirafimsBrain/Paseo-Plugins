@@ -50,6 +50,7 @@ export function searchCacheKey(request: SearchRequest, settings: RuntimeSettings
     settings.duckduckjsEngine,
     settings.searxngBaseUrl,
     settings.customBaseUrl,
+    settings.keenableBaseUrl,
     request.query.trim().toLowerCase().replace(/\s+/g, " "),
     request.maxResults,
     (request.categories ?? settings.categories).trim().toLowerCase(),

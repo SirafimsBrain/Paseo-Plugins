@@ -10,6 +10,7 @@ function settings(overrides: Partial<RuntimeSettings> = {}): RuntimeSettings {
     ddgsPythonPath: "",
     searxngBaseUrl: "http://searxng.test/search",
     customBaseUrl: "",
+    keenableBaseUrl: "",
     apiKey: "",
     timeoutMs: 5000,
     maxResults: 10,

@@ -116,6 +116,7 @@ export default function contribute(server: PluginServerContext) {
       ddgsPythonPath: state.values.ddgsPythonPath,
       searxngBaseUrl: state.values.searxngBaseUrl,
       customBaseUrl: state.values.customBaseUrl,
+      keenableBaseUrl: state.values.keenableBaseUrl,
       apiKey: state.values.apiKey,
       timeoutMs: state.values.timeoutMs,
       maxResults: state.values.maxResults,

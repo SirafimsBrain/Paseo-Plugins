@@ -70244,6 +70244,7 @@ function searchCacheKey(request, settings) {
     settings.duckduckjsEngine,
     settings.searxngBaseUrl,
     settings.customBaseUrl,
+    settings.keenableBaseUrl,
     request.query.trim().toLowerCase().replace(/\s+/g, " "),
     request.maxResults,
     (request.categories ?? settings.categories).trim().toLowerCase(),
@@ -70300,6 +70301,8 @@ function providerBaseUrl(settings) {
       return KAGI_URL;
     case "perplexity":
       return PERPLEXITY_URL;
+    case "keenable":
+      return keenableEndpoint(settings);
   }
 }
 async function timedPost(url, settings, headers, body, serviceLabel2) {
@@ -70378,6 +70381,8 @@ function serviceLabel(settings) {
       return "Kagi Search";
     case "perplexity":
       return "Perplexity";
+    case "keenable":
+      return "Keenable";
   }
 }
 function withQuery(base, params) {
@@ -70991,6 +70996,191 @@ var checkTavily = checkKeyed("Tavily", searchTavily);
 var checkExa = checkKeyed("Exa", searchExa);
 var checkKagi = checkKeyed("Kagi Search", searchKagi);
 var checkPerplexity = checkKeyed("Perplexity", searchPerplexity);
+var KEENABLE_MCP_URL = "https://api.keenable.ai/mcp";
+var KEENABLE_MCP_PUBLIC_URL = "https://api.keenable.ai/mcp-public";
+function keenableApiKey(settings) {
+  const fromSettings = settings.apiKey.trim();
+  if (fromSettings.length > 0) return fromSettings;
+  return typeof process !== "undefined" ? process.env.KEENABLE_API_KEY?.trim() ?? "" : "";
+}
+function keenableEndpoint(settings) {
+  const override = settings.keenableBaseUrl.trim();
+  if (override.length > 0) return override;
+  return keenableApiKey(settings).length > 0 ? KEENABLE_MCP_URL : KEENABLE_MCP_PUBLIC_URL;
+}
+function parseKeenableRpcBody(body, id) {
+  const messages = [];
+  const tryParse = (chunk) => {
+    try {
+      const parsed = JSON.parse(chunk);
+      if (isRecord(parsed)) messages.push(parsed);
+    } catch {
+    }
+  };
+  tryParse(body.trim());
+  if (messages.length === 0) {
+    for (const line of body.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("data:")) tryParse(trimmed.slice("data:".length).trim());
+    }
+  }
+  const message = messages.find((entry) => entry["id"] === id) ?? messages[messages.length - 1];
+  if (!message) {
+    throw new SearchServiceError("Keenable MCP returned an unreadable response (no JSON-RPC message).");
+  }
+  return message;
+}
+async function keenableRpc(settings, endpoint, headers, payload, sessionId) {
+  const outcome = await timedPost(
+    endpoint,
+    settings,
+    {
+      Accept: "application/json, text/event-stream",
+      ...sessionId ? { "Mcp-Session-Id": sessionId } : {},
+      ...headers
+    },
+    payload,
+    "Keenable MCP"
+  );
+  if (!outcome.ok || outcome.value === null) {
+    throw new SearchServiceError(
+      outcome.error ?? "Keenable MCP request failed."
+    );
+  }
+  const response = outcome.value;
+  const hasKey = headers["X-API-Key"] !== void 0;
+  if (response.status === 401 || response.status === 403) {
+    if (hasKey) throw keyRejected("Keenable", response.status);
+    throw new SearchServiceError(
+      `Keenable MCP returned HTTP ${response.status} without credentials \u2014 set a Keenable API key in Bunny Search settings, or use the keyless endpoint.`
+    );
+  }
+  if (response.status === 429) {
+    const retryAfter = response.headers?.get?.("Retry-After");
+    throw new SearchServiceError(
+      `Keenable rate limit hit (HTTP 429)${retryAfter ? ` \u2014 retry after ${retryAfter}s` : ""}. A Keenable API key raises the limit.`
+    );
+  }
+  if (!response.ok) {
+    throw new SearchServiceError(`Keenable MCP returned HTTP ${response.status}.`);
+  }
+  let body;
+  try {
+    body = await response.text();
+  } catch (cause) {
+    throw new SearchServiceError(
+      `Keenable MCP response could not be read: ${cause instanceof Error ? cause.message : String(cause)}`
+    );
+  }
+  const id = typeof payload["id"] === "number" ? payload["id"] : 0;
+  const message = parseKeenableRpcBody(body, id);
+  const error2 = message["error"];
+  if (isRecord(error2)) {
+    const text5 = typeof error2["message"] === "string" ? error2["message"] : "unknown JSON-RPC error";
+    const code = error2["code"] !== void 0 ? ` (code ${String(error2["code"])})` : "";
+    throw new SearchServiceError(`Keenable MCP error: ${text5}${code}`);
+  }
+  const result = message["result"];
+  if (!isRecord(result)) {
+    throw new SearchServiceError("Keenable MCP returned no result object.");
+  }
+  let newSessionId = null;
+  try {
+    newSessionId = response.headers?.get?.("Mcp-Session-Id") ?? null;
+  } catch {
+    newSessionId = null;
+  }
+  return { result, sessionId: sessionId ?? newSessionId };
+}
+function mcpResultText(result) {
+  const content = Array.isArray(result["content"]) ? result["content"] : [];
+  return content.filter(isRecord).map((entry) => typeof entry["text"] === "string" ? entry["text"] : "").join("\n").trim();
+}
+async function searchKeenable(request, settings) {
+  const endpoint = keenableEndpoint(settings);
+  const key = keenableApiKey(settings);
+  const headers = key.length > 0 ? { "X-API-Key": key } : {};
+  const initialized = await keenableRpc(
+    settings,
+    endpoint,
+    headers,
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "bunny-search", version: "1.0" }
+      }
+    },
+    null
+  );
+  await timedPost(
+    endpoint,
+    settings,
+    {
+      Accept: "application/json, text/event-stream",
+      ...initialized.sessionId ? { "Mcp-Session-Id": initialized.sessionId } : {},
+      ...headers
+    },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    "Keenable MCP"
+  ).catch(() => null);
+  const query = request.query;
+  const objective = `Find the pages that best answer this search: ${query.slice(0, 800)}. Prefer authoritative, current pages that state the facts directly.`;
+  const call = await keenableRpc(
+    settings,
+    endpoint,
+    headers,
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "search_web_pages",
+        arguments: {
+          query,
+          objective: objective.slice(0, 1e3),
+          max_results: clampMaxResults(request.maxResults),
+          snippet_max_length: 300,
+          output_format: "json"
+        }
+      }
+    },
+    initialized.sessionId
+  );
+  if (call.result["isError"] === true) {
+    const text5 = mcpResultText(call.result);
+    throw new SearchServiceError(text5.length > 0 ? `Keenable: ${text5}` : "Keenable search failed.");
+  }
+  let parsed = isRecord(call.result["structuredContent"]) ? call.result["structuredContent"] : null;
+  if (!parsed || !Array.isArray(parsed["results"])) {
+    const text5 = mcpResultText(call.result);
+    try {
+      const json = JSON.parse(text5);
+      parsed = isRecord(json) ? json : null;
+    } catch {
+      parsed = null;
+    }
+    if (!parsed) {
+      throw new SearchServiceError(
+        "Keenable MCP returned tool output that is not JSON, although JSON output was requested."
+      );
+    }
+  }
+  const rawResults = Array.isArray(parsed["results"]) ? parsed["results"] : [];
+  return {
+    query: typeof parsed["query"] === "string" && parsed["query"].length > 0 ? parsed["query"] : query,
+    results: rawResults.filter(isRecord).slice(0, clampMaxResults(request.maxResults)).map((entry) => ({
+      title: text3(entry["title"]) || "(no title)",
+      url: text3(entry["url"]),
+      content: text3(entry["snippet"] ?? entry["content"]),
+      engines: ["Keenable"]
+    }))
+  };
+}
+var checkKeenable = checkKeyed("Keenable", searchKeenable);
 var PROVIDERS = {
   duckduckjs: { id: "duckduckjs", search: searchDuckduckjs, check: checkDuckduckjs },
   ddgs: { id: "ddgs", search: searchDdgs, check: checkDdgs },
@@ -71001,7 +71191,8 @@ var PROVIDERS = {
   tavily: { id: "tavily", search: searchTavily, check: checkTavily },
   exa: { id: "exa", search: searchExa, check: checkExa },
   kagi: { id: "kagi", search: searchKagi, check: checkKagi },
-  perplexity: { id: "perplexity", search: searchPerplexity, check: checkPerplexity }
+  perplexity: { id: "perplexity", search: searchPerplexity, check: checkPerplexity },
+  keenable: { id: "keenable", search: searchKeenable, check: checkKeenable }
 };
 function getProvider(settings) {
   return PROVIDERS[settings.searchService];
@@ -71134,6 +71325,7 @@ var DEFAULTS = {
   ddgsPythonPath: "",
   searxngBaseUrl: "http://127.0.0.1:8888/search",
   customBaseUrl: "",
+  keenableBaseUrl: "",
   apiKey: "",
   timeoutMs: 2e4,
   maxResults: 10,
@@ -71151,7 +71343,8 @@ var SERVICES = [
   "tavily",
   "exa",
   "kagi",
-  "perplexity"
+  "perplexity",
+  "keenable"
 ];
 var DUCKDUCKJS_ENGINES2 = ["auto", "duckduckgo", "brave", "google", "mojeek", "yahoo"];
 function parseService(value) {
@@ -71193,6 +71386,8 @@ function parseFile(filePath) {
     if (searxngBaseUrl) parsed.searxngBaseUrl = searxngBaseUrl.slice(0, 512);
     const customBaseUrl = optionalString(values.customBaseUrl);
     if (customBaseUrl) parsed.customBaseUrl = customBaseUrl.slice(0, 512);
+    const keenableBaseUrl = optionalString(values.keenableBaseUrl);
+    if (keenableBaseUrl) parsed.keenableBaseUrl = keenableBaseUrl.slice(0, 512);
     if (typeof values.apiKey === "string") parsed.apiKey = values.apiKey.slice(0, 512);
     const timeoutMs = optionalInt(values.timeoutMs, 1e3, 6e4);
     if (timeoutMs !== void 0) parsed.timeoutMs = timeoutMs;
@@ -71224,7 +71419,9 @@ function parseEnv() {
   if (pythonPath) parsed.ddgsPythonPath = pythonPath.slice(0, 512);
   const customUrl2 = optionalString(process.env.BUNNY_SEARCH_CUSTOM_URL);
   if (customUrl2) parsed.customBaseUrl = customUrl2;
-  const apiKey = optionalString(process.env.BUNNY_SEARCH_API_KEY);
+  const keenableUrl = optionalString(process.env.BUNNY_SEARCH_KEENABLE_URL);
+  if (keenableUrl) parsed.keenableBaseUrl = keenableUrl;
+  const apiKey = optionalString(process.env.BUNNY_SEARCH_API_KEY) ?? optionalString(process.env.KEENABLE_API_KEY);
   if (apiKey) parsed.apiKey = apiKey;
   const timeoutMs = process.env.BUNNY_SEARCH_TIMEOUT_MS ? optionalInt(Number(process.env.BUNNY_SEARCH_TIMEOUT_MS), 1e3, 6e4) : void 0;
   if (timeoutMs !== void 0) parsed.timeoutMs = timeoutMs;
@@ -71248,7 +71445,7 @@ function parseSettingsFile(filePath = settingsFilePath()) {
 
 // server/mcp-server.ts
 var PROTOCOL_VERSION = "2024-11-05";
-var SERVER_VERSION = "0.13.0";
+var SERVER_VERSION = "0.14.0";
 function writeMessage(message) {
   process.stdout.write(`${JSON.stringify(message)}
 `);

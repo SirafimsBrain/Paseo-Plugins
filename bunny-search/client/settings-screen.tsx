@@ -52,6 +52,8 @@ function apiKeyHint(service: SearchService): string {
       return "Kagi API token (sent as `Bot <token>`).";
     case "perplexity":
       return "Perplexity API key (sent as a Bearer token).";
+    case "keenable":
+      return "Optional Keenable API key (sent as X-API-Key; empty = keyless /mcp-public endpoint).";
     default:
       return "Optional. Sent as a Bearer token when set.";
   }
@@ -294,6 +296,15 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
               onChangeText={(text: string) => patch({ searxngBaseUrl: text })}
             />
           ) : null}
+          {values.searchService === "keenable" ? (
+            <SettingsInput
+              label="Keenable MCP URL"
+              hint="Remote Keenable MCP endpoint. Empty = https://api.keenable.ai/mcp with a key, or the keyless https://api.keenable.ai/mcp-public without one."
+              initialValue={values.keenableBaseUrl}
+              placeholder="(default)"
+              onChangeText={(text: string) => patch({ keenableBaseUrl: text })}
+            />
+          ) : null}
           {values.searchService === "custom-json" ? (
             <SettingsInput
               label="Endpoint URL"
@@ -304,7 +315,8 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
             />
           ) : null}
           {(API_KEY_SERVICES.includes(values.searchService) ||
-            values.searchService === "custom-json") && (
+            values.searchService === "custom-json" ||
+            values.searchService === "keenable") && (
             <SettingsInput
               label="API key"
               hint={apiKeyHint(values.searchService)}

@@ -2004,3 +2004,54 @@ only), so the creation hook still writes the MCP entry without asking. A provide
 not accept `mcpServers` is therefore discovered on the first open, not at creation. Fixing
 this needs a host change (capabilities on the create request) or a provider allowlist here;
 an allowlist would go stale, so it is recorded rather than implemented.
+
+## 32. Keenable provider — MCP client over streamable HTTP (0.14.0)
+
+Keenable (<https://docs.keenable.ai/mcp-server>) is itself a remote MCP server whose
+`search_web_pages` tool returns ranked web results. The `keenable` provider makes
+bunny-search its client, so an agent's single `web_search` call ends at Keenable's index
+without the agent needing any Keenable-specific configuration:
+
+- **Endpoint** (`keenableEndpoint` in `server/providers.ts`): the `keenableBaseUrl`
+  setting (`BUNNY_SEARCH_KEENABLE_URL` for the standalone MCP process) wins; otherwise an
+  API key selects `https://api.keenable.ai/mcp` and no key selects the keyless
+  `https://api.keenable.ai/mcp-public`. The public endpoint publishes no OAuth discovery
+  metadata, so a headless server process cannot stall on a browser sign-in. The key comes
+  from the shared `apiKey` setting, falling back to the `KEENABLE_API_KEY` environment
+  variable that Keenable's own SDKs read; it is sent as `X-API-Key` and never included in
+  the response-cache key. `keenable` is deliberately *not* in `API_KEY_SERVICES`: the key
+  is optional.
+- **Handshake**: `initialize` (protocol `2025-03-26`), the `Mcp-Session-Id` response header
+  is captured and forwarded on later requests when issued, then a best-effort
+  `notifications/initialized` (its result — commonly an empty 202 — is ignored), then
+  `tools/call` for `search_web_pages`. Each round trip uses the configured timeout.
+- **Arguments**: `query`, a synthesised `objective` (the query plus “prefer authoritative,
+  current pages”, capped at Keenable's 1,000 characters — no facts are invented), the
+  clamped result count, `snippet_max_length: 300` and `output_format: "json"`. The bunny
+  `language`/`categories` settings have no Keenable counterpart and are ignored.
+- **Parsing**: a plain-JSON body and an SSE-framed (`data:` lines) body are both accepted,
+  matching the message by JSON-RPC `id`. The tool result may carry `structuredContent` or
+  the JSON text block; `title`/`url`/`snippet` map onto the shared result shape with
+  `engines: ["Keenable"]`. A `result.isError` tool answer, a JSON-RPC `error`, HTTP
+  401/403 (reported as a rejected key when a key was sent), and HTTP 429 (with
+  `Retry-After` when present) all become `SearchServiceError` messages the agent can act on.
+- **Plumbing**: `searchService` gains `"keenable"` in `shared/settings.ts`,
+  `shared/contracts.ts` (label “Keenable (remote MCP search, keyless or API key)”) and
+  `server/settings-file.ts`; `RuntimeSettings.keenableBaseUrl` is carried by
+  `index.server.ts` and the settings mirror, is part of the response-cache key, and the
+  settings screen shows the endpoint field plus the API-key field (hint: optional,
+  `X-API-Key`) only for this service. `searchInterfaceUrl` opens the Keenable MCP docs page.
+
+### 32.1 Verification (2026-12-30, this machine)
+
+- `npm run typecheck` exit 0; `npm test` — **15 files passed + 1 skipped, 212 tests passed +
+  2 skipped** (5 new Keenable tests: endpoint choice keyless/keyed/override, handshake
+  sequence with JSON arguments and result mapping, `X-API-Key` + session-id forwarding,
+  tool-error and rejected-key mapping, SSE framing).
+- Live, keyless: the bundled stdio server with `BUNNY_SEARCH_PROVIDER=keenable` answered a
+  real `web_search` call (“Keenable MCP server search_web_pages tools”, 3 results) with
+  ranked keenable.ai results, `Engines: Keenable` (2026-12-30; re-verified on the rebased
+  0.14.0 bundle with an isolated `PASEO_HOME` — the host's real settings mirror carries the
+  shared `apiKey` field for whichever provider is selected there, which is by design). Not
+  verified live: the keyed `/mcp` endpoint (no key on this machine) and a reload into a
+  running daemon.

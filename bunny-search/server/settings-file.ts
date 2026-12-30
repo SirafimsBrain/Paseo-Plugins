@@ -25,6 +25,7 @@ const DEFAULTS: RuntimeSettings = {
   ddgsPythonPath: "",
   searxngBaseUrl: "http://127.0.0.1:8888/search",
   customBaseUrl: "",
+  keenableBaseUrl: "",
   apiKey: "",
   timeoutMs: 20000,
   maxResults: 10,
@@ -45,6 +46,7 @@ const SERVICES = [
   "exa",
   "kagi",
   "perplexity",
+  "keenable",
 ] as const;
 
 /** The DuckDuckJS engine ids accepted in the file and in the environment. */
@@ -101,6 +103,8 @@ function parseFile(filePath: string): Partial<RuntimeSettings> {
     if (searxngBaseUrl) parsed.searxngBaseUrl = searxngBaseUrl.slice(0, 512);
     const customBaseUrl = optionalString(values.customBaseUrl);
     if (customBaseUrl) parsed.customBaseUrl = customBaseUrl.slice(0, 512);
+    const keenableBaseUrl = optionalString(values.keenableBaseUrl);
+    if (keenableBaseUrl) parsed.keenableBaseUrl = keenableBaseUrl.slice(0, 512);
     if (typeof values.apiKey === "string") parsed.apiKey = values.apiKey.slice(0, 512);
     const timeoutMs = optionalInt(values.timeoutMs, 1000, 60000);
     if (timeoutMs !== undefined) parsed.timeoutMs = timeoutMs;
@@ -135,7 +139,13 @@ function parseEnv(): Partial<RuntimeSettings> {
   if (pythonPath) parsed.ddgsPythonPath = pythonPath.slice(0, 512);
   const customUrl = optionalString(process.env.BUNNY_SEARCH_CUSTOM_URL);
   if (customUrl) parsed.customBaseUrl = customUrl;
-  const apiKey = optionalString(process.env.BUNNY_SEARCH_API_KEY);
+  const keenableUrl = optionalString(process.env.BUNNY_SEARCH_KEENABLE_URL);
+  if (keenableUrl) parsed.keenableBaseUrl = keenableUrl;
+  // `KEENABLE_API_KEY` is the name Keenable's own SDKs/CLI read, so a
+  // standalone MCP server picks up the same key with no extra config.
+  const apiKey =
+    optionalString(process.env.BUNNY_SEARCH_API_KEY) ??
+    optionalString(process.env.KEENABLE_API_KEY);
   if (apiKey) parsed.apiKey = apiKey;
   const timeoutMs = process.env.BUNNY_SEARCH_TIMEOUT_MS
     ? optionalInt(Number(process.env.BUNNY_SEARCH_TIMEOUT_MS), 1000, 60000)

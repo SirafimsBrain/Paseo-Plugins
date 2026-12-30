@@ -64,6 +64,8 @@ export function providerBaseUrl(settings: RuntimeSettings): string | null {
       return KAGI_URL;
     case "perplexity":
       return PERPLEXITY_URL;
+    case "keenable":
+      return keenableEndpoint(settings);
   }
 }
 
@@ -199,6 +201,8 @@ function serviceLabel(settings: RuntimeSettings): string {
       return "Kagi Search";
     case "perplexity":
       return "Perplexity";
+    case "keenable":
+      return "Keenable";
   }
 }
 
@@ -1074,6 +1078,261 @@ const checkKagi = checkKeyed("Kagi Search", searchKagi);
 const checkPerplexity = checkKeyed("Perplexity", searchPerplexity);
 
 // ---------------------------------------------------------------------------
+// Keenable (remote MCP search server, 0.14.0)
+//
+// Keenable is itself an MCP server: bunny-search acts as its client over
+// streamable HTTP and calls the `search_web_pages` tool, asking for
+// `output_format: "json"` so the tool result parses back into ranked
+// title/url/snippet rows. The endpoint follows Keenable's documented
+// access methods (https://docs.keenable.ai/mcp-server):
+//   - with an API key  -> POST https://api.keenable.ai/mcp          (X-API-Key)
+//   - without a key    -> POST https://api.keenable.ai/mcp-public   (keyless,
+//     no OAuth discovery, so a headless server process never stalls on a
+//     browser sign-in prompt)
+// A configured `keenableBaseUrl` overrides both. The key may also come
+// from the `KEENABLE_API_KEY` environment variable (the name Keenable's
+// own SDKs read) when the settings field is empty.
+// ---------------------------------------------------------------------------
+
+export const KEENABLE_MCP_URL = "https://api.keenable.ai/mcp";
+export const KEENABLE_MCP_PUBLIC_URL = "https://api.keenable.ai/mcp-public";
+
+/** The Keenable API key in effect: settings field first, then the environment. */
+export function keenableApiKey(settings: RuntimeSettings): string {
+  const fromSettings = settings.apiKey.trim();
+  if (fromSettings.length > 0) return fromSettings;
+  return typeof process !== "undefined" ? (process.env.KEENABLE_API_KEY?.trim() ?? "") : "";
+}
+
+/** Keenable MCP endpoint for these settings (override wins over the defaults). */
+export function keenableEndpoint(settings: RuntimeSettings): string {
+  const override = settings.keenableBaseUrl.trim();
+  if (override.length > 0) return override;
+  return keenableApiKey(settings).length > 0 ? KEENABLE_MCP_URL : KEENABLE_MCP_PUBLIC_URL;
+}
+
+interface KeenableRpcOutcome {
+  result: Record<string, unknown>;
+  sessionId: string | null;
+}
+
+/**
+ * Parses one JSON-RPC message out of an MCP HTTP response body. Streamable
+ * HTTP servers answer either with plain JSON or with an SSE stream of
+ * `data:` lines; both shapes are accepted, and with SSE the message whose
+ * `id` matches the request wins.
+ */
+function parseKeenableRpcBody(body: string, id: number): Record<string, unknown> {
+  const messages: Array<Record<string, unknown>> = [];
+  const tryParse = (chunk: string): void => {
+    try {
+      const parsed: unknown = JSON.parse(chunk);
+      if (isRecord(parsed)) messages.push(parsed);
+    } catch {
+      // Not JSON — skipped; SSE framing lines land here too.
+    }
+  };
+  tryParse(body.trim());
+  if (messages.length === 0) {
+    for (const line of body.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("data:")) tryParse(trimmed.slice("data:".length).trim());
+    }
+  }
+  const message =
+    messages.find((entry) => entry["id"] === id) ?? messages[messages.length - 1];
+  if (!message) {
+    throw new SearchServiceError("Keenable MCP returned an unreadable response (no JSON-RPC message).");
+  }
+  return message;
+}
+
+/** One JSON-RPC round trip to the Keenable MCP endpoint. */
+async function keenableRpc(
+  settings: RuntimeSettings,
+  endpoint: string,
+  headers: Record<string, string>,
+  payload: Record<string, unknown>,
+  sessionId: string | null,
+): Promise<KeenableRpcOutcome> {
+  const outcome = await timedPost(
+    endpoint,
+    settings,
+    {
+      Accept: "application/json, text/event-stream",
+      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+      ...headers,
+    },
+    payload,
+    "Keenable MCP",
+  );
+  if (!outcome.ok || outcome.value === null) {
+    throw new SearchServiceError(
+      outcome.error ?? "Keenable MCP request failed.",
+    );
+  }
+  const response = outcome.value;
+  const hasKey = headers["X-API-Key"] !== undefined;
+  if (response.status === 401 || response.status === 403) {
+    if (hasKey) throw keyRejected("Keenable", response.status);
+    throw new SearchServiceError(
+      `Keenable MCP returned HTTP ${response.status} without credentials — set a Keenable API key in Bunny Search settings, or use the keyless endpoint.`,
+    );
+  }
+  if (response.status === 429) {
+    const retryAfter = response.headers?.get?.("Retry-After");
+    throw new SearchServiceError(
+      `Keenable rate limit hit (HTTP 429)${retryAfter ? ` — retry after ${retryAfter}s` : ""}. A Keenable API key raises the limit.`,
+    );
+  }
+  if (!response.ok) {
+    throw new SearchServiceError(`Keenable MCP returned HTTP ${response.status}.`);
+  }
+  let body: string;
+  try {
+    body = await response.text();
+  } catch (cause) {
+    throw new SearchServiceError(
+      `Keenable MCP response could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+  }
+  const id = typeof payload["id"] === "number" ? payload["id"] : 0;
+  const message = parseKeenableRpcBody(body, id);
+  const error = message["error"];
+  if (isRecord(error)) {
+    const text = typeof error["message"] === "string" ? error["message"] : "unknown JSON-RPC error";
+    const code = error["code"] !== undefined ? ` (code ${String(error["code"])})` : "";
+    throw new SearchServiceError(`Keenable MCP error: ${text}${code}`);
+  }
+  const result = message["result"];
+  if (!isRecord(result)) {
+    throw new SearchServiceError("Keenable MCP returned no result object.");
+  }
+  let newSessionId: string | null = null;
+  try {
+    newSessionId = response.headers?.get?.("Mcp-Session-Id") ?? null;
+  } catch {
+    newSessionId = null;
+  }
+  return { result, sessionId: sessionId ?? newSessionId };
+}
+
+/** Concatenates the text blocks of an MCP tool result. */
+function mcpResultText(result: Record<string, unknown>): string {
+  const content = Array.isArray(result["content"]) ? result["content"] : [];
+  return content
+    .filter(isRecord)
+    .map((entry) => (typeof entry["text"] === "string" ? entry["text"] : ""))
+    .join("\n")
+    .trim();
+}
+
+async function searchKeenable(
+  request: SearchRequest,
+  settings: RuntimeSettings,
+): Promise<SearchResponse> {
+  const endpoint = keenableEndpoint(settings);
+  const key = keenableApiKey(settings);
+  const headers: Record<string, string> = key.length > 0 ? { "X-API-Key": key } : {};
+
+  // MCP handshake: initialize (capturing a session id when the server
+  // issues one), then the initialized notification, best-effort — a
+  // stateless server may answer it with an empty 202.
+  const initialized = await keenableRpc(
+    settings,
+    endpoint,
+    headers,
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "bunny-search", version: "1.0" },
+      },
+    },
+    null,
+  );
+  await timedPost(
+    endpoint,
+    settings,
+    {
+      Accept: "application/json, text/event-stream",
+      ...(initialized.sessionId ? { "Mcp-Session-Id": initialized.sessionId } : {}),
+      ...headers,
+    },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    "Keenable MCP",
+  ).catch(() => null);
+
+  const query = request.query;
+  const objective = `Find the pages that best answer this search: ${query.slice(0, 800)}. Prefer authoritative, current pages that state the facts directly.`;
+  const call = await keenableRpc(
+    settings,
+    endpoint,
+    headers,
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "search_web_pages",
+        arguments: {
+          query,
+          objective: objective.slice(0, 1000),
+          max_results: clampMaxResults(request.maxResults),
+          snippet_max_length: 300,
+          output_format: "json",
+        },
+      },
+    },
+    initialized.sessionId,
+  );
+
+  if (call.result["isError"] === true) {
+    const text = mcpResultText(call.result);
+    throw new SearchServiceError(text.length > 0 ? `Keenable: ${text}` : "Keenable search failed.");
+  }
+
+  // Preferred shape: structuredContent, else the JSON text block that
+  // `output_format: "json"` produces.
+  let parsed: Record<string, unknown> | null = isRecord(call.result["structuredContent"])
+    ? (call.result["structuredContent"] as Record<string, unknown>)
+    : null;
+  if (!parsed || !Array.isArray(parsed["results"])) {
+    const text = mcpResultText(call.result);
+    try {
+      const json: unknown = JSON.parse(text);
+      parsed = isRecord(json) ? json : null;
+    } catch {
+      parsed = null;
+    }
+    if (!parsed) {
+      throw new SearchServiceError(
+        "Keenable MCP returned tool output that is not JSON, although JSON output was requested.",
+      );
+    }
+  }
+
+  const rawResults = Array.isArray(parsed["results"]) ? parsed["results"] : [];
+  return {
+    query: typeof parsed["query"] === "string" && parsed["query"].length > 0 ? parsed["query"] : query,
+    results: rawResults
+      .filter(isRecord)
+      .slice(0, clampMaxResults(request.maxResults))
+      .map((entry) => ({
+        title: text(entry["title"]) || "(no title)",
+        url: text(entry["url"]),
+        content: text(entry["snippet"] ?? entry["content"]),
+        engines: ["Keenable"],
+      })),
+  };
+}
+
+const checkKeenable = checkKeyed("Keenable", searchKeenable);
+
+// ---------------------------------------------------------------------------
 // Registry + result formatting
 // ---------------------------------------------------------------------------
 
@@ -1088,6 +1347,7 @@ const PROVIDERS: Record<RuntimeSettings["searchService"], SearchProvider> = {
   exa: { id: "exa", search: searchExa, check: checkExa },
   kagi: { id: "kagi", search: searchKagi, check: checkKagi },
   perplexity: { id: "perplexity", search: searchPerplexity, check: checkPerplexity },
+  keenable: { id: "keenable", search: searchKeenable, check: checkKeenable },
 };
 
 /** Resolves the adapter for the configured service. */
