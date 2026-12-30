@@ -102,14 +102,30 @@ export const bunnySearchSettings = defineSettings({
      */
     searchUiUrl: z.string().trim().max(512).default(""),
     /**
-     * API key of the selected service. One field, because only one service is
-     * active at a time: brave sends it as `X-Subscription-Token`, tavily and
-     * perplexity as a Bearer token, exa as `x-api-key`, kagi as `Bot <key>`,
-     * custom-json as a Bearer token when set. For keenable the key is
-     * optional: sent as `X-API-Key` to raise rate limits, and without it
-     * the keyless `/mcp-public` endpoint is used.
+     * API key of the selected service — legacy single field (0.14.1): kept
+     * as a migration fallback for settings stored before per-provider keys
+     * existed, and mirrored by the settings screen whenever a provider key
+     * is edited. The key actually used is `providerApiKeys[searchService]`
+     * when present (see `effectiveApiKey` in `shared/contracts.ts`); brave
+     * sends it as `X-Subscription-Token`, tavily and perplexity as a Bearer
+     * token, exa as `x-api-key`, kagi as `Bot <key>`, custom-json as a Bearer
+     * token when set. For keenable the key is optional: sent as `X-API-Key`
+     * to raise rate limits, and without it the keyless `/mcp-public`
+     * endpoint is used.
      */
     apiKey: z.string().trim().max(512).default(""),
+    /**
+     * Per-provider API keys (0.14.1), keyed by search service id. Each
+     * keyed service keeps its own key here, so switching the selected
+     * service neither loses the other providers' keys nor sends one
+     * provider's key to another. A service absent from the record has no
+     * key of its own (the legacy `apiKey` fallback applies only while the
+     * record is completely empty).
+     */
+    // Keys are search service ids — validated against the known services
+    // on read (`server/settings-file.ts`); an enum-keyed record would make
+    // a missing slot a schema error instead of "no key for this provider".
+    providerApiKeys: z.record(z.string(), z.string().trim().max(512)).default({}),
     /** Per-request timeout in milliseconds (1000–60000). */
     timeoutMs: z.number().int().min(1000).max(60000).default(20000),
     /** Default number of results per search (1–30, mirrors SearXNG MCP convention). */

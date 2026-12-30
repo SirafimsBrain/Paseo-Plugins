@@ -19,7 +19,8 @@ import { pluginDataDir } from "./data-dir";
  * written as `{ revision, values }` (the layout the MCP server
  * expects). Writes are atomic (temp file + rename).
  *
- * The document carries the provider API key (`values.apiKey`), so it is
+ * The document carries the providers' API keys (`values.apiKey` and
+ * `values.providerApiKeys`), so it is
  * written and re-moded to `0o600`: only the user running the daemon can read
  * it. The rename keeps the temp file's mode, and the explicit chmod repairs a
  * file an older version created with the default umask.

@@ -11,6 +11,7 @@ import {
   agentReload,
   connectionStatus,
   connectionTest,
+  effectiveApiKey,
   runSearch,
   statusStream,
   type ConnectionTestResult,
@@ -117,7 +118,9 @@ export default function contribute(server: PluginServerContext) {
       searxngBaseUrl: state.values.searxngBaseUrl,
       customBaseUrl: state.values.customBaseUrl,
       keenableBaseUrl: state.values.keenableBaseUrl,
-      apiKey: state.values.apiKey,
+      // Per-provider key (0.14.1): the selected service's own slot, with
+      // the legacy single field only as the pre-slots migration fallback.
+      apiKey: effectiveApiKey(state.values),
       timeoutMs: state.values.timeoutMs,
       maxResults: state.values.maxResults,
       categories: state.values.categories,

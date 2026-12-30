@@ -2017,10 +2017,10 @@ without the agent needing any Keenable-specific configuration:
   API key selects `https://api.keenable.ai/mcp` and no key selects the keyless
   `https://api.keenable.ai/mcp-public`. The public endpoint publishes no OAuth discovery
   metadata, so a headless server process cannot stall on a browser sign-in. The key comes
-  from the shared `apiKey` setting, falling back to the `KEENABLE_API_KEY` environment
+  from Keenable's own `providerApiKeys` slot (0.14.1, §33; the legacy shared `apiKey` only
+  as the empty-slots migration fallback), falling back to the `KEENABLE_API_KEY` environment
   variable that Keenable's own SDKs read; it is sent as `X-API-Key` and never included in
-  the response-cache key. `keenable` is deliberately *not* in `API_KEY_SERVICES`: the key
-  is optional.
+  the response-cache key. The key is optional, unlike the other keyed services.
 - **Handshake**: `initialize` (protocol `2025-03-26`), the `Mcp-Session-Id` response header
   is captured and forwarded on later requests when issued, then a best-effort
   `notifications/initialized` (its result — commonly an empty 202 — is ignored), then
@@ -2051,7 +2051,43 @@ without the agent needing any Keenable-specific configuration:
 - Live, keyless: the bundled stdio server with `BUNNY_SEARCH_PROVIDER=keenable` answered a
   real `web_search` call (“Keenable MCP server search_web_pages tools”, 3 results) with
   ranked keenable.ai results, `Engines: Keenable` (2026-12-30; re-verified on the rebased
-  0.14.0 bundle with an isolated `PASEO_HOME` — the host's real settings mirror carries the
-  shared `apiKey` field for whichever provider is selected there, which is by design). Not
-  verified live: the keyed `/mcp` endpoint (no key on this machine) and a reload into a
-  running daemon.
+  0.14.0 bundle with an isolated `PASEO_HOME` — the host's real settings mirror then carried
+  one shared `apiKey` for whichever provider was selected there; superseded by the
+  per-provider slots in §33). Not verified live: the keyed `/mcp` endpoint (no key on this
+  machine) and a reload into a running daemon.
+
+## 33. Per-provider API keys (0.14.1)
+
+Before 0.14.1 there was exactly one `apiKey` host setting, shown for whichever keyed
+service was selected. The key therefore *followed the dropdown*: entering a Tavily key,
+switching to Exa, and editing the field overwrote it, and leaving the field alone sent
+Tavily's key to Exa. Storage itself was never the problem — the host settings store (and
+its `0600` mirror file for the MCP process) persisted the value fine; the field was simply
+shared.
+
+Now `shared/settings.ts` adds `providerApiKeys` (`z.record(z.string(), string)`, default
+`{}`; keys are service ids, validated on read in `server/settings-file.ts` — an enum-keyed
+record would turn a missing slot into a schema error). The keyed services are brave,
+tavily, exa, kagi, perplexity, keenable and custom-json (`API_KEY_SERVICES` in
+`shared/contracts.ts` now lists all seven; keenable/custom-json keys stay optional).
+
+- **Resolution** — `effectiveApiKey` (`shared/api-key.ts`, re-exported from
+  `shared/contracts.ts`; a leaf module so the MCP bundle does not pull the contracts
+  runtime in): the selected service's slot
+  wins, including an explicitly cleared `""`; with no slot for the selected service the
+  legacy `apiKey` applies *only while the record is completely empty* (the pre-0.14.1
+  migration case); otherwise the service has no key. Both runtime readers apply it:
+  `readRuntimeSettings` in `index.server.ts` (host store) and `parseSettingsFile` in
+  `server/settings-file.ts` (mirror file), where an environment key
+  (`BUNNY_SEARCH_API_KEY`, else `KEENABLE_API_KEY`) still overrides everything for the
+  standalone MCP process. `RuntimeSettings.apiKey` remains the single effective key the
+  adapters consume, so `server/providers.ts` did not change.
+- **Settings screen** — the API-key field shows `effectiveApiKey(values)`, edits write both
+  the provider's slot and the legacy mirror field, and switching the service dropdown
+  first *claims* a legacy key into the outgoing provider's slot (when it has none), so the
+  fallback stops offering it under the new provider and switching back finds it intact.
+  Unknown slot keys and non-string values in a hand-edited mirror file are ignored.
+- **Verification** — `tests/settings-file.test.ts`: slot beats legacy for the selected
+  service, a missing slot with a non-empty record yields no key, a cleared slot beats
+  legacy, legacy applies only with zero valid slots, and the environment key overrides the
+  slot.

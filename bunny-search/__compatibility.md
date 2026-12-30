@@ -1,6 +1,6 @@
 # Compatibility — bunny-search
 
-Current: plugin **0.14.0**, `requirements.paseo >=0.23.0`, `requirements.app >=0.22.2`,
+Current: plugin **0.14.1**, `requirements.paseo >=0.23.0`, `requirements.app >=0.22.2`,
 `@getpaseo/plugin ^0.23.0`. Verified against **Paseo 0.23.0 (2026-12-28)** — compatible,
 no API migration needed and **no deprecated API in use**. 0.14.0 adds no Paseo API surface:
 the Keenable provider is an outbound MCP-over-HTTP client in `server/providers.ts` (§32 of `__doc.md`).

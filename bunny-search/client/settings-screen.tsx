@@ -9,6 +9,7 @@ import {
   DUCKDUCKJS_ENGINE_LABELS,
   connectionStatus,
   connectionTest,
+  effectiveApiKey,
   type ConnectionStatus,
   type ConnectionTestResult,
   type DuckduckjsEngine,
@@ -254,7 +255,22 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
             hint="DuckDuckJS is the default and needs no API key. SearXNG stays available for self-hosted setups."
             value={values.searchService}
             options={serviceOptions}
-            onValueChange={(service: SearchService) => patch({ searchService: service })}
+            onValueChange={(service: SearchService) => {
+              // Claim the legacy single key into the outgoing provider's
+              // slot (0.14.1 migration): afterwards the record is non-empty,
+              // so the legacy fallback stops offering that key under the
+              // newly selected provider, and switching back finds it intact.
+              const from = values.searchService;
+              const slots = { ...values.providerApiKeys };
+              if (
+                API_KEY_SERVICES.includes(from) &&
+                !Object.prototype.hasOwnProperty.call(slots, from) &&
+                values.apiKey.length > 0
+              ) {
+                slots[from] = values.apiKey;
+              }
+              patch({ searchService: service, providerApiKeys: slots });
+            }}
           />
           {values.searchService === "duckduckjs" ? (
             <SettingsSelect
@@ -314,16 +330,26 @@ export function BunnySearchSettingsScreen(props: PluginSurfaceProps) {
               onChangeText={(text: string) => patch({ customBaseUrl: text })}
             />
           ) : null}
-          {(API_KEY_SERVICES.includes(values.searchService) ||
-            values.searchService === "custom-json" ||
-            values.searchService === "keenable") && (
+          {API_KEY_SERVICES.includes(values.searchService) && (
             <SettingsInput
               label="API key"
-              hint={apiKeyHint(values.searchService)}
-              initialValue={values.apiKey}
+              hint={
+                apiKeyHint(values.searchService) +
+                " Stored per provider — switching services keeps each provider's own key."
+              }
+              // The selected provider's own slot (0.14.1); the legacy field
+              // only shows while no slots exist yet (migration).
+              initialValue={effectiveApiKey(values)}
               placeholder="(none)"
               secureTextEntry
-              onChangeText={(text: string) => patch({ apiKey: text })}
+              onChangeText={(text: string) =>
+                patch({
+                  // Legacy field mirrors the edit, and the provider's own
+                  // slot is what later switches back to.
+                  apiKey: text,
+                  providerApiKeys: { ...values.providerApiKeys, [values.searchService]: text },
+                })
+              }
             />
           )}
           <SettingsInput

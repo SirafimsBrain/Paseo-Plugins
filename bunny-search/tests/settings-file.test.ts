@@ -14,6 +14,8 @@ const SETTINGS_ENV_KEYS = [
   "BUNNY_SEARCH_PYTHON",
   "BUNNY_SEARCH_CUSTOM_URL",
   "BUNNY_SEARCH_API_KEY",
+  "KEENABLE_API_KEY",
+  "BUNNY_SEARCH_KEENABLE_URL",
   "BUNNY_SEARCH_TIMEOUT_MS",
   "BUNNY_SEARCH_MAX_RESULTS",
   "BUNNY_SEARCH_CATEGORIES",
@@ -207,5 +209,71 @@ describe("parseSettingsFile", () => {
     expect(settings.apiKey).toBe("env-key");
     expect(settings.categories).toBe("science");
     expect(settings.language).toBe("de");
+  });
+
+  // Per-provider API keys (0.14.1): each service keeps its own slot, so a
+  // key is never sent to, or lost behind, another provider.
+  it("resolves the selected provider's own slot over the legacy field", () => {
+    const filePath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "exa",
+        apiKey: "legacy-key",
+        providerApiKeys: { tavily: "tv-key", exa: "ex-key" },
+      }),
+    );
+    expect(parseSettingsFile(filePath).apiKey).toBe("ex-key");
+
+    const tavilyPath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "tavily",
+        apiKey: "legacy-key",
+        providerApiKeys: { tavily: "tv-key", exa: "ex-key" },
+      }),
+    );
+    expect(parseSettingsFile(tavilyPath).apiKey).toBe("tv-key");
+  });
+
+  it("gives a provider without a slot no key once any slot exists", () => {
+    const filePath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "brave",
+        apiKey: "legacy-key",
+        providerApiKeys: { tavily: "tv-key" },
+      }),
+    );
+    expect(parseSettingsFile(filePath).apiKey).toBe("");
+  });
+
+  it("honours an explicitly cleared slot over the legacy field", () => {
+    const filePath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "tavily",
+        apiKey: "legacy-key",
+        providerApiKeys: { tavily: "" },
+      }),
+    );
+    expect(parseSettingsFile(filePath).apiKey).toBe("");
+  });
+
+  it("falls back to the legacy field only while no slots exist, ignoring unknown slot keys", () => {
+    const filePath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "brave",
+        apiKey: "legacy-key",
+        providerApiKeys: { "not-a-service": "x", duckduckjs: "y" },
+      }),
+    );
+    expect(parseSettingsFile(filePath).apiKey).toBe("legacy-key");
+  });
+
+  it("lets the environment key override the selected provider's slot", () => {
+    const filePath = tempSettingsFile(
+      JSON.stringify({
+        searchService: "tavily",
+        providerApiKeys: { tavily: "tv-key" },
+      }),
+    );
+    process.env.BUNNY_SEARCH_API_KEY = "env-key";
+    expect(parseSettingsFile(filePath).apiKey).toBe("env-key");
   });
 });

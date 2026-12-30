@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { RuntimeSettings } from "../shared/contracts";
+import type { RuntimeSettings, SearchService } from "../shared/contracts";
+import { effectiveApiKey } from "../shared/api-key";
 
 /**
  * Reads the plugin's persisted settings for the MCP server process.
@@ -49,6 +50,17 @@ const SERVICES = [
   "keenable",
 ] as const;
 
+/** Services that carry their own API-key slot in `providerApiKeys` (0.14.1). */
+const API_KEY_SERVICES: readonly SearchService[] = [
+  "brave",
+  "tavily",
+  "exa",
+  "kagi",
+  "perplexity",
+  "keenable",
+  "custom-json",
+];
+
 /** The DuckDuckJS engine ids accepted in the file and in the environment. */
 const DUCKDUCKJS_ENGINES = ["auto", "duckduckgo", "brave", "google", "mojeek", "yahoo"] as const;
 
@@ -80,10 +92,16 @@ function optionalInt(value: unknown, min: number, max: number): number | undefin
   return Math.max(min, Math.min(max, Math.trunc(value)));
 }
 
-function parseFile(filePath: string): Partial<RuntimeSettings> {
+interface ParsedFile {
+  values: Partial<RuntimeSettings>;
+  /** Per-provider API-key slots (0.14.1); kept beside `values.apiKey` (legacy). */
+  providerApiKeys: Partial<Record<SearchService, string>>;
+}
+
+function parseFile(filePath: string): ParsedFile {
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-    if (typeof raw !== "object" || raw === null) return {};
+    if (typeof raw !== "object" || raw === null) return { values: {}, providerApiKeys: {} };
     const record = raw as Record<string, unknown>;
     // Accept both the host layout `{revision, values}` and a flat object.
     const values =
@@ -106,6 +124,15 @@ function parseFile(filePath: string): Partial<RuntimeSettings> {
     const keenableBaseUrl = optionalString(values.keenableBaseUrl);
     if (keenableBaseUrl) parsed.keenableBaseUrl = keenableBaseUrl.slice(0, 512);
     if (typeof values.apiKey === "string") parsed.apiKey = values.apiKey.slice(0, 512);
+    // Per-provider slots (0.14.1): only known keyed services, string values.
+    const providerApiKeys: Partial<Record<SearchService, string>> = {};
+    if (typeof values.providerApiKeys === "object" && values.providerApiKeys !== null) {
+      for (const [service, key] of Object.entries(values.providerApiKeys as Record<string, unknown>)) {
+        if ((API_KEY_SERVICES as readonly string[]).includes(service) && typeof key === "string") {
+          providerApiKeys[service as SearchService] = key.slice(0, 512);
+        }
+      }
+    }
     const timeoutMs = optionalInt(values.timeoutMs, 1000, 60000);
     if (timeoutMs !== undefined) parsed.timeoutMs = timeoutMs;
     const maxResults = optionalInt(values.maxResults, 1, 30);
@@ -115,9 +142,9 @@ function parseFile(filePath: string): Partial<RuntimeSettings> {
     const categories = optionalString(values.categories);
     if (categories) parsed.categories = categories.slice(0, 200);
     if (typeof values.language === "string") parsed.language = values.language.trim().slice(0, 20);
-    return parsed;
+    return { values: parsed, providerApiKeys };
   } catch {
-    return {};
+    return { values: {}, providerApiKeys: {} };
   }
 }
 
@@ -168,9 +195,22 @@ function parseEnv(): Partial<RuntimeSettings> {
 
 /** Settings the MCP server process runs with: defaults ← file ← env. */
 export function parseSettingsFile(filePath: string = settingsFilePath()): RuntimeSettings {
-  return {
+  const file = parseFile(filePath);
+  const env = parseEnv();
+  const merged: RuntimeSettings = {
     ...DEFAULTS,
-    ...parseFile(filePath),
-    ...parseEnv(),
+    ...file.values,
+    ...env,
   };
+  // Effective key (0.14.1): an environment key wins (standalone override,
+  // as before); otherwise the selected service's own slot, with the legacy
+  // single field only while no slots exist — never another provider's key.
+  merged.apiKey =
+    env.apiKey ??
+    effectiveApiKey({
+      searchService: merged.searchService,
+      apiKey: file.values.apiKey ?? "",
+      providerApiKeys: file.providerApiKeys,
+    });
+  return merged;
 }

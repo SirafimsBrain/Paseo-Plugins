@@ -39,14 +39,25 @@ export const SEARCH_SERVICE_LABELS: Record<SearchService, string> = {
   keenable: "Keenable (remote MCP search, keyless or API key)",
 };
 
-/** Services that need an API key before they can answer anything. */
+/**
+ * Services with their own API-key slot (`providerApiKeys`, 0.14.1): each
+ * keeps its key separately, so switching the selected service never sends
+ * one provider's key to another and never loses a key. Most of these
+ * cannot answer without a key; `keenable` (optional, keyless public tier)
+ * and `custom-json` (optional Bearer token) are the exceptions.
+ */
 export const API_KEY_SERVICES: readonly SearchService[] = [
   "brave",
   "tavily",
   "exa",
   "kagi",
   "perplexity",
+  "keenable",
+  "custom-json",
 ];
+
+/** Re-exported from the leaf module the MCP bundle imports directly. */
+export { effectiveApiKey } from "./api-key";
 
 /** DuckDuckJS engine ids, mirroring the settings enum. */
 export type DuckduckjsEngine = BunnySearchSettings["duckduckjsEngine"];

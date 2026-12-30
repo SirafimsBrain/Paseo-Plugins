@@ -71318,6 +71318,17 @@ function dispatchMcpTool(name, args, context) {
 import * as fs2 from "node:fs";
 import * as os2 from "node:os";
 import * as path2 from "node:path";
+
+// shared/api-key.ts
+function effectiveApiKey(values) {
+  const slots = values.providerApiKeys ?? {};
+  if (Object.prototype.hasOwnProperty.call(slots, values.searchService)) {
+    return slots[values.searchService] ?? "";
+  }
+  return Object.keys(slots).length === 0 ? values.apiKey : "";
+}
+
+// server/settings-file.ts
 var DEFAULTS = {
   searchService: "duckduckjs",
   duckduckjsEngine: "auto",
@@ -71346,6 +71357,15 @@ var SERVICES = [
   "perplexity",
   "keenable"
 ];
+var API_KEY_SERVICES = [
+  "brave",
+  "tavily",
+  "exa",
+  "kagi",
+  "perplexity",
+  "keenable",
+  "custom-json"
+];
 var DUCKDUCKJS_ENGINES2 = ["auto", "duckduckgo", "brave", "google", "mojeek", "yahoo"];
 function parseService(value) {
   return SERVICES.find((service) => service === value);
@@ -71370,7 +71390,7 @@ function optionalInt(value, min, max) {
 function parseFile(filePath) {
   try {
     const raw = JSON.parse(fs2.readFileSync(filePath, "utf-8"));
-    if (typeof raw !== "object" || raw === null) return {};
+    if (typeof raw !== "object" || raw === null) return { values: {}, providerApiKeys: {} };
     const record = raw;
     const values = typeof record.values === "object" && record.values !== null ? record.values : record;
     const parsed = {};
@@ -71389,6 +71409,14 @@ function parseFile(filePath) {
     const keenableBaseUrl = optionalString(values.keenableBaseUrl);
     if (keenableBaseUrl) parsed.keenableBaseUrl = keenableBaseUrl.slice(0, 512);
     if (typeof values.apiKey === "string") parsed.apiKey = values.apiKey.slice(0, 512);
+    const providerApiKeys = {};
+    if (typeof values.providerApiKeys === "object" && values.providerApiKeys !== null) {
+      for (const [service, key] of Object.entries(values.providerApiKeys)) {
+        if (API_KEY_SERVICES.includes(service) && typeof key === "string") {
+          providerApiKeys[service] = key.slice(0, 512);
+        }
+      }
+    }
     const timeoutMs = optionalInt(values.timeoutMs, 1e3, 6e4);
     if (timeoutMs !== void 0) parsed.timeoutMs = timeoutMs;
     const maxResults = optionalInt(values.maxResults, 1, 30);
@@ -71398,9 +71426,9 @@ function parseFile(filePath) {
     const categories = optionalString(values.categories);
     if (categories) parsed.categories = categories.slice(0, 200);
     if (typeof values.language === "string") parsed.language = values.language.trim().slice(0, 20);
-    return parsed;
+    return { values: parsed, providerApiKeys };
   } catch {
-    return {};
+    return { values: {}, providerApiKeys: {} };
   }
 }
 function parseEnv() {
@@ -71436,16 +71464,24 @@ function parseEnv() {
   return parsed;
 }
 function parseSettingsFile(filePath = settingsFilePath()) {
-  return {
+  const file = parseFile(filePath);
+  const env = parseEnv();
+  const merged = {
     ...DEFAULTS,
-    ...parseFile(filePath),
-    ...parseEnv()
+    ...file.values,
+    ...env
   };
+  merged.apiKey = env.apiKey ?? effectiveApiKey({
+    searchService: merged.searchService,
+    apiKey: file.values.apiKey ?? "",
+    providerApiKeys: file.providerApiKeys
+  });
+  return merged;
 }
 
 // server/mcp-server.ts
 var PROTOCOL_VERSION = "2024-11-05";
-var SERVER_VERSION = "0.14.0";
+var SERVER_VERSION = "0.14.1";
 function writeMessage(message) {
   process.stdout.write(`${JSON.stringify(message)}
 `);
