@@ -15,7 +15,7 @@ import { parseNote } from "./parse";
 import { indexPathFor, modelsDir, resolveVaultRoot } from "./paths";
 import { scanVault, type ScanOutcome } from "./scan";
 import { BridgeStore } from "./store";
-import { isExcluded, isIncluded, isMarkdownPath, isPlanSystemPath, looksLikeVault, MAX_NOTE_BYTES } from "./vault";
+import { isExcluded, isIncluded, isIndexablePath, isPlanSystemPath, looksLikeVault, MAX_NOTE_BYTES } from "./vault";
 import { DEFAULT_PLAN_ROOT, planRootSummary } from "./plan/paths";
 
 /**
@@ -384,7 +384,7 @@ export class VaultIndexer {
         // so it is answered with a reconciliation pass. Without this, search
         // kept returning archived paths until a manual `obsidian_index`
         // (live test N3).
-        if (!isMarkdownPath(rel) || isPlanSystemPath(rel)) {
+        if (!isIndexablePath(rel) || isPlanSystemPath(rel)) {
           this.scheduleRescan();
           return;
         }
@@ -616,7 +616,7 @@ export class VaultIndexer {
       const rel = candidate.replace(/\\/g, "/").replace(/^\/+/, "");
       // A rename reports the new and the old path; a move into a system folder
       // or a directory event is reconciled instead of flushed one note at a time.
-      if (!isMarkdownPath(rel) || isPlanSystemPath(rel)) {
+      if (!isIndexablePath(rel) || isPlanSystemPath(rel)) {
         this.scheduleRescan();
         continue;
       }

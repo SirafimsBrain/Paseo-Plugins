@@ -25,6 +25,11 @@ export const searchHitSchema = z.object({
   /** Callout type when the hit answered from a callout block (`warning`), else null. */
   callout: z.string().nullable(),
   /**
+   * `base` for an Obsidian `.base` file (read with `obsidian_read`), `canvas`
+   * for a `.canvas` board (open with `canvas_read`). Absent for a note (0.34.0).
+   */
+  kind: z.enum(["base", "canvas"]).optional(),
+  /**
    * True when the note matched only some query words, through the `OR` top-up
    * that runs when the `AND` pass found too little (0.26.24). Such a hit is
    * evidence of a shared word, not of an answer to the whole query.

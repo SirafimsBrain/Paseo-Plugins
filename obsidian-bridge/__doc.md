@@ -50,6 +50,8 @@ obsidian-bridge/
 │   ├── search.ts            # RRF fusion and token-budgeted packing
 │   ├── indexer.ts           # watch + reconcile timer + enrichment lifecycle + status
 │   ├── obsidian-api.ts      # optional Local REST API client: probe, fuzzy search, note JSON, open, SSE
+│   ├── obsidian-cli.ts      # optional append through the Obsidian CLI when the app is running (0.34.0)
+│   ├── vault-settings.ts    # read-only link/new-note settings from .obsidian/ (0.34.0)
 │   ├── enrichment.ts        # enrichment lifecycle + fuzzy signal with failure cache
 │   ├── plan/
 │   │   ├── paths.ts         # planning root + plan-relative path barrier (0.11.11)
@@ -398,6 +400,7 @@ stays idle without a path; the hook itself only reads settings and the agent rec
 | `obsidianApiEnabled` | `false` | Optional Local REST API enrichment (fuzzy signal, authoritative backlinks, live events, open in app). |
 | `obsidianApiUrl` | `https://127.0.0.1:27124` | Local REST API base URL. Self-signed TLS is accepted for loopback hosts only. |
 | `obsidianApiKey` | `""` | Bearer token for that API. Mirrored in a `0600` settings file; never logged. |
+| `useObsidianCli` | `true` | Append to an existing note through the running Obsidian's CLI (plain text, no backslash, ≤ 4000 chars) (0.34.0). |
 | `injectIntoAgents` | `true` | Contribute MCP server or attached tools. |
 
 Agent registration and skill installation are **not** settings (0.29.25). They were declarative switches until then —
@@ -478,7 +481,9 @@ subfolder is still created by `plan_*`, because only the calling agent knows its
 | 0.8.11 (shipped) | Paseo 0.16.0 compatibility pass: SDK pin `^0.16.0`, typecheck and 123 tests on SDK 0.16.0, live check on a 0.16.1 host, `agent.open.before` return contract confirmed; no code change. |
 | 0.9.11 (shipped) | The four 0.16.0 recommendations: stable MCP bundle path with healing of older saved entries, live `status-stream` subscription in the panels, a composer control that inserts note citations, and a per-agent injection marker in agent metadata. |
 | 0.10.11 (shipped) | Actionable `obsidian_edit` refusals (closest text with line numbers) and `ignore_whitespace`; callout types and Dataview inline fields; scan metrics in status; a quiet period before embedding; the Windows lock/`node.exe` half of the port audit. |
-| next stage | **Obsidian Canvas** (§14): index `.canvas` node text and edges, teach the read path and the watcher the format, then a writing side so an agent can draw a canvas. Requirements and design are being collected; no code yet. |
+| 0.27.25 (shipped) | Obsidian Canvas: ten `canvas_*` tools and the `obsidian-canvas` skill. |
+| 0.34.0 (shipped) | Index Obsidian Bases (`.base`) and Canvas boards (`.canvas`) for search; Bases readable with `obsidian_read`; vault link/new-note settings surfaced by `obsidian_directories`; optional Obsidian CLI append when the app is running. |
+| next stage | **Templates for new notes.** Apply the vault's default template, daily-note and unique-note settings when a write tool creates a note, including the template body, its variables and frontmatter merging. Recorded as a requirement, not scheduled (the read-only `vaultSettings` of 0.34.0 only report where the settings point). |
 | 0.5.0 | Fallback hardening with Obsidian closed (conflict recovery, degraded status), per `__research.md` §7. |
 | after 1.0 | Stronger local models (fp32 / larger multilingual encoders) and external RAG providers behind explicit settings; only when the Paseo/Node base genuinely cannot meet a requirement (`__research.md` §12.4). |
 
@@ -540,7 +545,38 @@ Tests build their own temporary vault and `PASEO_HOME`; nothing touches a real v
   a second agent waits 10 seconds and then repeats, and a lock left by a crashed process is recovered by pid or age. The
   lock never lives in the vault and reads never take it (§18).
 
-## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1, 0.32.2, 0.32.3, 0.33.1)
+## 11. Review passes (0.2.1, 0.3.1, 0.3.2, 0.4.1, 0.4.3, 0.4.4, 0.5.4, 0.5.5, 0.5.6, 0.5.7, 0.6.7, 0.7.7, 0.8.7, 0.8.8, 0.8.9, 0.8.10, 0.8.11, 0.9.11, 0.10.11, 0.11.11, 0.11.12, 0.12.11, 0.13.11, 0.14.11, 0.15.11, 0.16.11, 0.17.11, 0.17.12, 0.18.12, 0.19.12, 0.19.13, 0.20.13, 0.21.13, 0.21.14, 0.21.15, 0.21.16, 0.21.17, 0.21.18, 0.22.18, 0.23.18, 0.23.19, 0.23.20, 0.23.21, 0.24.21, 0.24.22, 0.25.22, 0.26.22, 0.26.23, 0.26.25, 0.27.25, 0.28.25, 0.29.25, 0.29.26, 0.29.27, 0.30.27, 0.31.27, 0.32.0, 0.32.1, 0.32.2, 0.32.3, 0.33.1, 0.34.0)
+
+### 0.34.0 — Bases and canvases in search, vault settings, Obsidian CLI appends
+
+Feature release (0.33.1 → 0.34.0). No MCP tool is added or removed; every item comes from the Obsidian
+1.16.2 pass.
+
+| Item | Where | Contract |
+| --- | --- | --- |
+| Bases in the index | `parse.ts` (`parseBaseNote`), `vault.ts`, `scan.ts`, `indexer.ts` | a `.base` file becomes chunks per top-level section and per view (`views › <name>`); a broken YAML stays searchable as one raw chunk; `obsidian_read` returns the YAML; `obsidian_edit` refuses it (read-only format) |
+| Canvases in the index | `parse.ts` (`parseCanvasNote`), `indexer.ts`, `search.ts`, `shared/contracts.ts` | card text, group labels, file/link targets and edge labels become chunks; a hit carries `kind: "canvas"` and the packed text says "open with canvas_read"; `obsidian_read` on a `.canvas` path points at `canvas_read` |
+| Vault settings | `vault-settings.ts`, `obsidian_directories` | reads only `useMarkdownLinks`, `newLinkFormat`, `newFileLocation`, `newFileFolderPath`, `attachmentFolderPath` from `.obsidian/app.json`, `folder` from `templates.json` and `daily-notes.json`; a symlinked config file outside `.obsidian/` is ignored; `vaultSettings` and a one-line `vaultSettingsNote` are returned |
+| Obsidian CLI append | `obsidian-cli.ts`, `dirs.ts`, setting `useObsidianCli` | for an append to an existing note, when the app is running (`/proc` scan on Linux; other platforms skip), the CLI exists and the text is plain and ≤ 4000 chars, the section goes through `obsidian append path=… content=… inline`; the result reports `via: "obsidian-cli"` or `"file"` |
+
+- **Why Bases and canvases are indexed now.** The 0.33.1 pass named `.base` files and indexed canvases as
+the two formats the bridge could not see. Both are plain files on disk and fit the existing chunk/note
+model: a Base is YAML, so its sections and views are chunks; a board is JSON, so its cards are chunks.
+The search schema gained one optional field (`kind`), so old clients keep validating.
+- **Why `.obsidian/` is read for link format only.** The skill told agents to use wikilinks, but the
+vault may be set to Markdown links. The read is a whitelist of six keys from three files, never the
+file text; the boundary for every tool path is unchanged, and the skill now says to follow
+`vaultSettings.linkFormat`.
+- **CLI limits are deliberate.** `content=` converts every `\n`, `\t` and `\x` it sees (so LaTeX and
+Windows paths would break), the CLI documents ~4 KB as the safe size, and it launches Obsidian when the
+app is closed. A tool call must never launch an app, so the process check comes first and every doubt
+falls back to the disk append; only a CLI success whose text cannot be found in the note is an error,
+because a second write could duplicate the section. No heading-targeted CLI command is used: the
+append-tools' contract is a section at the end of the note.
+- **Evidence:** `npm run typecheck` exit 0; `npm test` — 64 files / 539 tests pass; `bash -n
+obsidian-bridge-install.sh` exit 0.
+- **Not verified live:** no running Obsidian 1.16.2 was driven through the CLI; that path is covered by
+an injected runner and by a fake `obsidian` executable in `tests/obsidian-cli.test.ts`.
 
 ### 0.33.1 — Obsidian 1.16.2 pass, refreshed skills
 

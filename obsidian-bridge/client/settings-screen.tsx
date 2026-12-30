@@ -838,6 +838,12 @@ export function ObsidianBridgeSettingsScreen({ theme }: PluginSurfaceProps) {
             onChangeText={(text: string) => patch({ allowedExtensions: text })}
           />
           <SettingsSwitch
+            label="Append through the Obsidian CLI"
+            hint="When Obsidian is running with its command line interface enabled, an append to an existing note goes through `obsidian append`, so the open editor stays in sync. Plain text up to 4,000 characters only; any other text, a missing CLI or a closed app writes to disk as before."
+            value={values.useObsidianCli}
+            onValueChange={(enabled: boolean) => patch({ useObsidianCli: enabled })}
+          />
+          <SettingsSwitch
             label="Refuse writes"
             hint="Turns every write tool off. Appends are already confined to the inbox/out/raw directories, and obsidian_edit rewrites only existing notes inside the configured directory, so this is an extra brake."
             value={values.readOnly}

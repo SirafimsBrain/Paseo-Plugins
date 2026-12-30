@@ -65,6 +65,7 @@ const DEFAULTS: RuntimeSettings = {
   obsidianApiEnabled: false,
   obsidianApiUrl: "https://127.0.0.1:27124",
   obsidianApiKey: "",
+  useObsidianCli: true,
 };
 
 function optionalString(value: unknown): string | undefined {
@@ -154,6 +155,9 @@ function parseValues(values: Record<string, unknown>): Partial<RuntimeSettings> 
   }
   if (typeof values.obsidianApiKey === "string") {
     parsed.obsidianApiKey = values.obsidianApiKey.trim().slice(0, 512);
+  }
+  if (typeof values.useObsidianCli === "boolean") {
+    parsed.useObsidianCli = values.useObsidianCli;
   }
   return parsed;
 }

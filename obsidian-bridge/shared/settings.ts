@@ -168,6 +168,14 @@ export const obsidianBridgeSettings = defineSettings({
      * can use enrichment, and it is never logged or sent with note text.
      */
     obsidianApiKey: z.string().trim().max(512).default(""),
+    /**
+     * Append to an existing note through the Obsidian CLI when the app is
+     * running (0.34.0). Plain text only, no backslash, up to 4,000 characters;
+     * anything else, or a missing CLI or closed app, writes to disk as before.
+     * Needs no schema bump: a stored document without the key validates to
+     * this default.
+     */
+    useObsidianCli: z.boolean().default(true),
     /** Inject the MCP server (or the fallback agent tools) into agents. */
     injectIntoAgents: z.boolean().default(true),
     /**
@@ -210,6 +218,8 @@ export interface RuntimeSettings {
   obsidianApiEnabled: boolean;
   obsidianApiUrl: string;
   obsidianApiKey: string;
+  /** Append through the Obsidian CLI when the app is running (0.34.0). */
+  useObsidianCli: boolean;
 }
 
 export function runtimeSettingsOf(values: ObsidianBridgeSettings): RuntimeSettings {
@@ -238,5 +248,6 @@ export function runtimeSettingsOf(values: ObsidianBridgeSettings): RuntimeSettin
     obsidianApiEnabled: values.obsidianApiEnabled,
     obsidianApiUrl: values.obsidianApiUrl,
     obsidianApiKey: values.obsidianApiKey,
+    useObsidianCli: values.useObsidianCli,
   };
 }

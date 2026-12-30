@@ -272,6 +272,11 @@ export function searchIndex(store: BridgeStore, options: SearchOptions): SearchR
 
   const hits: SearchHit[] = top.map((candidate) => {
     const meta = store.noteMeta(candidate.path);
+    const kind = /\.canvas$/i.test(candidate.path)
+      ? ("canvas" as const)
+      : /\.base$/i.test(candidate.path)
+        ? ("base" as const)
+        : null;
     return {
       path: candidate.path,
       title: meta?.title ?? candidate.path,
@@ -281,6 +286,7 @@ export function searchIndex(store: BridgeStore, options: SearchOptions): SearchR
       backlinks: backlinks.get(candidate.path) ?? 0,
       role: roleOfPath(candidate.path, dirs),
       callout: candidate.callout ?? null,
+      ...(kind ? { kind } : {}),
       ...(candidate.weak ? { weakMatch: true } : {}),
     };
   });
@@ -345,9 +351,15 @@ export function packHitsDetailed(hits: SearchHit[], budgetChars: number): Packed
   let used = 0;
   for (const [index, hit] of hits.entries()) {
     const location = hit.heading.length > 0 ? `${hit.path} § ${hit.heading}` : hit.path;
+    const kindMark =
+      hit.kind === "canvas"
+        ? " [canvas board: open with canvas_read]"
+        : hit.kind === "base"
+          ? " [base]"
+          : "";
     const marker = hit.callout ? ` [!${hit.callout}]` : "";
     const weak = hit.weakMatch ? " [weak: not every word]" : "";
-    const header = `[${index + 1}] ${location}${marker}${weak} (backlinks: ${hit.backlinks})`;
+    const header = `[${index + 1}] ${location}${kindMark}${marker}${weak} (backlinks: ${hit.backlinks})`;
     const body = hit.snippet;
     const block = `${header}\n${body}\n`;
     if (used + block.length > budgetChars && lines.length > 0) break;

@@ -14,6 +14,17 @@ Technical description, design decisions and the roadmap: [__doc.md](./__doc.md).
 
 ## What it does (0.24.22)
 
+- **Bases and canvases in search, vault link format, and the Obsidian CLI (0.34.0).** `obsidian_search`
+  now finds an Obsidian Base (`.base`) by its views, formulas and filters and a Canvas board (`.canvas`) by
+  the text on its cards: hits carry `kind: "base"` or `kind: "canvas"`, a Base is read with
+  `obsidian_read` (YAML, read-only), and a board is opened with `canvas_read`. `obsidian_directories`
+  returns `vaultSettings` — the link format (wikilinks or Markdown links), new-link format, new-note
+  folder, attachment folder and templates folder — read from three whitelisted groups of
+  `.obsidian/app.json`, `templates.json` and `daily-notes.json`, so the skill no longer assumes wikilinks.
+  When Obsidian is running with its command line interface, an append to an existing note goes through
+  `obsidian append ... inline`, so the open editor stays in sync; plain text up to 4,000 characters only,
+  and any other case writes to disk as before. The new setting **Append through the Obsidian CLI**
+  (default on) turns this off. Details: [__compatibility.md](./__compatibility.md).
 - **Obsidian 1.16.2 pass and refreshed skills (0.33.1).** Checked against the current Obsidian release
   (1.16.2, 2026-12-22): compatible, no code change. The 1.16 changes live in Obsidian's own Plugin API,
   which this bridge does not use, and the Local REST API route set did not change; tag renames arrive
@@ -232,7 +243,10 @@ paths relative to that directory:
 
 `obsidian_directories` returns this map (with the resolved absolute root, roles and whether writes are enabled), and the
 same map is part of the MCP `initialize` instructions, so an agent asked to "write this into Obsidian" knows where the
-document belongs. Every search hit and listing carries its role.
+document belongs. Every search hit and listing carries its role. Since 0.34.0 the same answer carries `vaultSettings`:
+the vault's link format (`useMarkdownLinks`, `newLinkFormat`), new-note location, attachment folder and templates folder,
+read from `.obsidian/app.json`, `templates.json` and `daily-notes.json`. This is the only read of the configuration
+directory, it keeps whitelisted keys only, and `.obsidian/` stays unreachable for every tool path.
 
 ## Secrets
 
@@ -367,17 +381,23 @@ If the path is not configured, nothing is indexed and every tool answers with an
 - An identical body already present in the document is reported as a duplicate and skipped.
 - Documents larger than `maxWriteChars` (default 200 000 characters) are refused with a request to split them.
 - The **Refuse writes** switch turns every write tool off without affecting reads.
+- An append to an **existing** note uses the running Obsidian's CLI (`obsidian append ... inline`) when
+  **Append through the Obsidian CLI** is on (default), the `obsidian` command is installed and Obsidian is
+  already running. Only plain text without a backslash and up to 4,000 characters takes that path; anything
+  else, a closed app or a missing CLI appends to disk directly, and the result reports `via: "file"` or
+  `via: "obsidian-cli"`.
 - Read and edit tools accept only the extensions in **Document extensions** (default `.md`). Add `.txt`, `.rst` or
   another extension only if those files really belong to the knowledge base; dot files (`.env`, `.git/config`) and
-  extensionless files stay unreadable whatever the allowlist says. Indexing itself remains Markdown-only.
+  extensionless files stay unreadable whatever the allowlist says. Obsidian `.base` files are readable (never
+  editable), and indexing covers `.md`, `.base` and `.canvas` files.
 
 ## What agents get
 
 | Tool | Purpose |
 | --- | --- |
-| `obsidian_directories` | The role map: which directory is for what, and whether writes are enabled. |
+| `obsidian_directories` | The role map, whether writes are enabled, and `vaultSettings` (link format, new-note folder). |
 | `obsidian_search` | Hybrid search: query, optional `folder`, `tags`, `scope`, `limit`, `budget_chars`. |
-| `obsidian_read` | A note or one heading subtree. |
+| `obsidian_read` | A note or one heading subtree; an Obsidian `.base` file as YAML. |
 | `obsidian_outline` | Headings, frontmatter keys, tags, links and backlinks of one note. |
 | `obsidian_list` | Notes under a folder with size, modification time and role. |
 | `obsidian_links` | Resolved links and backlinks of a note, or the vault's unresolved links. |
@@ -443,9 +463,10 @@ cover — [github.com/obsidianmd/obsidian-skills](https://github.com/obsidianmd/
 
 | Stage | Work |
 | --- | --- |
-| Next | **Index canvases for search.** Drawing lands in 0.27.25 (`canvas_*`); the remaining step is letting
-  `obsidian_search` return a board by its node text, so a diagram is found like a note. The indexer, the watcher and the
-  search result schema all have to learn the format. |
+| Next | **Templates for new notes.** Apply the vault's default template, daily-note and unique-note settings when a
+  write tool creates a note, so a note created by an agent starts like one created in Obsidian. Separate and larger than
+  the read-only `vaultSettings` of 0.34.0: it needs the template body, its variables and a rule for merging frontmatter.
+  Recorded as a requirement, not scheduled. |
 | Later | **Windows and macOS.** Path handling is already platform-neutral; the audit that remains is file locking on
   Windows (`rename` over a note held by Obsidian, retried and explained since 0.10.11), `node.exe` discovery (also
   0.10.11) and a verification pass on each platform. ONNX runs on CPU there; Metal/CoreML acceleration is not claimed. |

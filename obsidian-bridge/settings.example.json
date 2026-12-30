@@ -24,6 +24,7 @@
     "embeddingIdleMinutes": 10,
     "obsidianApiEnabled": false,
     "obsidianApiUrl": "https://127.0.0.1:27124",
-    "obsidianApiKey": ""
+    "obsidianApiKey": "",
+    "useObsidianCli": true
   }
 }

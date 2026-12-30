@@ -35,6 +35,9 @@ The bridge is a directory on disk plus a local index. Obsidian itself does not h
 7. A hit may carry `callout` (the section answered from `> [!warning]`, `> [!tip]`, …), and
    `obsidian_outline` returns Dataview inline fields (`key:: value`) as `inlineFields` — read those
    as fields, not as prose.
+8. The index also holds Obsidian Bases (`.base`). A hit with `kind: "base"` is a YAML file: read it
+   with `obsidian_read` (read-only; never edit it). A hit with `kind: "canvas"` is a board: open it
+   with `canvas_read`.
 
 ## Truncated results
 
@@ -53,7 +56,10 @@ need one.
 
 ## Writing
 
-Call `obsidian_directories` first if you do not know the role map. Roles decide where a write is allowed:
+Call `obsidian_directories` first if you do not know the role map. It also returns `vaultSettings`
+from the vault's own `.obsidian/` settings: `linkFormat` (`wikilink` or `markdown`), `newLinkFormat`,
+`newFileLocation`, `attachmentFolderPath` and `templatesFolder`. Write internal links in the format
+`vaultSettings` reports. Roles decide where a write is allowed:
 
 | Role | Meaning | Use |
 | --- | --- | --- |
@@ -146,8 +152,9 @@ Text with a footnote[^1].
 ```
 
 - Use `[[wikilinks]]` for notes inside the vault (renames are tracked by Obsidian) and `[text](url)`
-  for external addresses only. The bridge never reads `.obsidian/`, so use wikilinks unless the user
-  says the vault is set to Markdown links; then write `[Note Name](Note%20Name.md)`.
+  for external addresses only. When `vaultSettings.linkFormat` from `obsidian_directories` is
+  `markdown`, write `[Note Name](Note%20Name.md)` instead; `newLinkFormat` says whether a link is the
+  shortest unique name, a relative path or a vault-root path.
 - A link resolves by file name, not by the `aliases` property: `[[Alias]]` stays unresolved. Write
   `[[Note|Alias]]` to show an alias.
 - In tables escape the alias pipe: `[[Note\|Alias]]`. Leave a blank line above a table that follows
@@ -221,7 +228,7 @@ standalone installation.
 
 - The official Obsidian agent skills — `obsidian-markdown`, `obsidian-bases`, `json-canvas`,
   `obsidian-cli`, `obsidian-headless`, `defuddle`, `knap`: <https://github.com/obsidianmd/obsidian-skills>.
-  Install them when the user works on Bases, Canvas files, `.base` files, Obsidian's CLI or Sync; this
+  Load `obsidian-bases` before you change a `.base` file, and `json-canvas` for the board format; this
   skill is the bridge workflow and only the Markdown vocabulary an agent needs for the notes the
   bridge reads and writes. It restates those rules and does not copy the upstream skills.
 - Obsidian Flavored Markdown: <https://help.obsidian.md/obsidian-flavored-markdown>

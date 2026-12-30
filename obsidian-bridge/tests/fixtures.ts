@@ -80,6 +80,8 @@ export function runtimeSettings(vault: string, overrides: Partial<Record<string,
     obsidianApiEnabled: false,
     obsidianApiUrl: "https://127.0.0.1:27124",
     obsidianApiKey: "",
+    // Off by default in tests: the workstation may have the Obsidian CLI on PATH.
+    useObsidianCli: false,
     ...overrides,
   } as {
     vaultPath: string;
@@ -106,5 +108,6 @@ export function runtimeSettings(vault: string, overrides: Partial<Record<string,
     obsidianApiEnabled: boolean;
     obsidianApiUrl: string;
     obsidianApiKey: string;
+    useObsidianCli: boolean;
   };
 }

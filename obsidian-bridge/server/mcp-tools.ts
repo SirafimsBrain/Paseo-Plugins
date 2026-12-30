@@ -28,6 +28,7 @@ import { indexPathFor, isStandaloneBridge, readOnlyHint, resolveVaultRoot, vault
 import { planRootSummary } from "./plan/paths";
 import { PLAN_TOOLS, dispatchPlanTool } from "./plan/tools";
 import { scanVault } from "./scan";
+import { describeVaultSettings, readVaultSettings } from "./vault-settings";
 import { CANVAS_TOOLS, dispatchCanvasTool } from "./canvas/tools";
 import { searchIndex } from "./search";
 import { BridgeStore } from "./store";
@@ -90,7 +91,11 @@ export function mcpInstructions(dirs: RoleDirs): string {
     "(no path needed); read it with `obsidian_read`, and a long one by heading after " +
     "`obsidian_outline`. Call these tools by their exact names — do not probe for names, guess " +
     "a vault path, or fall back to `glob`/`grep`/`read`: the index finds a note by its title, " +
-    "aliases, tags and body in one call.\n\n" +
+    "aliases, tags and body in one call. A hit can also be an Obsidian Base (`.base`: read it " +
+    "with `obsidian_read`, it is YAML and read-only) or a Canvas board (`.canvas`: open it with " +
+    "`canvas_read`). Call `obsidian_directories` once before writing: besides the role folders " +
+    "it reports the vault's own `vaultSettings` (link format, new-link format, new-note folder), " +
+    "and internal links you write follow that format.\n\n" +
     "A `[TRUNCATED]` result is a normal answer with a built-in next step: copy its `continuation` " +
     "object into `obsidian_continue` unchanged and keep working. Do not switch to `shell`, `read`, " +
     "`glob` or `grep`, and do not guess an offset or a path — a larger continuation costs fewer " +
@@ -186,7 +191,9 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     title: "Vault directories",
     description:
       `${CONTRACT_SENTENCE} Returns the configured directory map — workspace, inbox (incoming ` +
-      "sources), out (authored documents) and raw (scratch) — so you write in the right place.",
+      "sources), out (authored documents) and raw (scratch) — so you write in the right place, " +
+      "plus `vaultSettings`: the vault's link format (wikilinks or Markdown links), new-link " +
+      "format, new-note folder, attachment folder and templates folder, read from `.obsidian/`.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -196,7 +203,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       `${CONTRACT_SENTENCE} Hybrid search: full-text over heading chunks fused with title/alias ` +
       "matches, wikilink proximity, local semantics and (when Obsidian is running with its Local " +
       "REST API) Obsidian's own fuzzy search. Returns ranked snippets with the note path, " +
-      "heading and directory role, so the answer can be cited.",
+      "heading and directory role, so the answer can be cited. `.base` and `.canvas` files are " +
+      "indexed too, so a Base is found by its views and formulas and a board by its card text.",
     inputSchema: {
       type: "object",
       properties: {
@@ -232,7 +240,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     description:
       `${CONTRACT_SENTENCE} Reads a note (or one heading subtree) from the configured directory, ` +
       "including its frontmatter, tags and link counts. Only files with an allowed extension " +
-      "(`.md` by default) are readable; dot files and configuration are refused.",
+      "(`.md` by default) and Obsidian `.base` files (YAML, read-only) are readable; dot files " +
+      "and configuration are refused, and a `.canvas` board is read with `canvas_read`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -753,6 +762,7 @@ function write(
     title: typeof input.title === "string" ? input.title : undefined,
     body,
     create,
+    useObsidianCli: settings.useObsidianCli,
   });
   if ("error" in outcome) return fail(outcome.error);
   if (outcome.duplicate) {
@@ -770,6 +780,7 @@ function write(
     created: outcome.created,
     duplicate: false,
     bytes: outcome.bytes,
+    via: outcome.via ?? "file",
   });
 }
 
@@ -816,12 +827,16 @@ export async function dispatchTool(
   // Pure configuration query: answered without opening (and creating) an index.
   if (name === "obsidian_directories") {
     const dirs = resolveRoleDirs(settings);
+    const root = resolveVaultRoot(settings.vaultPath);
+    const vaultSettings = root.length > 0 ? readVaultSettings(root) : null;
     return json({
-      root: resolveVaultRoot(settings.vaultPath),
+      root,
       directories: dirs,
       roles: describeRoleDirs(dirs),
       allowedExtensions: settings.allowedExtensions,
       writesEnabled: !settings.readOnly,
+      vaultSettings,
+      vaultSettingsNote: describeVaultSettings(vaultSettings),
       boundary:
         "This directory is the whole boundary: nothing above it, nothing outside it, no symlink " +
         "around it. New notes are created only in inbox/out/raw; obsidian_edit may rewrite an " +

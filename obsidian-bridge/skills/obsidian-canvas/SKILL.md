@@ -27,7 +27,8 @@ with the `canvas_*` tools, and report the file and its size in nodes and edges.
 
 A canvas is a **JSON Canvas 1.0** file: one JSON object with `nodes` and `edges`. Obsidian draws the file
 directly; nothing has to be open in Obsidian for the tools to work, and the user sees the board the next
-time they open it.
+time they open it. `obsidian_search` finds a board by the text on its cards and labels; such a hit
+points at the `.canvas` file, which you then open with `canvas_read`.
 
 The canvas tools draw; they are not memory (`memory-flash`) and not planning (`plan_*`). Use them when the
 user asks for a picture — a diagram, mind map, flow, comparison board, architecture sketch or roadmap.

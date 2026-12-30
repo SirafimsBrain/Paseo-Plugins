@@ -102,6 +102,21 @@ export function isMarkdownPath(relPath: string): boolean {
   return /\.md$/i.test(relPath);
 }
 
+/** An Obsidian Base (`.base`, YAML): indexed and readable, never written (0.34.0). */
+export function isBasePath(relPath: string): boolean {
+  return /\.base$/i.test(relPath);
+}
+
+/** An Obsidian Canvas (`.canvas`, JSON Canvas 1.0): indexed for search, edited by `canvas_*` (0.34.0). */
+export function isCanvasPath(relPath: string): boolean {
+  return /\.canvas$/i.test(relPath);
+}
+
+/** Files the index scans: Markdown notes, Bases and Canvases (0.34.0). */
+export function isIndexablePath(relPath: string): boolean {
+  return isMarkdownPath(relPath) || isBasePath(relPath) || isCanvasPath(relPath);
+}
+
 /** Default document extensions: Markdown only, the format Obsidian is for. */
 export const DEFAULT_DOCUMENT_EXTENSIONS = ".md";
 
@@ -137,7 +152,11 @@ export function parseExtensionList(value: string): string[] {
  *   configured directory may be a project checkout, and its configuration and
  *   secrets are not notes.
  */
-export function isAllowedDocumentPath(relPath: string, allowedExtensions: string): boolean {
+export function isAllowedDocumentPath(
+  relPath: string,
+  allowedExtensions: string,
+  options: { base?: boolean } = {},
+): boolean {
   const normalized = relPath.replace(/\\/g, "/").replace(/^\.\//, "").trim();
   if (normalized.length === 0) return false;
   const segments = normalized.split("/").filter((segment) => segment.length > 0);
@@ -147,6 +166,7 @@ export function isAllowedDocumentPath(relPath: string, allowedExtensions: string
   const dot = base.lastIndexOf(".");
   if (dot <= 0) return false;
   const extension = base.slice(dot).toLowerCase();
+  if (options.base === true && extension === ".base") return true;
   return parseExtensionList(allowedExtensions).includes(extension);
 }
 
@@ -182,7 +202,8 @@ export function isPlanSystemPath(relPath: string): boolean {
 }
 
 /**
- * Walks the vault and returns vault-relative Markdown paths that pass the
+ * Walks the vault and returns vault-relative indexable paths — Markdown
+ * notes, `.base` files and `.canvas` boards (0.34.0) — that pass the
  * include/exclude rules. Bounded by `limit` so a misconfigured path cannot
  * hang a tool call.
  */
@@ -212,7 +233,7 @@ export function walkMarkdown(
         stack.push(rel);
         continue;
       }
-      if (!entry.isFile() || !isMarkdownPath(rel)) continue;
+      if (!entry.isFile() || !isIndexablePath(rel)) continue;
       if (!isIncluded(rel, options.includeFolders)) continue;
       if (isExcluded(rel, options.excludeGlobs)) continue;
       files.push(rel);
@@ -448,7 +469,14 @@ export function readVaultNote(
     };
   }
   const allowed = options.allowedExtensions ?? DEFAULT_DOCUMENT_EXTENSIONS;
-  if (!isAllowedDocumentPath(relPath, allowed)) {
+  if (isCanvasPath(relPath)) {
+    return {
+      error:
+        `'${relPath}' is an Obsidian canvas board. Read it with \`canvas_read\` (nodes, edges ` +
+        "and a text summary); `obsidian_read` returns note and Base text only.",
+    };
+  }
+  if (!isAllowedDocumentPath(relPath, allowed, { base: true })) {
     return { error: extensionRefusal(relPath, allowed) };
   }
   let stat: fs.Stats;

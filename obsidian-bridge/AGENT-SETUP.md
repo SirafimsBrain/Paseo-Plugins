@@ -148,7 +148,7 @@ same defaults, so the short document written by the installer is still valid.
 | `vaultPath` | `""` | The one directory the server may touch. Empty closes every tool. |
 | `inboxDir` / `outDir` / `rawDir` | `Inbox` / `Documentation` / `raw` | Vault-relative roles: incoming sources, authored documents, scratch. |
 | `planRoot` | `Projects` | Root of the plan tree used by the `plan_*` tools. |
-| `allowedExtensions` | `.md` | Extensions the read/edit tools accept. Indexing is Markdown-only. |
+| `allowedExtensions` | `.md` | Extensions the read/edit tools accept. `.base` files are readable (read-only); indexing covers `.md`, `.base` and `.canvas`. |
 | `indexingEnabled` | `true` | Keep the index current and refresh it before a search. |
 | `includeFolders` / `excludeGlobs` | `""` / `.obsidian/**, .trash/**, .git/**, .smart-env/**` | What belongs to the knowledge base. |
 | `ftsStemming` | `false` | Use the `porter` FTS5 stemmer instead of `unicode61`. |
@@ -160,6 +160,7 @@ same defaults, so the short document written by the installer is still valid.
 | `semanticSearch` | `false` standalone, `true` under Paseo | Use vectors only when the vault already has them. Standalone installs do not build vectors, so both `settings.example.json` and the installer use `false`; this is deliberately different from the plugin's schema default. |
 | `embeddingModel`, `embeddingDtype`, `embeddingIdleMinutes` | `Xenova/multilingual-e5-small`, `q8`, `10` | Query-side embedding settings, used only with existing vectors. |
 | `obsidianApiEnabled`, `obsidianApiUrl`, `obsidianApiKey` | `false`, `https://127.0.0.1:27124`, `""` | Optional Local REST API enrichment. |
+| `useObsidianCli` | `true` | Append to an existing note through the running Obsidian's CLI when the `obsidian` command is installed (plain text, no backslash, ≤ 4,000 characters); otherwise write to disk. |
 
 Every runtime key has an `OBSIDIAN_*` environment variable and the environment wins over the file:
 `OBSIDIAN_VAULT_PATH`, `OBSIDIAN_INBOX_DIR`, `OBSIDIAN_OUT_DIR`, `OBSIDIAN_RAW_DIR`, `OBSIDIAN_PLAN_ROOT`,

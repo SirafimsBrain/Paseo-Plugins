@@ -2,6 +2,30 @@
 
 Detailed compatibility notes. The main README keeps only the summary table row and links here.
 
+## Plugin 0.34.0 — Bases, canvases, vault settings and the Obsidian CLI (2026-12-30)
+
+Feature release (0.33.1 → 0.34.0): the four accepted proposals from the Obsidian 1.16.2 pass. No MCP
+tool is added or removed; every change is additive.
+
+| Proposal | Implemented as |
+| --- | --- |
+| Read vault settings for link format and new-note folder | `server/vault-settings.ts` reads only six keys from `.obsidian/app.json`, `templates.json` and `daily-notes.json` (a whitelist, never the file text; a config symlink outside `.obsidian/` is ignored). `obsidian_directories` returns `vaultSettings` and `vaultSettingsNote`; the `obsidian-bridge` skill now tells agents to follow `vaultSettings.linkFormat` instead of assuming wikilinks. |
+| Index and read Obsidian Bases (`.base`) | `parseBaseNote` turns filters, formulas, summaries, properties and each view (`views › <name>`) into chunks; `obsidian_read` returns the YAML; `obsidian_edit` refuses the format; the scanner and watcher treat `.base` as indexable. |
+| Index canvases for search | `parseCanvasNote` indexes card text, group labels, file/link targets and edge labels; a search hit carries `kind: "canvas"`, the packed text says `open with canvas_read`, and `obsidian_read` on a `.canvas` path points at `canvas_read`. The search schema's new `kind` field is optional. |
+| Use the Obsidian CLI for writes when Obsidian is running | New setting `useObsidianCli` (default on). For an append to an existing note, when Obsidian is already running (`/proc` scan on Linux; other platforms skip), the `obsidian` CLI exists and the text is plain (no backslash) and ≤ 4,000 characters, the section goes through `obsidian append path=… content=… inline`. Every other case, a CLI error or a missing app appends to disk as before; the write result reports `via: "file"` or `"via": "obsidian-cli"`. |
+| Templates for new notes | Not implemented by decision; recorded in the Roadmap of `README.md` and `__doc.md` §8. |
+
+- **Limits stated in the code:** the CLI path never launches Obsidian (the app must already run), never
+  carries text with a backslash (the CLI expands `\n`, `\t` and `\x`), never carries more than 4,000
+  characters, and does not target a heading (the append tools add a dated section at the end). The
+  process check is Linux-only; macOS and Windows keep the direct disk append.
+- **Compatibility:** built on the Obsidian 1.16.2 file formats (`.base` YAML, JSON Canvas 1.0) and the
+  Obsidian CLI of 1.15/1.16 (`append ... inline`); no Obsidian Plugin API is used.
+- Verified: `npm run typecheck` exit 0; `npm test` — **64 files / 539 tests** pass (new:
+  `tests/vault-settings.test.ts`, `tests/base-canvas-index.test.ts`, `tests/obsidian-cli.test.ts`);
+  `bash -n obsidian-bridge-install.sh` exit 0. Not verified live: no running Obsidian window was driven
+  through the CLI; that path ran against a fake `obsidian` executable and an injected runner.
+
 ## Plugin 0.33.1 — Obsidian 1.16.2 pass and refreshed agent skills (2026-12-30)
 
 Patch release (0.33.0 → 0.33.1). No code, MCP tool, settings key, RPC or Paseo floor change: the

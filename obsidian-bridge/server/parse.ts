@@ -362,15 +362,205 @@ function titleOf(
   }
   const firstHeading = headings.find((heading) => heading.level === 1);
   if (firstHeading) return firstHeading.text;
-  return path.basename(relPath).replace(/\.md$/i, "");
+  return path.basename(relPath).replace(/\.(?:md|base|canvas)$/i, "");
 }
 
 export function countWords(body: string): number {
   return body.split(/\s+/).filter((entry) => entry.length > 0).length;
 }
 
-/** Parses one note file into everything the index needs. */
+function stringifyStructured(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map((entry) => stringifyStructured(entry)).join(", ");
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, entry]) => `${key}: ${stringifyStructured(entry)}`)
+      .join("; ");
+  }
+  return "";
+}
+
+function pushStructuredChunk(chunks: ParsedChunk[], heading: string, text: string): void {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return;
+  for (const part of splitLongText(trimmed)) chunks.push({ heading, text: part, callout: null });
+}
+
+/**
+ * An Obsidian Base (`.base`, YAML): filters, formulas, properties, summaries
+ * and views (0.34.0). The chunks make a base findable by its view names,
+ * formula names and filter expressions; the body stays the raw YAML so
+ * `obsidian_read` returns the file as Obsidian stores it.
+ */
+export function parseBaseNote(text: string, relPath: string): ParsedNote {
+  const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  let doc: unknown = null;
+  try {
+    doc = parseYaml(normalized);
+  } catch {
+    doc = null;
+  }
+  const record =
+    typeof doc === "object" && doc !== null && !Array.isArray(doc)
+      ? (doc as Record<string, unknown>)
+      : null;
+  const chunks: ParsedChunk[] = [];
+  if (!record) {
+    pushStructuredChunk(chunks, "", normalized);
+  } else {
+    const simple: Array<[string, unknown]> = [
+      ["filters", record.filters],
+      ["formulas", record.formulas],
+      ["summaries", record.summaries],
+      ["properties", record.properties],
+    ];
+    for (const [key, value] of simple) {
+      if (value === undefined || value === null) continue;
+      if (typeof value === "object" && !Array.isArray(value)) {
+        const lines = Object.entries(value as Record<string, unknown>).map(
+          ([name, entry]) => `${name}: ${stringifyStructured(entry)}`,
+        );
+        pushStructuredChunk(chunks, key, lines.join("\n"));
+      } else {
+        pushStructuredChunk(chunks, key, `${key}: ${stringifyStructured(value)}`);
+      }
+    }
+    const views = Array.isArray(record.views) ? record.views : [];
+    views.forEach((view, index) => {
+      if (typeof view !== "object" || view === null) return;
+      const entry = view as Record<string, unknown>;
+      const name =
+        typeof entry.name === "string" && entry.name.trim().length > 0
+          ? entry.name.trim()
+          : typeof entry.type === "string" && entry.type.trim().length > 0
+            ? `${entry.type.trim()} ${index + 1}`
+            : `view ${index + 1}`;
+      const lines = Object.entries(entry)
+        .filter(([key]) => key !== "name")
+        .map(([key, value]) => `${key}: ${stringifyStructured(value)}`);
+      pushStructuredChunk(chunks, `views › ${name}`, [`name: ${name}`, ...lines].join("\n"));
+    });
+  }
+  const bodyText = chunks.map((chunk) => chunk.text).join("\n");
+  return {
+    frontmatter: {},
+    frontmatterRaw: "",
+    body: normalized,
+    title: titleOf(relPath, {}, []),
+    headings: [],
+    tags: [],
+    aliases: [],
+    links: extractLinks(bodyText),
+    chunks,
+    inlineFields: {},
+    wordCount: countWords(bodyText),
+  };
+}
+
+function canvasNodeLabel(node: Record<string, unknown>): string {
+  const type = typeof node.type === "string" ? node.type : "node";
+  if (type === "text" && typeof node.text === "string") {
+    const first = node.text
+      .split("\n")
+      .map((line) => line.replace(/^#{1,6}\s+/, "").trim())
+      .find((line) => line.length > 0);
+    if (first) return first.slice(0, 80);
+  }
+  if (type === "group" && typeof node.label === "string" && node.label.trim().length > 0) {
+    return node.label.trim().slice(0, 80);
+  }
+  if (type === "file" && typeof node.file === "string") {
+    return `${node.file}${typeof node.subpath === "string" ? node.subpath : ""}`.slice(0, 80);
+  }
+  if (type === "link" && typeof node.url === "string") return node.url.slice(0, 80);
+  return typeof node.id === "string" ? node.id : type;
+}
+
+/**
+ * An Obsidian Canvas (`.canvas`, JSON Canvas 1.0): node text, group labels,
+ * file and link targets and edge labels become chunks, so a board is found by
+ * what is written on it (0.34.0). The raw JSON stays the body; `canvas_read`
+ * is the tool for reading the structure.
+ */
+export function parseCanvasNote(text: string, relPath: string): ParsedNote {
+  const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  let doc: unknown = null;
+  try {
+    doc = JSON.parse(normalized);
+  } catch {
+    doc = null;
+  }
+  const record =
+    typeof doc === "object" && doc !== null && !Array.isArray(doc)
+      ? (doc as Record<string, unknown>)
+      : null;
+  const chunks: ParsedChunk[] = [];
+  const textParts: string[] = [];
+  if (!record) {
+    pushStructuredChunk(chunks, "", normalized);
+    textParts.push(normalized);
+  } else {
+    const nodes = Array.isArray(record.nodes) ? record.nodes : [];
+    for (const node of nodes) {
+      if (typeof node !== "object" || node === null) continue;
+      const entry = node as Record<string, unknown>;
+      const type = typeof entry.type === "string" ? entry.type : "node";
+      const label = canvasNodeLabel(entry);
+      let body = "";
+      if (type === "text" && typeof entry.text === "string") body = entry.text;
+      else if (type === "file" && typeof entry.file === "string") {
+        body = `file: ${entry.file}${typeof entry.subpath === "string" ? entry.subpath : ""}`;
+      } else if (type === "link" && typeof entry.url === "string") body = `link: ${entry.url}`;
+      else if (type === "group") {
+        body = [
+          label,
+          typeof entry.background === "string" ? `background: ${entry.background}` : "",
+        ]
+          .filter((part) => part.length > 0)
+          .join("\n");
+      }
+      if (body.trim().length === 0) body = label;
+      pushStructuredChunk(chunks, label, body);
+      textParts.push(body, label);
+    }
+    const edges = Array.isArray(record.edges) ? record.edges : [];
+    const edgeLines: string[] = [];
+    for (const edge of edges) {
+      if (typeof edge !== "object" || edge === null) continue;
+      const entry = edge as Record<string, unknown>;
+      const from = typeof entry.fromNode === "string" ? entry.fromNode : "?";
+      const to = typeof entry.toNode === "string" ? entry.toNode : "?";
+      const label = typeof entry.label === "string" && entry.label.trim().length > 0
+        ? ` — ${entry.label.trim()}`
+        : "";
+      edgeLines.push(`${from} → ${to}${label}`);
+    }
+    if (edgeLines.length > 0) {
+      pushStructuredChunk(chunks, "edges", edgeLines.join("\n"));
+      textParts.push(edgeLines.join("\n"));
+    }
+  }
+  const combined = textParts.join("\n");
+  return {
+    frontmatter: {},
+    frontmatterRaw: "",
+    body: normalized,
+    title: titleOf(relPath, {}, []),
+    headings: [],
+    tags: extractTags(combined, {}),
+    aliases: [],
+    links: extractLinks(combined),
+    chunks,
+    inlineFields: {},
+    wordCount: countWords(combined),
+  };
+}
+
+/** Parses one vault file into everything the index needs. */
 export function parseNote(text: string, relPath: string): ParsedNote {
+  if (/\.base$/i.test(relPath)) return parseBaseNote(text, relPath);
+  if (/\.canvas$/i.test(relPath)) return parseCanvasNote(text, relPath);
   const { raw, data, body } = splitFrontmatter(text);
   const headings = extractHeadings(body);
   return {

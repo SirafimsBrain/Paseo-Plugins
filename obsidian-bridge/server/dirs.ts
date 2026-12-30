@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { RuntimeSettings } from "../shared/settings";
+import { appendSectionViaObsidianCli } from "./obsidian-cli";
 import { settingsKeyHint } from "./paths";
 import { resolveInsideVault } from "./vault";
 
@@ -148,6 +149,8 @@ export interface AppendOutcome {
   created: boolean;
   duplicate: boolean;
   bytes: number;
+  /** `obsidian-cli` when the running Obsidian appended the section (0.34.0). */
+  via?: "file" | "obsidian-cli";
 }
 
 /**
@@ -174,6 +177,8 @@ export function appendToNote(input: {
   title?: string;
   body: string;
   create: boolean;
+  /** Use the Obsidian CLI for an existing note when the app is running (0.34.0). */
+  useObsidianCli?: boolean;
 }): AppendOutcome | { error: string } {
   const resolved = resolveRolePath(input.dirs, input.role, input.name);
   if ("error" in resolved) return resolved;
@@ -197,12 +202,33 @@ export function appendToNote(input: {
       if (existing.includes(body)) {
         return { path: resolved.path, created: false, duplicate: true, bytes: 0 };
       }
+      // The running app owns an open note; `obsidian append` keeps its editor
+      // in sync. A skipped or unavailable CLI appends to disk as before.
+      if (input.useObsidianCli === true) {
+        const viaCli = appendSectionViaObsidianCli({
+          root: input.root,
+          relPath: resolved.path,
+          chunk: `\n${section}`,
+          body,
+        });
+        if (viaCli.result === "ok") {
+          return {
+            path: resolved.path,
+            created: false,
+            duplicate: false,
+            bytes: Buffer.byteLength(section),
+            via: "obsidian-cli",
+          };
+        }
+        if (viaCli.result === "error") return { error: viaCli.error };
+      }
       appendSection(absolute, section);
       return {
         path: resolved.path,
         created: false,
         duplicate: false,
         bytes: Buffer.byteLength(section),
+        via: "file",
       };
     }
 
@@ -230,6 +256,7 @@ export function appendToNote(input: {
         created: true,
         duplicate: false,
         bytes: Buffer.byteLength(document),
+        via: "file",
       };
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
